@@ -1,0 +1,166 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{Bonesteel_et_al:2005,Kauffman_et_al:2008,Xu_and_Xin:2008}
+\citation{Mcdonald_and_Katzgraber:2013}
+\citation{Santana_et_al::2014a}
+\citation{Santana_et_al:2016}
+\citation{soloviev2024trainability}
+\citation{wang2023automated}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Quantum circuit design as discrete-EDA search}{3}{section.1}\protected@file@percent }
+\newlabel{sec:intro}{{1}{3}{Quantum circuit design as discrete-EDA search}{section.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.1}The common template}{3}{subsection.1.1}\protected@file@percent }
+\newlabel{sec:template}{{1.1}{3}{The common template}{subsection.1.1}{}}
+\citation{martyniuk2024quantum}
+\citation{yan2025quantum}
+\citation{Bonesteel_et_al:2005,Kauffman_et_al:2008,Xu_and_Xin:2008}
+\citation{Mcdonald_and_Katzgraber:2013}
+\citation{Santana_et_al::2014a}
+\citation{Bonesteel_et_al:2005,Kauffman_et_al:2008,Xu_and_Xin:2008}
+\citation{Mcdonald_and_Katzgraber:2013}
+\citation{Santana_et_al::2014a}
+\citation{younis2021qfast,ashhab2024quantum,hai2024multitarget,zulehner2019compiling}
+\citation{younis2021qfast,ashhab2024quantum,hai2024multitarget,zulehner2019compiling}
+\newlabel{eq:gatefid}{{1}{4}{The common template}{equation.1.1}{}}
+\newlabel{eq:statefid}{{2}{4}{The common template}{equation.1.2}{}}
+\newlabel{eq:reward}{{3}{4}{The common template}{equation.1.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {2}Relationship to the braid problem}{4}{section.2}\protected@file@percent }
+\newlabel{sec:braid}{{2}{4}{Relationship to the braid problem}{section.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces The braid problem as an abstract template. The physical origin is topological quantum computation, where a logical gate is approximated by braiding non-abelian anyons \citep  {Bonesteel_et_al:2005,Kauffman_et_al:2008,Xu_and_Xin:2008} and the resulting word-optimization is solved heuristically \citep  {Mcdonald_and_Katzgraber:2013} or with EDAs \citep  {Santana_et_al::2014a}.}}{4}{table.1}\protected@file@percent }
+\newlabel{tab:braid_template}{{1}{4}{The braid problem as an abstract template. The physical origin is topological quantum computation, where a logical gate is approximated by braiding non-abelian anyons \citep {Bonesteel_et_al:2005,Kauffman_et_al:2008,Xu_and_Xin:2008} and the resulting word-optimization is solved heuristically \citep {Mcdonald_and_Katzgraber:2013} or with EDAs \citep {Santana_et_al::2014a}}{table.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}The same object, generalized on three axes}{4}{subsection.2.1}\protected@file@percent }
+\newlabel{sec:braid_axes}{{2.1}{4}{The same object, generalized on three axes}{subsection.2.1}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Unitary compilation with a discrete gate set is the braid template with three parameters loosened. Modern synthesis engines instantiate exactly this object: a sequence of \emph  {(gate, location)} choices over a discrete library, scored by fidelity and gate count \citep  {younis2021qfast,ashhab2024quantum,hai2024multitarget,zulehner2019compiling}.}}{5}{table.2}\protected@file@percent }
+\newlabel{tab:braid_axes}{{2}{5}{Unitary compilation with a discrete gate set is the braid template with three parameters loosened. Modern synthesis engines instantiate exactly this object: a sequence of \emph {(gate, location)} choices over a discrete library, scored by fidelity and gate count \citep {younis2021qfast,ashhab2024quantum,hai2024multitarget,zulehner2019compiling}}{table.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}The objective is literally the same quantity}{5}{subsection.2.2}\protected@file@percent }
+\newlabel{sec:braid_objective}{{2.2}{5}{The objective is literally the same quantity}{subsection.2.2}{}}
+\newlabel{eq:objid}{{4}{5}{The objective is literally the same quantity}{equation.2.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}It already runs in \texttt  {pateda}}{5}{subsection.2.3}\protected@file@percent }
+\newlabel{sec:braid_runs}{{2.3}{5}{It already runs in \texttt {pateda}}{subsection.2.3}{}}
+\citation{gottesman1998heisenberg}
+\citation{soloviev2024trainability}
+\citation{wang2023automated}
+\citation{tan2025layout}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4}The one genuinely new ingredient, and honest caveats}{6}{subsection.2.4}\protected@file@percent }
+\newlabel{sec:braid_caveats}{{2.4}{6}{The one genuinely new ingredient, and honest caveats}{subsection.2.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Taxonomy and suitability ranking}{6}{section.3}\protected@file@percent }
+\newlabel{sec:ranking}{{3}{6}{Taxonomy and suitability ranking}{section.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Quantum circuit-design problems as discrete-EDA search, ranked by suitability for \texttt  {pateda}'s discrete EDAs. The three pure-discrete, Braid-like problems (A, B, F) are implemented in \texttt  {pateda} core (NumPy only, no external dependency).}}{6}{table.3}\protected@file@percent }
+\newlabel{tab:qas_rank}{{3}{6}{Quantum circuit-design problems as discrete-EDA search, ranked by suitability for \texttt {pateda}'s discrete EDAs. The three pure-discrete, Braid-like problems (A, B, F) are implemented in \texttt {pateda} core (NumPy only, no external dependency)}{table.3}{}}
+\citation{younis2021qfast}
+\citation{paradis2024synthetiq}
+\citation{patel2022quest}
+\citation{davis2020towards}
+\citation{zulehner2019compiling}
+\citation{hai2024multitarget}
+\citation{wang2026quantum}
+\citation{ashhab2024quantum}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Implemented problems}{7}{section.4}\protected@file@percent }
+\newlabel{sec:implemented}{{4}{7}{Implemented problems}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Problem A --- Unitary compilation / circuit synthesis}{7}{subsection.4.1}\protected@file@percent }
+\newlabel{sec:probA}{{4.1}{7}{Problem A --- Unitary compilation / circuit synthesis}{subsection.4.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Context.}{7}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Encoding and objective.}{7}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{API.}{7}{section*.4}\protected@file@percent }
+\citation{wang2023automated}
+\citation{wang2024quantum}
+\citation{gottesman1998heisenberg}
+\citation{xu2022quartz}
+\citation{xu2023synthesizing}
+\citation{younis2022quantum}
+\citation{rosenhahn2025optimization,rosenhahn2026neural}
+\citation{siebel2026practical}
+\citation{abughanem2025practical}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Problem B --- Clifford / stabilizer design and state preparation}{8}{subsection.4.2}\protected@file@percent }
+\newlabel{sec:probB}{{4.2}{8}{Problem B --- Clifford / stabilizer design and state preparation}{subsection.4.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Context.}{8}{section*.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Encoding and objective.}{8}{section*.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{API.}{8}{section*.7}\protected@file@percent }
+\citation{wang2024quantum}
+\citation{dontcares2025security}
+\citation{siebel2026practical}
+\citation{paradis2024synthetiq,patel2022quest}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Problem F --- Circuit reduction / transpilation}{9}{subsection.4.3}\protected@file@percent }
+\newlabel{sec:probF}{{4.3}{9}{Problem F --- Circuit reduction / transpilation}{subsection.4.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Context.}{9}{section*.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Encoding and objective.}{9}{section*.9}\protected@file@percent }
+\newlabel{eq:reduction}{{5}{9}{Encoding and objective}{equation.4.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{API.}{9}{section*.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Partial specification and don't-care variants}{9}{section.5}\protected@file@percent }
+\newlabel{sec:care}{{5}{9}{Partial specification and don't-care variants}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Care specification}{10}{subsection.5.1}\protected@file@percent }
+\newlabel{sec:carespec}{{5.1}{10}{Care specification}{subsection.5.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Care inputs.}{10}{section*.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Care mask.}{10}{section*.12}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Care fidelity}{10}{subsection.5.2}\protected@file@percent }
+\newlabel{sec:carefid}{{5.2}{10}{Care fidelity}{subsection.5.2}{}}
+\newlabel{eq:carecoh}{{6}{10}{Care fidelity}{equation.5.6}{}}
+\newlabel{eq:carephase}{{7}{10}{Care fidelity}{equation.5.7}{}}
+\newlabel{eq:caremask}{{8}{10}{Care fidelity}{equation.5.8}{}}
+\citation{xu2022quartz}
+\citation{zulehner2019compiling}
+\citation{abughanem2026hardware}
+\citation{davis2020towards}
+\citation{tan2025layout}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Problem A --- care objective}{11}{subsection.5.3}\protected@file@percent }
+\newlabel{sec:careA}{{5.3}{11}{Problem A --- care objective}{subsection.5.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Problem F --- care-fidelity penalty objective}{11}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:careF}{{5.4}{11}{Problem F --- care-fidelity penalty objective}{subsection.5.4}{}}
+\newlabel{eq:carereduction}{{9}{11}{Problem F --- care-fidelity penalty objective}{equation.5.9}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}Instance mapping and multi-objective variant}{11}{subsection.5.5}\protected@file@percent }
+\newlabel{sec:caremap}{{5.5}{11}{Instance mapping and multi-objective variant}{subsection.5.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Sources of partial specification / don't-cares, the \texttt  {CareSpec} that expresses each, and the problems to which it applies.}}{12}{table.4}\protected@file@percent }
+\newlabel{tab:care_map}{{4}{12}{Sources of partial specification / don't-cares, the \texttt {CareSpec} that expresses each, and the problems to which it applies}{table.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Gate-set alphabets and physical architectures}{12}{section.6}\protected@file@percent }
+\newlabel{sec:alphabets}{{6}{12}{Gate-set alphabets and physical architectures}{section.6}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Gate-set alphabets for Problems A and F. Native sets with continuous rotations are used in discretized form.}}{12}{table.5}\protected@file@percent }
+\newlabel{tab:alphabets}{{5}{12}{Gate-set alphabets for Problems A and F. Native sets with continuous rotations are used in discretized form}{table.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Test-instance catalog}{12}{section.7}\protected@file@percent }
+\newlabel{sec:catalog}{{7}{12}{Test-instance catalog}{section.7}{}}
+\citation{tan2025layout,davis2020towards}
+\citation{soloviev2024trainability,wang2023automated}
+\citation{martyniuk2024quantum}
+\citation{yan2025quantum}
+\bibstyle{abbrv}
+\bibdata{pateda,sources_quantum}
+\bibcite{dontcares2025security}{{1}{}{{}}{{}}}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Physical qubit architectures used as instances. In \texttt  {pateda} the connectivity enters through the \texttt  {edges} argument of the alphabet factory.}}{13}{table.6}\protected@file@percent }
+\newlabel{tab:arch}{{6}{13}{Physical qubit architectures used as instances. In \texttt {pateda} the connectivity enters through the \texttt {edges} argument of the alphabet factory}{table.6}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces Representative test instances for the implemented quantum circuit-design problems.}}{13}{table.7}\protected@file@percent }
+\newlabel{tab:qas_instances}{{7}{13}{Representative test instances for the implemented quantum circuit-design problems}{table.7}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {8}Benchmarking against a classical compiler}{13}{section.8}\protected@file@percent }
+\newlabel{sec:benchmark}{{8}{13}{Benchmarking against a classical compiler}{section.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {9}Outlook}{13}{section.9}\protected@file@percent }
+\newlabel{sec:outlook}{{9}{13}{Outlook}{section.9}{}}
+\bibcite{abughanem2025practical}{{2}{}{{}}{{}}}
+\bibcite{abughanem2026hardware}{{3}{}{{}}{{}}}
+\bibcite{ashhab2024quantum}{{4}{}{{}}{{}}}
+\bibcite{Bonesteel_et_al:2005}{{5}{}{{}}{{}}}
+\bibcite{davis2020towards}{{6}{}{{}}{{}}}
+\bibcite{gottesman1998heisenberg}{{7}{}{{}}{{}}}
+\bibcite{hai2024multitarget}{{8}{}{{}}{{}}}
+\bibcite{Kauffman_et_al:2008}{{9}{}{{}}{{}}}
+\bibcite{martyniuk2024quantum}{{10}{}{{}}{{}}}
+\bibcite{Mcdonald_and_Katzgraber:2013}{{11}{}{{}}{{}}}
+\bibcite{paradis2024synthetiq}{{12}{}{{}}{{}}}
+\bibcite{patel2022quest}{{13}{}{{}}{{}}}
+\bibcite{rosenhahn2025optimization}{{14}{}{{}}{{}}}
+\bibcite{rosenhahn2026neural}{{15}{}{{}}{{}}}
+\bibcite{Santana_et_al::2014a}{{16}{}{{}}{{}}}
+\bibcite{Santana_et_al:2016}{{17}{}{{}}{{}}}
+\bibcite{siebel2026practical}{{18}{}{{}}{{}}}
+\bibcite{soloviev2024trainability}{{19}{}{{}}{{}}}
+\bibcite{tan2025layout}{{20}{}{{}}{{}}}
+\bibcite{wang2024quantum}{{21}{}{{}}{{}}}
+\bibcite{wang2023automated}{{22}{}{{}}{{}}}
+\bibcite{wang2026quantum}{{23}{}{{}}{{}}}
+\bibcite{xu2023synthesizing}{{24}{}{{}}{{}}}
+\bibcite{Xu_and_Xin:2008}{{25}{}{{}}{{}}}
+\bibcite{xu2022quartz}{{26}{}{{}}{{}}}
+\bibcite{yan2025quantum}{{27}{}{{}}{{}}}
+\bibcite{younis2022quantum}{{28}{}{{}}{{}}}
+\bibcite{younis2021qfast}{{29}{}{{}}{{}}}
+\bibcite{zulehner2019compiling}{{30}{}{{}}{{}}}
+\providecommand\NAT@force@numbers{}\NAT@force@numbers
+\gdef \@abspage@last{16}

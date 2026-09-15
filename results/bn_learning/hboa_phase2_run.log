@@ -1,0 +1,54 @@
+
+=== n=64: capture + bounded learn A1-A5 x k=[4, 8, 12] ===
+  A1_dt    k=4  learn=  1.60s  tw_guar= 3 (<=k? ok)  [min-fill=4]  fam= 3  edges=  67
+  A1_dt    k=8  learn=  1.75s  tw_guar= 3 (<=k? ok)  [min-fill=4]  fam= 3  edges=  70
+  A1_dt    k=12 learn=  2.87s  tw_guar= 4 (<=k? ok)  [min-fill=4]  fam= 3  edges=  70
+  A2_dg    k=4  learn=  3.13s  tw_guar= 4 (<=k? ok)  [min-fill=5]  fam= 4  edges= 122
+  A2_dg    k=8  learn=  3.89s  tw_guar= 7 (<=k? ok)  [min-fill=8]  fam= 6  edges= 171
+  A2_dg    k=12 learn=  4.88s  tw_guar=12 (<=k? ok)  [min-fill=11]  fam= 6  edges= 196
+  A3_fast  k=4  learn=  2.03s  tw_guar= 4 (<=k? ok)  [min-fill=5]  fam= 4  edges= 122
+  A3_fast  k=8  learn=  3.66s  tw_guar= 7 (<=k? ok)  [min-fill=8]  fam= 6  edges= 171
+  A3_fast  k=12 learn=  4.42s  tw_guar=12 (<=k? ok)  [min-fill=11]  fam= 6  edges= 196
+  A4_mdl   k=4  learn=  3.01s  tw_guar= 3 (<=k? ok)  [min-fill=4]  fam= 3  edges=  67
+  A4_mdl   k=8  learn=  2.84s  tw_guar= 3 (<=k? ok)  [min-fill=4]  fam= 3  edges=  70
+  A4_mdl   k=12 learn=  2.12s  tw_guar= 4 (<=k? ok)  [min-fill=4]  fam= 3  edges=  70
+  A5_ndg   k=4  learn=  1.31s  tw_guar= 3 (<=k? ok)  [min-fill=4]  fam= 3  edges=  67
+  A5_ndg   k=8  learn=  2.34s  tw_guar= 3 (<=k? ok)  [min-fill=4]  fam= 3  edges=  70
+  A5_ndg   k=12 learn=  1.31s  tw_guar= 4 (<=k? ok)  [min-fill=4]  fam= 3  edges=  70
+
+=== n=100: capture + bounded learn A1-A5 x k=[4, 8, 12] ===
+  A1_dt    k=4  learn=  3.96s  tw_guar= 3 (<=k? ok)  [min-fill=3]  fam= 3  edges= 123
+  A1_dt    k=8  learn=  4.89s  tw_guar= 4 (<=k? ok)  [min-fill=5]  fam= 4  edges= 126
+  A1_dt    k=12 learn=  5.89s  tw_guar= 7 (<=k? ok)  [min-fill=7]  fam= 5  edges= 141
+  A2_dg    k=4  learn=  3.49s  tw_guar= 4 (<=k? ok)  [min-fill=5]  fam= 5  edges= 208
+  A2_dg    k=8  learn=  9.21s  tw_guar= 8 (<=k? ok)  [min-fill=9]  fam= 6  edges= 313
+  A2_dg    k=12 learn= 10.84s  tw_guar=12 (<=k? ok)  [min-fill=12]  fam= 6  edges= 383
+  A3_fast  k=4  learn=  5.71s  tw_guar= 4 (<=k? ok)  [min-fill=5]  fam= 5  edges= 208
+  A3_fast  k=8  learn=  6.63s  tw_guar= 8 (<=k? ok)  [min-fill=9]  fam= 6  edges= 313
+  A3_fast  k=12 learn= 10.17s  tw_guar=12 (<=k? ok)  [min-fill=12]  fam= 6  edges= 383
+  A4_mdl   k=4  learn=  3.19s  tw_guar= 3 (<=k? ok)  [min-fill=3]  fam= 3  edges= 123
+  A4_mdl   k=8  learn=  4.42s  tw_guar= 4 (<=k? ok)  [min-fill=5]  fam= 4  edges= 126
+  A4_mdl   k=12 learn=  6.78s  tw_guar= 7 (<=k? ok)  [min-fill=7]  fam= 5  edges= 142
+  A5_ndg   k=4  learn=  1.95s  tw_guar= 3 (<=k? ok)  [min-fill=3]  fam= 3  edges= 123
+  A5_ndg   k=8  learn=  1.54s  tw_guar= 4 (<=k? ok)  [min-fill=5]  fam= 4  edges= 126
+  A5_ndg   k=12 learn=  1.63s  tw_guar= 7 (<=k? ok)  [min-fill=7]  fam= 5  edges= 141
+
+=== n=256: capture + bounded learn A1-A5 x k=[4, 8, 12] ===
+  A1_dt    k=4  learn= 19.19s  tw_guar= 3 (<=k? ok)  [min-fill=4]  fam= 4  edges= 298
+  A1_dt    k=8  learn= 26.10s  tw_guar= 5 (<=k? ok)  [min-fill=6]  fam= 4  edges= 330
+  A1_dt    k=12 learn= 29.41s  tw_guar= 9 (<=k? ok)  [min-fill=9]  fam= 5  edges= 349
+  A2_dg    k=4  learn= 29.29s  tw_guar= 4 (<=k? ok)  [min-fill=5]  fam= 5  edges= 500
+  A2_dg    k=8  learn= 37.83s  tw_guar= 8 (<=k? ok)  [min-fill=9]  fam= 6  edges= 500
+  A2_dg    k=12 learn= 48.10s  tw_guar=11 (<=k? ok)  [min-fill=11]  fam= 6  edges= 500
+  A3_fast  k=4  learn= 30.90s  tw_guar= 4 (<=k? ok)  [min-fill=5]  fam= 5  edges= 500
+  A3_fast  k=8  learn= 42.22s  tw_guar= 8 (<=k? ok)  [min-fill=9]  fam= 6  edges= 500
+  A3_fast  k=12 learn= 40.34s  tw_guar=11 (<=k? ok)  [min-fill=11]  fam= 6  edges= 500
+  A4_mdl   k=4  learn= 23.07s  tw_guar= 3 (<=k? ok)  [min-fill=4]  fam= 4  edges= 298
+  A4_mdl   k=8  learn= 23.95s  tw_guar= 5 (<=k? ok)  [min-fill=6]  fam= 4  edges= 330
+  A4_mdl   k=12 learn= 37.63s  tw_guar= 9 (<=k? ok)  [min-fill=9]  fam= 5  edges= 349
+  A5_ndg   k=4  learn=  2.78s  tw_guar= 3 (<=k? ok)  [min-fill=4]  fam= 4  edges= 298
+  A5_ndg   k=8  learn=  4.50s  tw_guar= 5 (<=k? ok)  [min-fill=6]  fam= 4  edges= 330
+  A5_ndg   k=12 learn=  2.70s  tw_guar= 9 (<=k? ok)  [min-fill=9]  fam= 5  edges= 349
+
+rows: 45   treewidth-bound violations: 0
+CSV: /home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/results/bn_learning/hboa_phase2.csv

@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 2, 
+	"function_name": "LeadingOnes", 
+	"maximization": true, 
+	"algorithm": {"name": "MKEDA3__FP", "info": "pateda pop=200 gen=50 sel=0.5 method=FP"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f2_LeadingOnes/IOHprofiler_f2_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 1287, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 906, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1158, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 705, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1447, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}}
+		]}
+	]
+}

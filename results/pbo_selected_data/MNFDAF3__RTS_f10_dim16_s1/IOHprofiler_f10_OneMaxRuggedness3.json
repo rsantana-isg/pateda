@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 10, 
+	"function_name": "OneMaxRuggedness3", 
+	"maximization": true, 
+	"algorithm": {"name": "MNFDAF3__RTS", "info": "pateda pop=200 gen=50 sel=0.5 method=RTS"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f10_OneMaxRuggedness3/IOHprofiler_f10_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 1985, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 5660, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 239, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1523, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 3911, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}}
+		]}
+	]
+}

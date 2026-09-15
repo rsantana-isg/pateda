@@ -25,6 +25,10 @@ from pateda.sampling.kmap_sampling import (
     SampleInsertKMAP,
     SampleTemplateKMAP,
 )
+from pateda.sampling.gene_invariant_sampling import (
+    SampleGeneInvariant,
+    GeneInvariantSampling,
+)
 from pateda.sampling.basic_gaussian import (
     sample_gaussian_univariate,
     sample_gaussian_full,
@@ -59,6 +63,7 @@ __all__ = [
     "SampleMixtureTrees", "SampleMixtureTreesDirect", "SampleGibbs",
     "SampleInsertMAP", "SampleTemplateMAP", "SampleHybridMAP",
     "SampleInsertKMAP", "SampleTemplateKMAP",
+    "SampleGeneInvariant", "GeneInvariantSampling",
     "sample_gaussian_univariate", "sample_gaussian_full",
     "sample_gaussian_with_diversity_trigger",
     "SampleGaussianUnivariate", "SampleGaussianFull",

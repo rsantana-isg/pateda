@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 8, 
+	"function_name": "OneMaxRuggedness1", 
+	"maximization": true, 
+	"algorithm": {"name": "MNFDASSparse3__FP", "info": "pateda pop=200 gen=50 sel=0.5 method=FP"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f8_OneMaxRuggedness1/IOHprofiler_f8_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 375, "y": 9, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 414, "y": 9, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 422, "y": 9, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 325, "y": 9, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 604, "y": 9, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}}
+		]}
+	]
+}

@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 19, 
+	"function_name": "IsingRing", 
+	"maximization": true, 
+	"algorithm": {"name": "MKEDA2__FP", "info": "pateda pop=200 gen=50 sel=0.5 method=FP"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f19_IsingRing/IOHprofiler_f19_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 324, "y": 16, "x": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 565, "y": 16, "x": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 543, "y": 16, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 516, "y": 16, "x": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 480, "y": 16, "x": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}
+		]}
+	]
+}

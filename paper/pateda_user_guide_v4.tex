@@ -1337,7 +1337,7 @@ from its location:
 \texttt{discrete\_binary/toy\_functions/} & Pseudo-Boolean academic benchmarks: OneMax, trap/deceptive, NK landscapes, contiguous-block functions. \\
 \texttt{discrete\_binary/problems/} & Binary combinatorial problems: Ising, UBQP, SAT, HP protein folding, max-clique and other graph problems. \\
 \texttt{discrete\_non\_binary/toy\_functions/} & Integer / categorical benchmark functions (multi-valued deceptive, etc.). \\
-\texttt{discrete\_non\_binary/problems/} & Non-binary combinatorial problems (e.g. graph colouring, Braid). \\
+\texttt{discrete\_non\_binary/problems/} & Non-binary combinatorial problems (e.g. graph colouring, Braid, and the quantum circuit-design family of Section~\ref{sec:quantum}). \\
 \texttt{continuous/toy\_functions/} & Real-valued benchmarks: Sphere, Rastrigin, Rosenbrock, Ackley, Griewank. \\
 \texttt{continuous/problems/} & Continuous problems: AB off-lattice protein model, GNBG instances. \\
 \bottomrule
@@ -1408,6 +1408,45 @@ trap/deceptive \citep{Ackley:1987,Goldberg:1987}, NK \citep{Kauffman:1993}, HP
   \item[\textbf{Integer functions}]
     Functions over multi-valued (non-binary) discrete variables.
 \end{description}
+
+\subsection{Quantum Circuit-Design Problems}
+\label{sec:quantum}
+
+\texttt{pateda} includes a family of \emph{quantum circuit-design} objective
+functions in \texttt{discrete\_non\_binary/problems/}, posed as a search over
+integer variables in the same way as the Braid problem
+\citep{Bonesteel_et_al:2005,Santana_et_al::2014a} of which they are the
+multi-qubit generalization: a solution selects $n$ gates from a discrete,
+connectivity-restricted pool, the decoding builds a quantum circuit / unitary, and
+the objective scores it (phase-invariant gate fidelity for compilation
+\citep{younis2021qfast,ashhab2024quantum}, state fidelity for state preparation
+\citep{wang2024quantum}, or a gate-count reward for reduction
+\citep{xu2022quartz,rosenhahn2025optimization}).  Three pure-discrete problems are
+implemented in the core (NumPy only, no \texttt{qiskit} dependency):
+
+\begin{description}
+  \item[\textbf{A --- Unitary compilation / circuit synthesis}]
+    (\texttt{make\_circuit\_synthesis\_problem}, \texttt{make\_brickwork\_problem}):
+    approximate a target unitary over a discrete gate alphabet.
+  \item[\textbf{B --- Clifford / stabilizer design and state preparation}]
+    (\texttt{make\_stabilizer\_synthesis\_problem}): realize a stabilizer state
+    or Clifford unitary.
+  \item[\textbf{F --- Circuit reduction / transpilation}]
+    (\texttt{make\_circuit\_reduction\_problem}): reduce a target to a short
+    circuit over a restricted native basis, with a \emph{care-restricted}
+    (partial-specification / don't-care) objective variant for A and F.
+\end{description}
+
+Because these developments are specific and require room to be motivated and
+described --- covering the taxonomy and suitability ranking of the full problem
+family, per-problem context and encodings, the care-restricted objective, and a
+catalog of gate-set alphabets, physical architectures and test instances --- they
+are documented in a dedicated companion,
+\emph{pateda for Quantum Circuit-Design Problems}
+(\texttt{paper/pateda\_for\_Quantum\_Problems.tex}), rather than here.  A
+complementary analysis is maintained alongside the code in
+\texttt{docs/QAS\_EDA\_suitability\_analysis.md} and its extension
+\texttt{docs/QAS\_EDA\_suitability\_analysis\_extended.md}.
 
 \subsection{Continuous Functions}
 
@@ -2055,7 +2094,7 @@ continuous-EDA family and add larger multi-objective and real-world benchmarks.
 
 %% ============================================================
 \bibliographystyle{abbrv}
-\bibliography{pateda}
+\bibliography{pateda,sources_quantum}
 %% ============================================================
 
 \end{document}

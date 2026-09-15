@@ -48,6 +48,7 @@ from pateda.learning.bn_extra import (
     LearnHSARTRE,
     LearnHBINOTEARS,
 )
+from pateda.learning.bounded_bn import LearnBoundedBN
 from pateda.learning.affinity import LearnAffinityFactorization
 from pateda.learning.affinity_sparse import LearnAffinitySparse
 from pateda.learning.markov import LearnMarkovChain
@@ -58,6 +59,14 @@ from pateda.learning.mnfdag import LearnMNFDAG
 from pateda.learning.mnfdag_r import LearnMNFDAGR
 from pateda.learning.mnedag import LearnMNEDAG
 from pateda.learning.moa import LearnMOA
+from pateda.learning.mnkikuchi import LearnKikuchi
+from pateda.learning.mnfda_scaling import (
+    LearnMNFDAAccumBP,
+    LearnMNFDAAccumMI,
+    LearnMNFDAArchive,
+    LearnMNFDAArchiveStruct,
+)
+from pateda.learning.mixture_kikuchi import LearnMixtureKikuchi
 from pateda.learning.cumda import LearnCUMDA
 from pateda.learning.cfda import LearnCFDA
 from pateda.learning.fda import LearnFDA
@@ -65,11 +74,21 @@ from pateda.learning.fda import LearnFDA
 from pateda.sampling.fda import SampleFDA
 from pateda.sampling.fda_mpc import SampleFDAWithMPC
 from pateda.sampling.bayesian_network import SampleBayesianNetwork, SampleLocalStructureBN
+from pateda.sampling.bounded_bn_mpc import SampleBNWithMPC
 from pateda.sampling.gibbs import SampleGibbs
+from pateda.sampling.kikuchi import SampleKikuchi
+from pateda.sampling.mixture_kikuchi import SampleMixtureKikuchi
 from pateda.sampling.markov import SampleMarkovChain
 from pateda.sampling.mixture_trees import SampleMixtureTrees
 from pateda.sampling.cumda import SampleCUMDA
 from pateda.sampling.cfda import SampleCFDA
+
+from pateda.algorithms.modelless import (
+    ModelLessEDA,
+    ModelLessLearning,
+    ModelLessSampling,
+    get_binary_local_optimizer,
+)
 
 from pateda.core.components import LearningMethod
 from pateda.algorithms.base import _BaseEDA
@@ -921,6 +940,179 @@ class HBOA_Light_A5(_BaseEDA):
 
 
 # ---------------------------------------------------------------------------
+# JT_* -- bounded-treewidth ("junction-tree") BN-EDAs
+# ---------------------------------------------------------------------------
+# These are the *bounded* counterparts of the original score-and-search BN-EDAs
+# above.  Each learns a Bayesian network whose parents are confined to an
+# MI-guided k-tree scaffold, so the moral graph's treewidth is <= k **by
+# construction** (a junction tree of clique size <= k+1 -- hence "JT") and the
+# model stays tractable where the unbounded originals freeze at large n.  The
+# originals (EBNA/BOA/LFDA/HBOA/...) are unchanged; these are additive.
+# See docs/BN_EDA_naming_analysis.md and docs/BN_treewidth_phase012_results.md.
+#
+# Naming: JT_<BASE>[_MPC].  <BASE> reuses the original learner's name; the k
+# treewidth bound is the constructor argument ``k`` (default 8, matching the
+# benchmarks).  ``_MPC`` (or ``mpc=True``) inserts the exact most-probable
+# configuration each generation (the BN analogue of MN-FDA-P), tractable because
+# the treewidth is bounded.  ``BND{k}_*`` remains the string alias used by the
+# benchmark scripts.
+
+# Base -> bayes_nets learner kwargs.  DG bases use the local-structure sampler +
+# restricted-tournament niching (like HBOA); tabular bases use the plain BN
+# sampler + elitism (like EBNA/BOA/LFDA).
+_JT_DG_BASES = {
+    "A1_dt":   dict(method="dt",     local_structure="dt"),
+    "A2_dg":   dict(method="dg",     local_structure="dg"),
+    "A3_fast": dict(method="dg",     local_structure="dg", fast_local_scoring=True),
+    "A4_mdl":  dict(method="dg",     local_structure="dg", max_leaves=32,
+                    split_score="mdl"),
+    "A5_ndg":  dict(method="dg_ndg", local_structure="dg"),
+}
+_JT_TAB_BASES = {
+    "EBNA_K2":  dict(method="k2_pen"),
+    "EBNA_BIC": dict(method="bic"),
+    "BOA":      dict(method="k2"),
+    "LFDA":     dict(method="bic"),
+    "SARTRE":   dict(method="sartre"),
+}
+
+
+def _make_bounded_bn_eda(base, n_vars, cardinality, fitness_func, pop_size, n_gen,
+                         selection_ratio, k, max_parents, alpha, mpc, random_seed,
+                         *, elitism=True, window_size=20):
+    """Assemble a bounded-treewidth ('junction-tree') BN-EDA for ``base``.
+
+    The base fixes the correct sampler/replacement (decision-graph bases mirror
+    HBOA; tabular bases mirror EBNA); only the learner is swapped for the k-tree
+    :class:`~pateda.learning.bounded_bn.LearnBoundedBN`.
+    """
+    card = _to_cardinality(cardinality, n_vars)
+    is_dg = base in _JT_DG_BASES
+    learn_kw = dict(_JT_DG_BASES[base] if is_dg else _JT_TAB_BASES[base])
+    method = learn_kw.pop("method")
+    local_structure = learn_kw.pop("local_structure", None)
+    learner = LearnBoundedBN(method=method, k=k, max_parents=max_parents,
+                             alpha=alpha, local_structure=local_structure,
+                             **learn_kw)
+    if is_dg:
+        sampler = SampleLocalStructureBN(n_samples=pop_size)
+    else:
+        sampler = SampleBayesianNetwork(n_samples=pop_size)
+    if mpc:
+        sampler = SampleBNWithMPC(base_sampler=sampler, n_samples=pop_size)
+    if is_dg:
+        components = _make_niching_components(learner, sampler, pop_size,
+                                              selection_ratio, n_gen, window_size)
+    else:
+        components = _make_components(learner, sampler, pop_size, selection_ratio,
+                                      n_gen, elitism)
+    return EDA(pop_size, n_vars, fitness_func, card, components,
+               random_seed=random_seed)
+
+
+class _JTTabularEDA(_BaseEDA):
+    """Base for tabular junction-tree BN-EDAs (EBNA/BOA/LFDA/SARTRE style)."""
+
+    _BASE = None  # overridden per subclass
+
+    def __init__(self, n_vars, cardinality, fitness_func, pop_size=100, n_gen=50,
+                 selection_ratio=0.5, elitism=True, k=8, max_parents=6, alpha=1.0,
+                 mpc=False, random_seed=None):
+        eda = _make_bounded_bn_eda(self._BASE, n_vars, cardinality, fitness_func,
+                                   pop_size, n_gen, selection_ratio, k, max_parents,
+                                   alpha, mpc, random_seed, elitism=elitism)
+        super().__init__(eda)
+
+
+class _JTDecisionGraphEDA(_BaseEDA):
+    """Base for decision-graph junction-tree BN-EDAs (HBOA-Light style)."""
+
+    _BASE = None  # overridden per subclass
+
+    def __init__(self, n_vars, cardinality, fitness_func, pop_size=100, n_gen=50,
+                 selection_ratio=0.5, window_size=20, k=8, max_parents=6, alpha=1.0,
+                 mpc=False, random_seed=None):
+        eda = _make_bounded_bn_eda(self._BASE, n_vars, cardinality, fitness_func,
+                                   pop_size, n_gen, selection_ratio, k, max_parents,
+                                   alpha, mpc, random_seed, window_size=window_size)
+        super().__init__(eda)
+
+
+class JT_EBNA_K2(_JTTabularEDA):
+    """Bounded-treewidth ('junction-tree') EBNA with the penalised-K2 score.
+
+    The bounded counterpart of :class:`EBNA_K2`: the same ``k2_pen`` learner, but
+    confined to an MI k-tree scaffold so the network's treewidth is <= ``k`` by
+    construction.  Set ``mpc=True`` (or use :class:`JT_EBNA_K2_MPC`) to inject the
+    exact most-probable configuration each generation.
+    """
+    _BASE = "EBNA_K2"
+
+
+class JT_EBNA_BIC(_JTTabularEDA):
+    """Bounded-treewidth ('junction-tree') EBNA with the BIC score (cf. :class:`EBNA_BIC`)."""
+    _BASE = "EBNA_BIC"
+
+
+class JT_BOA(_JTTabularEDA):
+    """Bounded-treewidth ('junction-tree') BOA (K2/BDe learner; cf. :class:`BOA`)."""
+    _BASE = "BOA"
+
+
+class JT_LFDA(_JTTabularEDA):
+    """Bounded-treewidth ('junction-tree') LFDA (BIC greedy; cf. :class:`LFDA`)."""
+    _BASE = "LFDA"
+
+
+class JT_SARTRE(_JTTabularEDA):
+    """Bounded-treewidth ('junction-tree') SARTRE-EDA (cf. :class:`SARTRE_EDA`)."""
+    _BASE = "SARTRE"
+
+
+class JT_A1_dt(_JTDecisionGraphEDA):
+    """Bounded-treewidth ('junction-tree') HBOA-Light A1 (decision-tree CPDs; cf. :class:`HBOA_Light_A1`)."""
+    _BASE = "A1_dt"
+
+
+class JT_A2_dg(_JTDecisionGraphEDA):
+    """Bounded-treewidth ('junction-tree') HBOA-Light A2 (decision graphs; cf. :class:`HBOA_Light_A2`)."""
+    _BASE = "A2_dg"
+
+
+class JT_A3_fast(_JTDecisionGraphEDA):
+    """Bounded-treewidth ('junction-tree') HBOA-Light A3 (cached-statistics dg; cf. :class:`HBOA_Light_A3`)."""
+    _BASE = "A3_fast"
+
+
+class JT_A4_mdl(_JTDecisionGraphEDA):
+    """Bounded-treewidth ('junction-tree') HBOA-Light A4 (bounded MDL dg; cf. :class:`HBOA_Light_A4`)."""
+    _BASE = "A4_mdl"
+
+
+class JT_A5_ndg(_JTDecisionGraphEDA):
+    """Bounded-treewidth ('junction-tree') HBOA-Light A5 (non-search dg; cf. :class:`HBOA_Light_A5`)."""
+    _BASE = "A5_ndg"
+
+
+class JT_EBNA_K2_MPC(JT_EBNA_K2):
+    """:class:`JT_EBNA_K2` with the most-probable configuration inserted every
+    generation (``mpc=True``; the BN analogue of MN-FDA-P)."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs["mpc"] = True
+        super().__init__(*args, **kwargs)
+
+
+class JT_A1_dt_MPC(JT_A1_dt):
+    """:class:`JT_A1_dt` with the most-probable configuration inserted every
+    generation (``mpc=True``)."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs["mpc"] = True
+        super().__init__(*args, **kwargs)
+
+
+# ---------------------------------------------------------------------------
 # AffEDA
 # ---------------------------------------------------------------------------
 
@@ -1166,15 +1358,20 @@ class MNFDA(_BaseEDA):
         correction: str = "fdr_bh",
         max_neighborhood: Optional[int] = 6,
         use_ess: bool = False,
+        alpha: float = 1.0,
         limit_table_size: bool = True,
         random_seed: Optional[int] = None,
+        threshold_formula=None,
+        use_permutation_null: bool = False,
     ):
         card = _to_cardinality(cardinality, n_vars)
         learner = LearnMNFDA(
             max_clique_size=max_clique_size, correction=correction,
-            max_neighborhood=max_neighborhood, use_ess=use_ess,
+            max_neighborhood=max_neighborhood, use_ess=use_ess, alpha=alpha,
             limit_table_size=limit_table_size,
-            return_factorized=True, random_state=random_seed)
+            return_factorized=True, random_state=random_seed,
+            threshold_formula=threshold_formula,
+            use_permutation_null=use_permutation_null)
         sampler = SampleFDA(n_samples=pop_size)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
@@ -1301,15 +1498,18 @@ class MNFDAP(_BaseEDA):
         correction: str = "fdr_bh",
         max_neighborhood: Optional[int] = 6,
         use_ess: bool = False,
+        alpha: float = 1.0,
         limit_table_size: bool = True,
         random_seed: Optional[int] = None,
+        threshold_formula=None,
     ):
         card = _to_cardinality(cardinality, n_vars)
         learner = LearnMNFDA(
             max_clique_size=max_clique_size, correction=correction,
-            max_neighborhood=max_neighborhood, use_ess=use_ess,
+            max_neighborhood=max_neighborhood, use_ess=use_ess, alpha=alpha,
             limit_table_size=limit_table_size,
-            return_factorized=True, random_state=random_seed)
+            return_factorized=True, random_state=random_seed,
+            threshold_formula=threshold_formula)
         sampler = SampleFDAWithMPC(n_samples=pop_size)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
@@ -1439,6 +1639,235 @@ class MOA(_BaseEDA):
         sampler = SampleGibbs(n_samples=pop_size, IT=2)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+class MNEDA(_BaseEDA):
+    """
+    Markov Network EDA (MN-EDA) using **Kikuchi approximations**.
+
+    Faithful to Santana (2005), *Estimation of Distribution Algorithms with
+    Kikuchi Approximations*, Evolutionary Computation 13(1):67-97
+    (docs/papers_for_PROBLEMS/Kikuchi/LastKikuchiLast.pdf). Each generation it
+    learns a Kikuchi approximation ``k(x) = prod_R p(x_R)**c_R`` over a region-based
+    decomposition of the independence graph (:class:`LearnKikuchi`) and generates
+    new points by **Gibbs sampling** from the (approximate) normalized distribution
+    (:class:`SampleKikuchi`). Captures the "messy" (overlapping, invalid)
+    factorizations that ordinary FDAs cannot, at the cost of MCMC sampling.
+
+    Parameters
+    ----------
+    n_vars, cardinality, fitness_func, pop_size, n_gen, selection_ratio,
+    elitism, random_seed : see :class:`UMDA`.
+    alpha : float
+        Chi-square independence-test significance (paper uses 0.75).
+    max_neighbors : int
+        Neighbourhood cap ``r-1`` of the graph refinement (paper §6.2; default 9).
+    max_clique_size : int, optional
+        Hard cap on region size (drops weakest-MI members of oversized cliques).
+    IT : int
+        Gibbs iteration factor (sweeps = ``IT * n * ln n``).
+    """
+
+    def __init__(self, n_vars, cardinality, fitness_func, pop_size=100, n_gen=50,
+                 selection_ratio=0.5, elitism=True, alpha=0.75, max_neighbors=9,
+                 max_clique_size=None, IT=4, random_seed=None):
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnKikuchi(alpha=alpha, max_neighbors=max_neighbors,
+                               max_clique_size=max_clique_size)
+        sampler = SampleKikuchi(n_samples=pop_size, IT=IT)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+class MixKikuchiEDA(_BaseEDA):
+    """
+    Mixture of Kikuchi Approximations EDA (MK-EDA / MIX-KIKUCHI).
+
+    Faithful to Santana, Larranaga & Lozano (2006), *Mixtures of Kikuchi
+    Approximations*, ECML 2006, LNAI 4212:365-376
+    (docs/papers_for_PROBLEMS/Kikuchi/Mixtures of Kikuchi Approximations.pdf). Learns
+    a mixture ``k^m(x) = sum_j lambda_j k_j(x)`` of ``m`` Kikuchi components with a
+    Kikuchi-EM algorithm (:class:`LearnMixtureKikuchi`) and samples by drawing a
+    component ``j`` with probability ``lambda_j`` and Gibbs-sampling from ``k_j``
+    (:class:`SampleMixtureKikuchi`).
+
+    Parameters
+    ----------
+    n_vars, cardinality, fitness_func, pop_size, n_gen, selection_ratio,
+    elitism, random_seed : see :class:`UMDA`.
+    n_components : int
+        Number ``m`` of Kikuchi components.
+    em_iters : int
+        Maximum Kikuchi-EM iterations.
+    max_neighbors, IT : see :class:`MNEDA`.
+    """
+
+    def __init__(self, n_vars, cardinality, fitness_func, pop_size=100, n_gen=50,
+                 selection_ratio=0.5, elitism=True, n_components=3, em_iters=5,
+                 max_neighbors=9, IT=4, random_seed=None):
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnMixtureKikuchi(n_components=n_components, em_iters=em_iters,
+                                      max_neighbors=max_neighbors,
+                                      random_state=random_seed)
+        sampler = SampleMixtureKikuchi(n_samples=pop_size, IT=IT)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
+# MN-FDA scaling variants (Methods 1–4): accumulated statistics / archive
+# ---------------------------------------------------------------------------
+
+class MNFDAAccumBP(_BaseEDA):
+    """MN-FDA with accumulated bivariate probability tables (Method 1).
+
+    Smooths bivariate probability estimates across generations with an EMA,
+    then computes MI from the accumulated table for structure learning. Clique
+    tables are always learned from the current selected population.
+
+    Parameters
+    ----------
+    ema_alpha : float
+        EMA decay (0 < alpha < 1). Default 0.8.
+    See :class:`MNFDA` for other parameters.
+    """
+
+    def __init__(
+        self, n_vars, cardinality, fitness_func,
+        pop_size=100, n_gen=50, selection_ratio=0.5, elitism=True,
+        max_clique_size=5, correction="fdr_bh", max_neighborhood=6,
+        use_ess=False, alpha=1.0, limit_table_size=True,
+        ema_alpha=0.8, random_seed=None,
+    ):
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnMNFDAAccumBP(
+            ema_alpha=ema_alpha, max_clique_size=max_clique_size,
+            correction=correction, max_neighborhood=max_neighborhood,
+            use_ess=use_ess, alpha=alpha, limit_table_size=limit_table_size,
+            return_factorized=True, random_state=random_seed)
+        sampler = SampleFDA(n_samples=pop_size)
+        components = _make_components(
+            learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components,
+                  random_seed=random_seed)
+        super().__init__(eda)
+
+
+class MNFDAAccumMI(_BaseEDA):
+    """MN-FDA with accumulated MI matrix (Method 2).
+
+    Smooths the MI matrix across generations with an EMA. Clique tables are
+    always learned from the current selected population.
+
+    Parameters
+    ----------
+    ema_alpha : float
+        EMA decay (0 < alpha < 1). Default 0.8.
+    See :class:`MNFDA` for other parameters.
+    """
+
+    def __init__(
+        self, n_vars, cardinality, fitness_func,
+        pop_size=100, n_gen=50, selection_ratio=0.5, elitism=True,
+        max_clique_size=5, correction="fdr_bh", max_neighborhood=6,
+        use_ess=False, alpha=1.0, limit_table_size=True,
+        ema_alpha=0.8, random_seed=None,
+    ):
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnMNFDAAccumMI(
+            ema_alpha=ema_alpha, max_clique_size=max_clique_size,
+            correction=correction, max_neighborhood=max_neighborhood,
+            use_ess=use_ess, alpha=alpha, limit_table_size=limit_table_size,
+            return_factorized=True, random_state=random_seed)
+        sampler = SampleFDA(n_samples=pop_size)
+        components = _make_components(
+            learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components,
+                  random_seed=random_seed)
+        super().__init__(eda)
+
+
+class MNFDAArchive(_BaseEDA):
+    """MN-FDA with external archive — full model from archive (Method 3).
+
+    Maintains an archive of ``5 * pop_size`` evaluated solutions. While the
+    archive fills, learning proceeds from the selected population. Once full,
+    the entire model (MI, structure, clique tables) is learned from the
+    archive with fitness-based weighting.
+
+    Parameters
+    ----------
+    archive_multiplier : int
+        Archive size as a multiple of pop_size (default 5).
+    See :class:`MNFDA` for other parameters.
+    """
+
+    def __init__(
+        self, n_vars, cardinality, fitness_func,
+        pop_size=100, n_gen=50, selection_ratio=0.5, elitism=True,
+        max_clique_size=5, correction="fdr_bh", max_neighborhood=6,
+        use_ess=False, alpha=1.0, limit_table_size=True,
+        archive_multiplier=5, weighting_mode="proportional",
+        weighting_beta=1.0, random_seed=None,
+    ):
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnMNFDAArchive(
+            archive_multiplier=archive_multiplier,
+            weighting_mode=weighting_mode, weighting_beta=weighting_beta,
+            max_clique_size=max_clique_size, correction=correction,
+            max_neighborhood=max_neighborhood, use_ess=use_ess, alpha=alpha,
+            limit_table_size=limit_table_size,
+            return_factorized=True, random_state=random_seed)
+        sampler = SampleFDA(n_samples=pop_size)
+        components = _make_components(
+            learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components,
+                  random_seed=random_seed)
+        # Give learner access to the full EDA population for archive updates.
+        learner.set_eda_ref(eda)
+        super().__init__(eda)
+
+
+class MNFDAArchiveStruct(_BaseEDA):
+    """MN-FDA: structure from archive, clique tables from selected pop (Method 4).
+
+    Like :class:`MNFDAArchive`, but once the archive is full the structure
+    (MI, adjacency, cliques, forest) is learned from the archive while the
+    clique probability tables are learned from the current selected population.
+    Disentangles structural and parametric learning.
+
+    Parameters
+    ----------
+    archive_multiplier : int
+        Archive size as a multiple of pop_size (default 5).
+    See :class:`MNFDA` for other parameters.
+    """
+
+    def __init__(
+        self, n_vars, cardinality, fitness_func,
+        pop_size=100, n_gen=50, selection_ratio=0.5, elitism=True,
+        max_clique_size=5, correction="fdr_bh", max_neighborhood=6,
+        use_ess=False, alpha=1.0, limit_table_size=True,
+        archive_multiplier=5, weighting_mode="proportional",
+        weighting_beta=1.0, random_seed=None,
+    ):
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnMNFDAArchiveStruct(
+            archive_multiplier=archive_multiplier,
+            weighting_mode=weighting_mode, weighting_beta=weighting_beta,
+            max_clique_size=max_clique_size, correction=correction,
+            max_neighborhood=max_neighborhood, use_ess=use_ess, alpha=alpha,
+            limit_table_size=limit_table_size,
+            return_factorized=True, random_state=random_seed)
+        sampler = SampleFDA(n_samples=pop_size)
+        components = _make_components(
+            learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components,
+                  random_seed=random_seed)
+        learner.set_eda_ref(eda)
         super().__init__(eda)
 
 

@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 24, 
+	"function_name": "ConcatenatedTrap", 
+	"maximization": true, 
+	"algorithm": {"name": "AffEDA__RTS", "info": "pateda pop=200 gen=50 sel=0.5 method=RTS"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f24_ConcatenatedTrap/IOHprofiler_f24_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 1409, "y": 3.8, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 8363, "y": 3.8, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 2283, "y": 3.8, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1090, "y": 3.8, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 4518, "y": 3.8, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1]}}
+		]}
+	]
+}

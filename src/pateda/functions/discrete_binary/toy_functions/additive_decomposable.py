@@ -379,76 +379,13 @@ def hard_decep5(vector: np.ndarray) -> float:
 # Hierarchical Functions
 # ============================================================================
 
-def hiff(vector: np.ndarray) -> float:
-    """
-    Hierarchical If and only If (HIFF) function
-
-    A hierarchical function that rewards building blocks at multiple scales.
-    Works with problem sizes that are powers of 2.
-
-    Args:
-        vector: Binary solution vector (1D array)
-
-    Returns:
-        HIFF fitness value
-
-    Note:
-        Problem size must be a power of 2 (e.g., 16, 32, 64, 128, 256, 512, 1024)
-    """
-    if vector.ndim == 2:
-        vector = vector.flatten()
-
-    n = len(vector)
-    powers = np.array([1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024])
-
-    auxbuff = np.zeros(1024, dtype=int)
-    auxn = n
-    total = float(n)  # Base level contribution
-    j = 1
-
-    while auxn >= 2:
-        level_idx = 0
-
-        if auxn == n:
-            # First level - process original vector
-            for k in range(0, n, 2):
-                nv = vector[k] + vector[k + 1]
-                total += (nv == 2 or nv == 0) * powers[j]
-
-                if nv == 2:
-                    auxbuff[level_idx] = 1
-                elif nv == 0:
-                    auxbuff[level_idx] = 0
-                else:
-                    auxbuff[level_idx] = -10
-                level_idx += 1
-
-            auxn = n // 2
-        elif auxn == 2:
-            # Final level
-            nv = auxbuff[0] + auxbuff[1]
-            if nv == 2 or nv == 0:
-                total += powers[j]
-            auxn //= 2
-        else:
-            # Intermediate levels
-            for k in range(0, auxn, 2):
-                nv = auxbuff[k] + auxbuff[k + 1]
-                total += (nv == 2 or nv == 0) * powers[j]
-
-                if nv == 2:
-                    auxbuff[level_idx] = 1
-                elif nv == 0:
-                    auxbuff[level_idx] = 0
-                else:
-                    auxbuff[level_idx] = -10
-                level_idx += 1
-
-            auxn //= 2
-
-        j += 1
-
-    return total
+# HIFF now lives with the other hierarchical benchmarks in
+# ``hierarchical_functions/hiff.py`` (a clean, size-unbounded reimplementation
+# verified to match the previous capped version and the GOMEA HIFF exactly).
+# Re-exported here for backward compatibility.
+from pateda.functions.discrete_binary.toy_functions.hierarchical_functions.hiff import (  # noqa: E402
+    hiff,
+)
 
 
 def fhtrap1(vector: np.ndarray) -> float:

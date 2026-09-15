@@ -1,0 +1,2 @@
+Friedman across 144 (model,selection) combinations with complete coverage over 25 functions (n=16):
+  chi2=374.0117686716279, p=1.4132528118191639e-22

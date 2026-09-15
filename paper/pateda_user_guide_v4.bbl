@@ -1,10 +1,16 @@
-\begin{thebibliography}{10}
+\begin{thebibliography}{100}
 
 \bibitem{Ackley:1987}
 D.~H. Ackley.
 \newblock An empirical study of bit vector function optimization.
 \newblock {\em Genetic Algorithms and Simulated Annealing}, pages 170--204,
   1987.
+
+\bibitem{ashhab2024quantum}
+S.~Ashhab, F.~Yoshihara, M.~Tsuji, M.~Sato, and K.~Semba.
+\newblock Quantum circuit synthesis via a random combinatorial search.
+\newblock {\em Physical Review A}, 109(5):052605, 2024.
+\newblock Published 6 May 2024.
 
 \bibitem{Baker:1987}
 J.~E. Baker.
@@ -34,6 +40,11 @@ S.~Baluja and S.~Davies.
 \newblock In D.~H. Fisher, editor, {\em Proceedings of the 14th International
   Conference on Machine Learning}, pages 30--38, San Francisco, CA., 1997.
   Morgan Kaufmann.
+
+\bibitem{Bonesteel_et_al:2005}
+N.~E. Bonesteel, L.~Hormozi, G.~Zikos, and S.~H. Simon.
+\newblock Braid topologies for quantum computation.
+\newblock {\em Physical review letters}, 95(14):140503, 2005.
 
 \bibitem{Bosman_and_Grahl:2008}
 P.~A. Bosman and J.~Grahl.
@@ -81,6 +92,11 @@ C.~K. Chow and C.~N. Liu.
   trees.
 \newblock {\em IEEE Transactions on Information Theory}, 14(3):462--467, 1968.
 
+\bibitem{Colombo_and_Maathuis:2014}
+D.~Colombo and M.~H. Maathuis.
+\newblock Order-independent constraint-based causal structure learning.
+\newblock {\em Journal of Machine Learning Research}, 15(1):3741--3782, 2014.
+
 \bibitem{Cooper_and_Herskovits:1992}
 G.~F. Cooper and E.~Herskovits.
 \newblock A {B}ayesian method for the induction of probabilistic networks from
@@ -117,6 +133,13 @@ K.~Deb, L.~Thiele, M.~Laumanns, and E.~Zitzler.
 \newblock Scalable multi-objective optimization test problems.
 \newblock In {\em Proceedings of the 2002 Congress on Evolutionary Computation
   CEC-2002}, volume~2, pages 825--830. IEEE press, 2002.
+
+\bibitem{Deng_and_Aragam:2025}
+C.~Deng and B.~Aragam.
+\newblock Differentiable structure learning of {B}ayesian networks for binary
+  data.
+\newblock {\em (to appear)}, 2025.
+\newblock Stub entry -- update with final bibliographic details.
 
 \bibitem{Dill:1985}
 K.~A. Dill.
@@ -232,6 +255,13 @@ A.~Johnson and J.~L. Shapiro.
   algorithms.
 \newblock In P.~Collet, editor, {\em Proceedings of EA 2001}, volume 2310 of
   {\em Lecture Notes in Computer Science}, pages 91--103. Springer, 2002.
+
+\bibitem{Kanamori_et_al:2026}
+T.~Kanamori.
+\newblock {SARTRE}: Sparse additive regression for bayesian network structure
+  learning.
+\newblock {\em (to appear)}, 2026.
+\newblock Stub entry -- update with final bibliographic details.
 
 \bibitem{Kauffman:1993}
 S.~Kauffman.
@@ -427,6 +457,13 @@ E.~Radetic, M.~Pelikan, and D.~E. Goldberg.
   Evolutionary Computation (GECCO-2009)}, pages 437--444, Montr\'eal, Qu\'ebec,
   Canada, 2009. ACM.
 
+\bibitem{rosenhahn2025optimization}
+B.~Rosenhahn, T.~J. Osborne, and C.~Hirche.
+\newblock Optimization driven quantum circuit reduction.
+\newblock {\em New Journal of Physics}, 27(10):104509, 2025.
+\newblock Received: 10 April 2025, Revised: 26 August 2025, Accepted: 1 October
+  2025, Published: 22 October 2025.
+
 \bibitem{Santana:2003c}
 R.~Santana.
 \newblock A {M}arkov network based factorized distribution algorithm for
@@ -497,6 +534,13 @@ R.~Santana, P.~Larra{\~{n}}aga, and J.~A. Lozano.
 \newblock Learning factorizations in estimation of distribution algorithms
   using affinity propagation.
 \newblock {\em Evolutionary Computation}, 18(4):515--546, 2010.
+
+\bibitem{Santana_et_al::2014a}
+R.~Santana, R.~B. McDonald, and H.~G. Katzgraber.
+\newblock A probabilistic evolutionary optimization approach to compute
+  quasiparticle braids.
+\newblock In {\em Proceedings of the 10th International Conference Simulated
+  Evolution and Learning (SEAL-2014)}, pages 13--24. Springer, 2014.
 
 \bibitem{Santana_et_al:2012transfer}
 R.~Santana, A.~Mendiburu, and J.~A. Lozano.
@@ -603,11 +647,34 @@ D.~Vermetten, J.~Rook, O.~L. Preu{\ss}, J.~de~Nobel, C.~Doerr,
   using {IOHprofiler}.
 \newblock {\em CoRR}, abs/2412.07444, 2024.
 
+\bibitem{wang2024quantum}
+H.~Wang, D.~B. Tan, and J.~Cong.
+\newblock Quantum state preparation circuit optimization exploiting don't
+  cares.
+\newblock In {\em Proceedings of the 43rd International Conference on
+  Computer-Aided Design (ICCAD '24)}, New Jersey, USA, 2024.
+\newblock October 27--31, 2024.
+
+\bibitem{xu2022quartz}
+M.~Xu, Z.~Li, O.~Padon, S.~Lin, J.~Pointing, A.~Hirth, H.~Ma, J.~Palsberg,
+  A.~Aiken, U.~A. Acar, and Z.~Jia.
+\newblock Quartz: Superoptimization of quantum circuits.
+\newblock In {\em Proceedings of the 43rd ACM SIGPLAN International Conference
+  on Programming Language Design and Implementation (PLDI '22)}, pages
+  625--640, San Diego, CA, USA, 2022. ACM.
+
 \bibitem{Yazdani_et_al:2023}
 D.~Yazdani, M.~N. Omidvar, D.~Yazdani, K.~Deb, and A.~H. Gandomi.
 \newblock {GNBG}: A generalized and configurable benchmark generator for
   continuous numerical optimization.
 \newblock {\em CoRR}, abs/2312.07083, 2023.
+
+\bibitem{younis2021qfast}
+E.~Younis, K.~Sen, K.~Yelick, and C.~Iancu.
+\newblock {QFAST}: Conflating search and numerical optimization for scalable
+  quantum circuit synthesis.
+\newblock In {\em Proceedings of the 2021 IEEE International Conference on
+  Quantum Computing and Engineering (QCE)}, pages 232--243. IEEE, 2021.
 
 \bibitem{Zangari_et_al:2017}
 M.~Zangari, A.~Mendiburu, R.~Santana, and A.~Pozo.

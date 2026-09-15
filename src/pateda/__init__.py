@@ -17,6 +17,38 @@ from pateda.core.models import (
     GaussianModel,
 )
 
+from pateda.seeding.gene_invariant_init import (
+    GeneInvariantInit,
+    PCInit,
+    ProbabilisticallyCompleteInit,
+)
+from pateda.sampling.gene_invariant_sampling import (
+    SampleGeneInvariant,
+    GeneInvariantSampling,
+)
+from pateda.selection.sds import SDSSelection
+from pateda.algorithms.modelless import (
+    ModelLessEDA,
+    ModelLessLearning,
+    ModelLessSampling,
+    get_binary_local_optimizer,
+)
+from pateda.autoconfig import (
+    AutoConfigurator,
+    PipelineAutoConfigurator,
+    list_configurators,
+    create_configurator,
+    get_configurator_info,
+    register_configurator,
+)
+from pateda.restart import (
+    RestartStrategy,
+    StagnationRestart,
+    ConvergenceRestart,
+    ScheduledRestart,
+    CompositeRestart,
+)
+
 # Plug-and-play algorithm wrappers
 from pateda.algorithms.discrete import (
     UMDA,
@@ -37,6 +69,18 @@ from pateda.algorithms.discrete import (
     HBOA_Light_A4,
     HBOA_Light_A5,
     LFDA,
+    JT_EBNA_K2,
+    JT_EBNA_BIC,
+    JT_BOA,
+    JT_LFDA,
+    JT_SARTRE,
+    JT_A1_dt,
+    JT_A2_dg,
+    JT_A3_fast,
+    JT_A4_mdl,
+    JT_A5_ndg,
+    JT_EBNA_K2_MPC,
+    JT_A1_dt_MPC,
     SARTRE_EDA,
     BINOTEARS_EDA,
     PCBN_EDA,
@@ -53,6 +97,12 @@ from pateda.algorithms.discrete import (
     MNFDAGR,
     MNEDAG,
     MOA,
+    MNEDA,
+    MixKikuchiEDA,
+    MNFDAAccumBP,
+    MNFDAAccumMI,
+    MNFDAArchive,
+    MNFDAArchiveStruct,
     CUMDA,
     CFDA,
     FDA,
@@ -69,7 +119,7 @@ from pateda.algorithms.continuous import (
 )
 
 __all__ = [
-    # Core
+    # Core & Components
     "EDA",
     "EDAComponents",
     "Model",
@@ -77,6 +127,27 @@ __all__ = [
     "TreeModel",
     "BayesianNetworkModel",
     "GaussianModel",
+    "GeneInvariantInit",
+    "PCInit",
+    "ProbabilisticallyCompleteInit",
+    "SampleGeneInvariant",
+    "GeneInvariantSampling",
+    "SDSSelection",
+    "ModelLessEDA",
+    "ModelLessLearning",
+    "ModelLessSampling",
+    "get_binary_local_optimizer",
+    "AutoConfigurator",
+    "PipelineAutoConfigurator",
+    "list_configurators",
+    "create_configurator",
+    "get_configurator_info",
+    "register_configurator",
+    "RestartStrategy",
+    "StagnationRestart",
+    "ConvergenceRestart",
+    "ScheduledRestart",
+    "CompositeRestart",
     # Discrete algorithms
     "UMDA",
     "BMDA",
@@ -96,6 +167,18 @@ __all__ = [
     "HBOA_Light_A4",
     "HBOA_Light_A5",
     "LFDA",
+    "JT_EBNA_K2",
+    "JT_EBNA_BIC",
+    "JT_BOA",
+    "JT_LFDA",
+    "JT_SARTRE",
+    "JT_A1_dt",
+    "JT_A2_dg",
+    "JT_A3_fast",
+    "JT_A4_mdl",
+    "JT_A5_ndg",
+    "JT_EBNA_K2_MPC",
+    "JT_A1_dt_MPC",
     "SARTRE_EDA",
     "BINOTEARS_EDA",
     "PCBN_EDA",
@@ -112,6 +195,12 @@ __all__ = [
     "MNFDAGR",
     "MNEDAG",
     "MOA",
+    "MNEDA",
+    "MixKikuchiEDA",
+    "MNFDAAccumBP",
+    "MNFDAAccumMI",
+    "MNFDAArchive",
+    "MNFDAArchiveStruct",
     "CUMDA",
     "CFDA",
     "FDA",

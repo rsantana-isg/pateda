@@ -1,0 +1,3 @@
+# problem=Trap_36 algorithm=sartre seed=1 pop_size=360 n_gen=100
+# best_fitness generation_found total_wall_time total_learn_time mean_sp_pop mean_ll_pop mean_kl_pop mean_f1 final_edges
+35.0 4 23.527604579925537 6.693849563598633 0.9814536281930982 -1.8763119180443992 0.3969973703435288 0.02885042389955452 0

@@ -1,0 +1,45 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction and motivation}{2}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Problem formulation}{2}{section.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces The decision process. One episode is one EDA run; one step is one generation.}}{2}{table.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}States: search descriptors}{2}{section.3}\protected@file@percent }
+\newlabel{sec:state}{{3}{2}{States: search descriptors}{section.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Invariance principle.}{2}{section*.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces The 14-dimensional, size/pop-invariant, optimum-free state vector (\texttt  {\small  rl\_eda/descriptors.py}).}}{3}{table.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Actions: the operator recipe}{3}{section.4}\protected@file@percent }
+\newlabel{sec:action}{{4}{3}{Actions: the operator recipe}{section.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces The 10-recipe menu. Selection schemes: BZ = Boltzmann-weighted + elitism; RTS = restricted-tournament (niching); FP = fitness-proportional + elitism.}}{3}{table.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Factored action space (Phase 7, Reading A)}{4}{subsection.4.1}\protected@file@percent }
+\newlabel{sec:factored}{{4.1}{4}{Factored action space (Phase 7, Reading A)}{subsection.4.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Model: the policy network}{4}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}Reward functions}{4}{section.6}\protected@file@percent }
+\newlabel{sec:reward}{{6}{4}{Reward functions}{section.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}Learning strategy}{5}{section.7}\protected@file@percent }
+\newlabel{sec:learn}{{7}{5}{Learning strategy}{section.7}{}}
+\@writefile{toc}{\contentsline {paragraph}{Domain randomisation and transfer.}{5}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Parallel training and evaluation (multiple CPUs).}{5}{section*.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.1}Synchronisation challenges with functions of different dimension}{5}{subsection.7.1}\protected@file@percent }
+\newlabel{sec:sync}{{7.1}{5}{Synchronisation challenges with functions of different dimension}{subsection.7.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Mitigations (design space; partly future work).}{6}{section*.5}\protected@file@percent }
+\@writefile{loa}{\contentsline {algorithm}{\numberline {1}{\ignorespaces Vectorised PPO training of the operator-control policy}}{6}{algorithm.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Baselines.}{6}{section*.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8}Simplifications adopted for the first implementation}{6}{section.8}\protected@file@percent }
+\newlabel{sec:simpl}{{8}{6}{Simplifications adopted for the first implementation}{section.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {9}Limitations of the current implementation}{7}{section.9}\protected@file@percent }
+\newlabel{sec:limits}{{9}{7}{Limitations of the current implementation}{section.9}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10}Comparison with the grammar-based EDA pipelines}{8}{section.10}\protected@file@percent }
+\newlabel{sec:grammar}{{10}{8}{Comparison with the grammar-based EDA pipelines}{section.10}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Grammar-based pipeline meta-optimization vs.\ the RL operator controller.}}{8}{table.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Discussion.}{8}{section*.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Synthesis (future work).}{8}{section*.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {11}Preliminary results}{9}{section.11}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Phase-5 single-instance sanity ($f_{19}$, $n=32$; 10 held-out seeds). Higher \texttt  {\small  norm\_best} is better.}}{9}{table.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {11.1}Phase 6: multi-instance training and transfer}{9}{subsection.11.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Phase-6 multi-instance results (closeness reward; mean over instances). \emph  {Train subset}: 6 training functions ($54$ instances); \emph  {held-out}: $f_{21},f_{22},f_{23}$ ($27$ instances), never seen in training. Higher is better; best per column in bold.}}{9}{table.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Reading (honest).}{9}{section*.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Implications.}{9}{section*.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {12}Roadmap}{10}{section.12}\protected@file@percent }
+\gdef \@abspage@last{10}

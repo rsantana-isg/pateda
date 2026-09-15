@@ -1,0 +1,50 @@
+end-to-end fitness: 40 runs  (n=64, ngen=8, pop=200, fids=[1, 18], seeds=[1, 2], mi=mi:12)
+  A1_dt    base   f1  s1  best=58.0000  time=  210.6s
+  A1_dt    base   f1  s2  best=61.0000  time=  350.6s
+  A1_dt    base   f18 s1  best=4.6972  time=  467.8s
+  A1_dt    base   f18 s2  best=4.0315  time=  212.0s
+  A1_dt    mi:12  f1  s1  best=61.0000  time=   74.5s
+  A1_dt    mi:12  f1  s2  best=61.0000  time=   45.3s
+  A1_dt    mi:12  f18 s1  best=3.6571  time=   34.3s
+  A1_dt    mi:12  f18 s2  best=3.2611  time=  113.2s
+  A2_mi    base   f1  s1  best=59.0000  time=  463.6s
+  A2_mi    base   f1  s2  best=59.0000  time=  433.0s
+  A2_mi    base   f18 s1  best=3.9690  time=  349.4s
+  A2_mi    base   f18 s2  best=4.0315  time=  427.2s
+  A2_mi    mi:12  f1  s1  best=59.0000  time=   93.6s
+  A2_mi    mi:12  f1  s2  best=59.0000  time=   81.9s
+  A2_mi    mi:12  f18 s1  best=3.2405  time=  116.1s
+  A2_mi    mi:12  f18 s2  best=2.9767  time=   78.1s
+  A3_fast  base   f1  s1  best=59.0000  time=  434.6s
+  A3_fast  base   f1  s2  best=59.0000  time=  418.8s
+  A3_fast  base   f18 s1  best=3.9690  time=  337.1s
+  A3_fast  base   f18 s2  best=4.0315  time=  406.5s
+  A3_fast  mi:12  f1  s1  best=59.0000  time=  105.8s
+  A3_fast  mi:12  f1  s2  best=59.0000  time=   66.6s
+  A3_fast  mi:12  f18 s1  best=3.2405  time=   99.7s
+  A3_fast  mi:12  f18 s2  best=2.9767  time=   72.0s
+  A4_mdl   base   f1  s1  best=59.0000  time=  367.6s
+  A4_mdl   base   f1  s2  best=61.0000  time=  222.8s
+  A4_mdl   base   f18 s1  best=3.7101  time=  166.0s
+  A4_mdl   base   f18 s2  best=2.9767  time=  144.5s
+  A4_mdl   mi:12  f1  s1  best=63.0000  time=   46.6s
+  A4_mdl   mi:12  f1  s2  best=62.0000  time=   96.6s
+  A4_mdl   mi:12  f18 s1  best=3.4133  time=   41.5s
+  A4_mdl   mi:12  f18 s2  best=3.6312  time=   32.4s
+  A5_ndg   base   f1  s1  best=62.0000  time=    2.8s
+  A5_ndg   base   f1  s2  best=62.0000  time=    3.6s
+  A5_ndg   base   f18 s1  best=3.0118  time=    3.7s
+  A5_ndg   base   f18 s2  best=3.2000  time=    3.2s
+  A5_ndg   mi:12  f1  s1  best=62.0000  time=    1.9s
+  A5_ndg   mi:12  f1  s2  best=63.0000  time=    1.2s
+  A5_ndg   mi:12  f18 s1  best=3.3907  time=    1.1s
+  A5_ndg   mi:12  f18 s2  best=3.0118  time=    1.5s
+
+=== baseline vs MI: mean best (higher=better) and mean time ===
+  A1_dt   : best base=31.9322  MI=32.2296  (Δ=+0.2974) | time base= 310.2s  MI=  66.9s  (x4.6 faster)
+  A2_mi   : best base=31.5001  MI=31.0543  (Δ=-0.4458) | time base= 418.3s  MI=  92.4s  (x4.5 faster)
+  A3_fast : best base=31.5001  MI=31.0543  (Δ=-0.4458) | time base= 399.3s  MI=  86.0s  (x4.6 faster)
+  A4_mdl  : best base=31.6717  MI=33.0111  (Δ=+1.3394) | time base= 225.2s  MI=  54.3s  (x4.1 faster)
+  A5_ndg  : best base=32.5529  MI=32.8506  (Δ=+0.2977) | time base=   3.3s  MI=   1.4s  (x2.3 faster)
+
+CSV: /home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/results/bn_learning/hboa_mi_fitness_dim64.csv

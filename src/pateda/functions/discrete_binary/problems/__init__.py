@@ -2,8 +2,8 @@
 
 Problems with real-world combinatorial structure, encoded with a binary vector
 and (where applicable) loaded from packaged instance files: NK landscapes, the
-Ising spin-glass model, MAX-SAT, UBQP, the binary graph problems (max-cut,
-maximum clique, maximum independent set, dominating set), and the number
+Ising spin-glass model, MAX-SAT, UBQP, Overlapped Chains, the binary graph problems
+(max-cut, maximum clique, maximum independent set, dominating set), and the number
 problems from Baluja & Davies (1997) (equal products, linear equations).
 """
 
@@ -13,6 +13,12 @@ from pateda.functions.discrete_binary.problems.nk_landscape import (
     create_circular_nk_structure,
     create_random_nk_tables,
     evaluate_nk_landscape,
+)
+from pateda.functions.discrete_binary.problems.overlapped_chains import (
+    overlapped_chains,
+    overlapped_chains_optimum,
+    generate_random_overlapped_chains,
+    create_overlapped_chains_objective_function,
 )
 from pateda.functions.discrete_binary.problems.ising import (
     load_ising,
@@ -83,6 +89,10 @@ __all__ = [
     "create_circular_nk_structure",
     "create_random_nk_tables",
     "evaluate_nk_landscape",
+    "overlapped_chains",
+    "overlapped_chains_optimum",
+    "generate_random_overlapped_chains",
+    "create_overlapped_chains_objective_function",
     "load_ising",
     "eval_ising",
     "create_ising_objective_function",

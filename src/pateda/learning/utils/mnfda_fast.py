@@ -194,7 +194,56 @@ def effective_sample_size(weights, n_samples):
 # Relocated here from the (now-excluded) mnfda_sparse module so the current
 # MN-FDA learner can reuse it.
 # ---------------------------------------------------------------------------
-def corrected_adjacency(mi_matrix, n_samples, alpha, correction, cardinality=None):
+def permutation_null_mi(population, cardinality, weights=None, rng=None):
+    """Empirical permutation null of the pairwise MI matrix.
+
+    Independently shuffles every column of ``population`` (destroying all pairwise
+    dependence while preserving each variable's marginal) and returns the pairwise
+    MI of the shuffled data. Off-diagonal entry ``[i, j]`` is a sample of the
+    finite-sample MI between two *independent* variables whose marginals equal
+    those of variables ``i`` and ``j`` -- i.e. the correct null MI at the data's
+    actual marginals and (effective) sample size, without the asymptotic
+    chi-square approximation. Costs one extra MI computation (2x total).
+    """
+    if rng is None:
+        rng = np.random.default_rng()
+    pop = np.asarray(population)
+    N = pop.shape[0]
+    perm = np.empty_like(pop)
+    for j in range(pop.shape[1]):
+        perm[:, j] = pop[rng.permutation(N), j]
+    return compute_mi_matrix_fast(perm, cardinality, weights)
+
+
+def permutation_pvalues(mi_matrix, mi_null, marginals, n_bins=8):
+    """Upper-tail empirical p-values from a marginal-binned permutation null.
+
+    For each pair, ``p[i,j] = P(null MI >= observed MI)`` where the null is pooled
+    over the upper-triangular entries of ``mi_null`` whose variables fall in the
+    same (binned) marginal classes as ``(i, j)`` -- so pairs with skewed marginals
+    (near convergence) are compared against a null with *their* marginals, which
+    the asymptotic chi-square gets wrong. Returns a symmetric ``(n, n)`` p-value
+    matrix (diagonal 1)."""
+    from collections import defaultdict
+    n = mi_matrix.shape[0]
+    b = np.clip((np.asarray(marginals, float) * n_bins).astype(int), 0, n_bins - 1)
+    iu, ju = np.triu_indices(n, k=1)
+    keys = [(min(int(b[i]), int(b[j])), max(int(b[i]), int(b[j]))) for i, j in zip(iu, ju)]
+    pools = defaultdict(list)
+    for (i, j), kk in zip(zip(iu, ju), keys):
+        pools[kk].append(mi_null[i, j])
+    sorted_pools = {kk: np.sort(np.asarray(v)) for kk, v in pools.items()}
+    P = np.ones((n, n), dtype=float)
+    for (i, j), kk in zip(zip(iu, ju), keys):
+        arr = sorted_pools[kk]
+        pv = 1.0 - np.searchsorted(arr, mi_matrix[i, j], side="left") / len(arr)
+        P[i, j] = P[j, i] = pv
+    return P
+
+
+def corrected_adjacency(mi_matrix, n_samples, alpha, correction, cardinality=None,
+                        alpha_fn=None, n_vars=None, pop_size=None,
+                        pvals_override=None):
     """Symmetric binary adjacency from chi-square p-values with a
     multiple-testing correction over the ``n(n-1)/2`` pairwise tests.
 
@@ -203,12 +252,29 @@ def corrected_adjacency(mi_matrix, n_samples, alpha, correction, cardinality=Non
     account for weighted counts, and ``cardinality`` (1-D array) to use the
     correct per-pair degrees of freedom ``(r_i - 1)(c_j - 1)`` for
     heterogeneous / non-binary variables (``None`` -> legacy ``df = 1``).
+
+    Problem P16 -- swappable threshold: if ``alpha_fn`` is given (a callable
+    ``f(n, N) -> significance``), the significance level is computed from the
+    number of variables ``n_vars`` (default ``mi_matrix.shape[0]``) and the
+    population size ``pop_size`` (default ``n_samples``) instead of the fixed
+    ``alpha``. The chosen ``correction`` is still applied on top, so pair it with
+    ``correction="none"`` to let the formula be the sole cutoff.
     """
     n = mi_matrix.shape[0]
+    if alpha_fn is not None:
+        nn = n if n_vars is None else int(n_vars)
+        NN = n_samples if pop_size is None else float(pop_size)
+        alpha = float(alpha_fn(nn, NN))
     iu, ju = np.triu_indices(n, k=1)
-    chi2_stat = 2.0 * n_samples * mi_matrix[iu, ju] * _LN2
-    df = 1 if cardinality is None else _pair_dof(cardinality, iu, ju)
-    pvals = scipy_stats.chi2.sf(chi2_stat, df)          # 1 - cdf
+    if pvals_override is not None:
+        # Empirical permutation p-values (see permutation_pvalues) replace the
+        # asymptotic chi-square p-values; the multiple-testing correction below is
+        # applied identically.
+        pvals = np.asarray(pvals_override)[iu, ju]
+    else:
+        chi2_stat = 2.0 * n_samples * mi_matrix[iu, ju] * _LN2
+        df = 1 if cardinality is None else _pair_dof(cardinality, iu, ju)
+        pvals = scipy_stats.chi2.sf(chi2_stat, df)          # 1 - cdf
     m = pvals.size
 
     correction = (correction or "none").lower()
@@ -473,7 +539,8 @@ def prune_empty_cliques(structure: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------------------
 # Proposal C: vectorized clique probability tables
 # ---------------------------------------------------------------------------
-def _marginal_table_fast(population, new_vars, cardinality, weights, prior):
+def _marginal_table_fast(population, new_vars, cardinality, weights, prior,
+                         alpha=1.0):
     new_cards = cardinality[new_vars].astype(int)
     acc = find_acc_card(len(new_vars), new_cards)
     n_configs = int(np.prod(new_cards))
@@ -486,8 +553,10 @@ def _marginal_table_fast(population, new_vars, cardinality, weights, prior):
         counts = np.bincount(idx, weights=w, minlength=n_configs)[:n_configs]
         w_total = float(w.sum())
     if prior:
-        freq = 1.0 + counts
-        total = w_total + n_configs
+        # Laplace / Dirichlet smoothing with a tunable pseudo-count ``alpha``
+        # (alpha=1 recovers the classic add-one prior).
+        freq = alpha + counts
+        total = w_total + alpha * n_configs
     else:
         freq = counts
         total = w_total
@@ -495,7 +564,7 @@ def _marginal_table_fast(population, new_vars, cardinality, weights, prior):
 
 
 def _conditional_table_fast(population, overlap_vars, new_vars, cardinality,
-                            weights, prior):
+                            weights, prior, alpha=1.0):
     overlap_cards = cardinality[overlap_vars].astype(int)
     new_cards = cardinality[new_vars].astype(int)
     overlap_acc = find_acc_card(len(overlap_vars), overlap_cards)
@@ -514,7 +583,7 @@ def _conditional_table_fast(population, overlap_vars, new_vars, cardinality,
         counts = np.bincount(flat, weights=w, minlength=size)[:size]
     freq = counts.reshape(n_overlap_configs, n_new_configs)
     if prior:
-        freq = 1.0 + freq
+        freq = alpha + freq
     row_sum = freq.sum(axis=1)
     prob = np.zeros((n_overlap_configs, n_new_configs))
     nz = row_sum > 0
@@ -524,9 +593,11 @@ def _conditional_table_fast(population, overlap_vars, new_vars, cardinality,
 
 
 def compute_clique_tables_fast(population, structure, cardinality,
-                               weights=None, prior=True):
+                               weights=None, prior=True, alpha=1.0):
     """Vectorized version of ``probability_tables.compute_clique_tables``
-    (proposal C).  Fully general for heterogeneous cardinalities."""
+    (proposal C).  Fully general for heterogeneous cardinalities.  ``alpha`` is
+    the Laplace/Dirichlet smoothing pseudo-count applied when ``prior`` is set
+    (``alpha=1`` recovers the classic add-one prior)."""
     cardinality = np.asarray(cardinality)
     n_cliques = structure.shape[0]
     tables = []
@@ -536,12 +607,12 @@ def compute_clique_tables_fast(population, structure, cardinality,
         if n_overlap == 0:
             new_vars = structure[c, 2:2 + n_new].astype(int)
             tables.append(_marginal_table_fast(
-                population, new_vars, cardinality, weights, prior))
+                population, new_vars, cardinality, weights, prior, alpha))
         else:
             overlap_vars = structure[c, 2:2 + n_overlap].astype(int)
             new_vars = structure[c, 2 + n_overlap:2 + n_overlap + n_new].astype(int)
             tables.append(_conditional_table_fast(
-                population, overlap_vars, new_vars, cardinality, weights, prior))
+                population, overlap_vars, new_vars, cardinality, weights, prior, alpha))
     return tables
 
 

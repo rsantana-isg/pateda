@@ -1,0 +1,332 @@
+@article{abughanem2026hardware,
+  author    = {Muhammad AbuGhanem},
+  title     = {A hardware-efficient {B}erkeley gate for superconducting quantum processors},
+  journal   = {Scientific Reports},
+  year      = {2026},
+  doi       = {10.1038/s41598-026-56236-8},
+  note      = {Article in Press. Received: 11 October 2025, Accepted: 29 May 2026},
+  abstract  = {Superconducting transmon qubits have established themselves as a leading platform for programmable quantum computation, offering increasingly sophisticated control over multi-qubit systems. Within this framework, the evaluation of non-standard two-qubit gates like the Berkeley gate provides crucial insights into the flexibility and performance boundaries of contemporary quantum hardware. The expansion of available gate sets through efficient compilation has emerged as a key strategy for enhancing quantum algorithm performance on fixed-architecture processors. In this work, we demonstrate a hardware-efficient implementation of the Berkeley gate on a superconducting quantum processor. Experimental measurements confirm successful gate operation, with the output state predominantly occupying the expected computational subspace with 95.96\% probability on hardware, compared to 100\% in simulation, confirming correct logical operation with minimal state computational error despite device noise.}
+}
+
+@article{wang2023automated,
+  author    = {Peiyong Wang and Muhammad Usman and Udaya Parampalli and Lloyd C. L. Hollenberg and Casey R. Myers},
+  title     = {Automated Quantum Circuit Design With Nested {Monte-Carlo} Tree Search},
+  journal   = {IEEE Transactions on Quantum Engineering},
+  year      = {2023},
+  volume    = {4},
+  doi       = {10.1109/TQE.2023.3265709},
+  note      = {Received: 21 December 2022, Revised: 29 March 2023, Accepted: 29 March 2023, Published: 12 April 2023},
+  abstract  = {Quantum algorithms based on variational approaches are one of the most promising methods to construct quantum solutions and have found a myriad of applications in the last few years. Despite the adaptability and simplicity, their scalability and the selection of suitable ansatzes remain key challenges. In this work, we report an algorithmic framework based on nested Monte Carlo tree search coupled with the combinatorial multiarmed bandit model for the automated design of quantum circuits. Through numerical experiments, we demonstrate our algorithm applied to various kinds of problems, including the ground state energy problem in quantum chemistry, quantum optimization on a graph, solving systems of linear equations, and finding encoding circuits for quantum error detection codes. Compared to the existing approaches, the results indicate that our circuit design algorithm can explore larger search spaces and optimize quantum circuits for larger systems, showing both versatility and scalability.}
+}
+
+@inproceedings{zulehner2019compiling,
+  author    = {Alwin Zulehner and Robert Wille},
+  title     = {Compiling {SU(4)} Quantum Circuits to {IBM} {QX} Architectures},
+  booktitle = {Proceedings of the 24th Asia and South Pacific Design Automation Conference (ASP-DAC '19)},
+  year      = {2019},
+  pages     = {185--190},
+  publisher = {ACM},
+  address   = {Tokyo, Japan},
+  doi       = {10.1145/3287624.3287704},
+  abstract  = {The Noisy Intermediate-Scale Quantum (NISQ) technology is currently investigated by major players in the field to build the first practically useful quantum computer. IBM QX architectures are the first ones which are already publicly available today. However, in order to use them, the respective quantum circuits have to be compiled for the respectively used target architecture. While first compilers suffer in compiling SU(4) circuits, this paper presents a dedicated method for compiling circuits composed of SU(4) gates to IBM QX architectures. By using a preprocessing-step that groups the gates in order to reduce the complexity, a mapping algorithm based on an A* search with a look-ahead scheme is proposed. The proposed methodology was declared winner of the IBM QISKit Developer Challenge.}
+}
+
+@inproceedings{dontcares2025security,
+  title     = {Don't Cares in Quantum Circuits: A Security Perspective},
+  booktitle = {Proceedings of the 2025 Great Lakes Symposium on VLSI (GLSVLSI '25)},
+  year      = {2025},
+  address   = {New Orleans, LA, USA},
+  publisher = {ACM},
+  isbn      = {979-8-4007-1496-2/25/06},
+  doi       = {10.1145/3716368.3735283},
+  abstract  = {To enable a practical execution of quantum algorithms, significant efforts have focused on quantum circuit optimization, synthesis, and verification techniques through assertions, all essential for enhancing reliability and performance. These methods often leverage qubits of known states in specific circuit layers to guide transformations and ensure correctness. Furthermore, quantum circuit optimization and synthesis methods offer the flexibility to apply different techniques to realize quantum circuit building blocks such as approximation and ancillary qubit-based synthesis. As a result, qubit states in some layers of quantum circuits, as well as quantum operations, can be treated as don't cares, as long as they have no impact on the final output of the quantum circuit. The use of mid-circuit measurement, for example, often gives rise to don't care qubit states post-measurement. Although these flexibilities in quantum circuit design enable more efficient circuit synthesis and optimization strategies tailored to the constraints of the quantum hardware, their security implications in quantum systems require further investigation.}
+}
+
+@unpublished{alba2026firstprinciples,
+  author    = {David Angel Alba Bonilla and Kerem Yurtseven and Krishan Sharma and Ragunath Chandrasekharan and Muhammad Khizar and Alireza Alipour and Dennis Delali Kwesi Wayo},
+  title     = {First-Principles Optical Descriptors and Hybrid Classical-Quantum Learning for Pristine and {Er-Doped} {CaF2}},
+  year      = {2026},
+  note      = {Manuscript under review. Received: 13 March 2026, Revised: 27 April 2026, Accepted: 15 May 2026. Supported by IBM Quantum and Qiskit Advocate Program (QAMP) 2025},
+  abstract  = {We present a first-principles-to-machine-learning workflow to classify pristine CaF2 and Er-doped CaF2 using optical descriptors. Finite Ca8F16 and Ca7ErF16 clusters derived from fluorite CaF2 were treated with DFT and LR-TDDFT in GPAW (PBE, DZP, real-space finite differences). Excitations up to 10 eV were broadened into continuous spectra, from which transition energy E, extinction coefficient kappa, and absorption coefficient alpha were used as features. On the full split, a classical RBF-SVM reaches 0.983 test accuracy and 0.999 ROC-AUC. QSVM reaches 0.851 (statevector), 0.817 (noisy simulator), and 0.733 on IBM hardware with reduced 30/15 train/test slices. A hybrid 3-qubit QNN with a depth-4 ansatz reaches 0.93 test accuracy and 0.96 AUC. These results show that dopant-induced spectral fingerprints provide physically interpretable descriptors for benchmarking near-term quantum.}
+}
+
+@phdthesis{tan2025layout,
+  author    = {Daniel Bochen Tan},
+  title     = {Layout Synthesis for Quantum Computing},
+  school    = {University of California, Los Angeles},
+  year      = {2025},
+  note      = {PhD Dissertation. Advisor/Collaborator: Jason Cong},
+  abstract  = {The quantum program conforms to the connectivity constraints. This challenge is known as layout synthesis for quantum computing. In this dissertation, we explore layout synthesis for quantum architectures, focusing on static architectures primarily based on superconducting circuits, as well as dynamic architectures based on neutral atoms. Given that fault tolerance is required for large-scale quantum computing, we also investigate program synthesis for a promising fault-tolerant quantum architecture based on surface codes.}
+}
+
+@article{hai2024multitarget,
+  author    = {Vu Tuan Hai and Nguyen Tan Viet and Jesus Urbaneja and Nguyen Vu Linh and Lan Nguyen Tran and Le Bin Ho},
+  title     = {Multi-target quantum compilation algorithm},
+  journal   = {Machine Learning: Science and Technology},
+  year      = {2024},
+  volume    = {5},
+  number    = {4},
+  pages     = {045057},
+  doi       = {10.1088/2632-2153/ad9705},
+  note      = {Received: 2 October 2024, Revised: 28 October 2024, Accepted: 25 November 2024, Published: 5 December 2024},
+  abstract  = {Quantum compilation is the process of converting a target unitary operation into a trainable unitary represented by a quantum circuit. It has a wide range of applications, including gate optimization, quantum-assisted compiling, quantum state preparation, and quantum dynamic simulation. Traditional quantum compilation usually optimizes circuits for a single target. However, many quantum systems require simultaneous optimization of multiple targets, such as thermal state preparation, time-dependent dynamic simulation, and others. To address this, we develop a multi-target quantum compilation algorithm to improve the performance and flexibility of simulating multiple quantum systems. Our benchmarks and case studies demonstrate the effectiveness of the algorithm, highlighting the importance of multi-target optimization in advancing quantum computing. This work lays the groundwork for further development and evaluation of multi-target quantum compilation algorithms.}
+}
+
+@unpublished{rosenhahn2026neural,
+  author    = {Bodo Rosenhahn and Tobias J. Osborne and Christoph Hirche},
+  title     = {Neural Guided Sampling for Quantum Circuit Optimization},
+  year      = {2026},
+  note      = {Preprint dated July 24, 2026},
+  abstract  = {Translating a general quantum circuit on a specific hardware topology with a reduced set of available gates, also known as transpilation, comes with a substantial increase in the length of the equivalent circuit. Due to decoherence, the quality of the computational outcome can degrade seriously with increasing circuit length. Thus, there is major interest to reduce a transpiled quantum circuit to an equivalent circuit which is in its gate count as short as possible. This is, what we call quantum circuit reduction: Finding a quantum circuit with a reduced amount of gates without changing its unitary. One method to address efficient transpilation, e.g. as a post-transpilation process, is based on approaches known from stochastic optimization, e.g. by using random sampling and local resynthesis strategies. Here, a core challenge is that these methods can suffer from sampling efficiency, causing long and energy consuming optimization time. As a remedy, we propose in this work 2D neural guided sampling. Thus, given a 2D representation of a quantum circuit, a neural network predicts groups of gates in the quantum circuit, which are likely reducible. It leads to a sampling prior which can heavily reduce the compute time for quantum circuit reduction. In several experiments, we demonstrate that our method is superior to results obtained from different qiskit or BQSKit optimization levels.}
+}
+
+@article{rosenhahn2025optimization,
+  author    = {Bodo Rosenhahn and Tobias J. Osborne and Christoph Hirche},
+  title     = {Optimization driven quantum circuit reduction},
+  journal   = {New Journal of Physics},
+  year      = {2025},
+  volume    = {27},
+  number    = {10},
+  pages     = {104509},
+  doi       = {10.1088/1367-2630/ae0e40},
+  note      = {Received: 10 April 2025, Revised: 26 August 2025, Accepted: 1 October 2025, Published: 22 October 2025},
+  abstract  = {Implementing a quantum circuit on specific hardware with a reduced available gate set is often associated with a substantial increase in the length of the equivalent circuit. This process is also known as transpilation and due to decoherence, it is mandatory to keep quantum circuits as short as possible, without affecting functionality. In this work we propose three different transpilation approaches, based on a localized term-replacement scheme, to substantially reduce circuit lengths while preserving the unitary operation implemented by the circuit. The first variant is based on a stochastic search scheme, and the other variants are driven by a database retrieval scheme and a machine learning based decision support. We show that our proposed methods generate short quantum circuits for restricted gate sets, superior to the typical results obtained by using various qiskit and Berkley quantum synthesis toolkit optimization levels. Our method can be applied to different gate sets and scales well with an arbitrary number of qubits.}
+}
+
+@article{abughanem2025practical,
+  author    = {Muhammad AbuGhanem},
+  title     = {Practical Fidelity Limits of {T}offoli Gates in Superconducting Quantum Processors},
+  journal   = {Springer Nature Quantum Studies},
+  year      = {2025},
+  note      = {Published open access under agreement with STDF and Egyptian Knowledge Bank (EKB)},
+  abstract  = {The optimization of quantum circuits is critical for enabling practical applications across dynamical simulations and combinatorial problem-solving. Current methodologies can be classified into several key approaches: problem-informed techniques that exploit dynamical symmetries, noise-resilient compilation strategies, hardware-adaptive gate set redefinitions, and numerical circuit synthesis leveraging computational search algorithms. Recent advances in circuit synthesis have been propelled by enhanced computational resources and sophisticated optimization frameworks. These include discrete searches over finite gate sets, hybrid discrete-continuous optimization, adaptive synthesis protocols, and metaheuristic methods such as genetic algorithms and machine learning. In this work, we investigate optimized Toffoli gate implementations for NISQ devices, hardware-specific decomposition techniques, gate implementation protocols, state preparation methodologies, and quantum tomography procedures for fidelity validation.}
+}
+
+@thesis{siebel2026practical,
+  author    = {Louisa Siebel},
+  title     = {Practical Insights into Quantum Dead Gate Elimination},
+  school    = {Department of Informatics, Technische Universität München},
+  type      = {Bachelor's Thesis in Information Engineering},
+  year      = {2026},
+  note      = {Munich, 09.02.2026. Supervisor: Prof. Dr. Helmut Seidl. Advisor: M.Sc. Yanbin Chen},
+  abstract  = {Hybrid quantum algorithms are imperative to Quantum computing as they leverage the strengths of both quantum and classical computing. That being said, existing compilers typically execute quantum circuits in full even when only a subset of measurement outcomes are used by subsequent classical computations. This approach leads to superfluous gate operations and suboptimal use of resources. This work implements Dead Gate Elimination (DGE), a circuit optimization method that leverages classical context information to detect and discard quantum gates whose influence is confined to measurement outcomes that do not contribute to the final result. Based on the framework introduced by Chen et al. in 'Dead Gate Elimination', We implement DGE as a custom transpiler pass in the Qiskit compilation pipeline, using backward relevance analysis over the circuit's dependency graph (DAG). The pass is integrated at the logical optimization stage and evaluated on representative hybrid workloads, including variational and phase estimation circuits. The obtained results show that Dead Gate Elimination yields meaningful reductions in gate count and circuit depth beyond standard compiler optimizations, confirming its practical value for hybrid quantum--classical workflows.}
+}
+
+@inproceedings{younis2021qfast,
+  author    = {Ed Younis and Koushik Sen and Katherine Yelick and Costin Iancu},
+  title     = {{QFAST}: Conflating Search and Numerical Optimization for Scalable Quantum Circuit Synthesis},
+  booktitle = {Proceedings of the 2021 IEEE International Conference on Quantum Computing and Engineering (QCE)},
+  year      = {2021},
+  pages     = {232--243},
+  publisher = {IEEE},
+  doi       = {10.1109/QCE51561.2021.00039},
+  abstract  = {We present a quantum synthesis algorithm designed to produce short circuits and to scale well in practice. The main contribution is a novel representation of circuits able to encode placement and topology using generic "gates", which allows the QFAST algorithm to replace expensive searches over circuit structures with few steps of numerical optimization. When compared against optimal depth, search based state-of-the-art techniques, QFAST produces comparable results: 1.19x longer circuits up to four qubits, with an increase in compilation speed of 3.6x. In addition, QFAST scales up to seven qubits. When compared with the state-of-the-art "rule" based decomposition techniques in Qiskit, QFAST produces circuits shorter by up to two orders of magnitude (331x), albeit 5.6x slower. We also demonstrate the composability with other techniques and the tunability of our formulation in terms of circuit depth and running time.}
+}
+
+@inproceedings{patel2022quest,
+  author    = {Tirthak Patel and Ed Younis and Costin Iancu and Wibe de Jong and Devesh Tiwari},
+  title     = {{QUEST}: Systematically Approximating Quantum Circuits for Higher Output Fidelity},
+  booktitle = {Proceedings of the 27th ACM International Conference on Architectural Support for Programming Languages and Operating Systems (ASPLOS '22)},
+  year      = {2022},
+  pages     = {514--528},
+  publisher = {ACM},
+  address   = {Lausanne, Switzerland},
+  doi       = {10.1145/3503222.3507739},
+  abstract  = {We present Quest, a procedure to systematically generate approximations for quantum circuits to reduce their CNOT gate count. Our approach employs circuit partitioning for scalability with procedures to 1) reduce circuit length using approximate synthesis, 2) improve fidelity by running circuits that represent key samples in the approximation space, and 3) reason about approximation upper bound. Our evaluation results indicate that our approach of "dissimilar" approximations provides close fidelity to the original circuit. Overall, the results indicate that Quest can reduce CNOT gate count by 30-80\% on ideal systems and decrease the impact of noise on existing and near-future quantum systems.}
+}
+
+@unpublished{martyniuk2024quantum,
+  author    = {Darya Martyniuk and Johannes Jung and Adrian Paschke},
+  title     = {Quantum Architecture Search: A Survey},
+  year      = {2024},
+  note      = {arXiv preprint arXiv:2406.06210},
+  abstract  = {Quantum computing has made significant progress in recent years, attracting immense interest not only in research laboratories but also in various industries. However, the application of quantum computing to solve real-world problems is still hampered by a number of challenges, including hardware limitations and a relatively under-explored landscape of quantum algorithms, especially when compared to the extensive development of classical computing. The design of quantum circuits, in particular parameterized quantum circuits (PQCs), which contain learnable parameters optimized by classical methods, is a non-trivial and time-consuming task requiring expert knowledge. As a result, research on the automated generation of PQCs, known as quantum architecture search (QAS), has gained considerable interest. QAS focuses on the use of machine learning and optimization-driven techniques to generate PQCs tailored to specific problems and characteristics of quantum hardware. In this paper, we provide an overview of QAS methods by examining relevant research studies in the field. We discuss main challenges in designing and performing an automated search for an optimal PQC, and survey ways to address them to ease future research.}
+}
+
+@inproceedings{younis2022quantum,
+  author    = {Ed Younis and Costin Iancu},
+  title     = {Quantum Circuit Optimization and Transpilation via Parameterized Circuit Instantiation},
+  booktitle = {Proceedings of the 2022 IEEE International Conference on Quantum Computing and Engineering (QCE)},
+  year      = {2022},
+  pages     = {465--475},
+  publisher = {IEEE},
+  note      = {September 2022},
+  abstract  = {Parameterized circuit instantiation is a common technique encountered in the generation of circuits for a large class of hybrid quantum-classical algorithms. Despite being supported by popular quantum compilation infrastructures such as IBM Qiskit and Google Cirq, instantiation has not been extensively considered in the context of circuit compilation and optimization pipelines. In this work, we describe algorithms to apply instantiation during two common compilation steps: circuit optimization and gate-set transpilation. When placed in a compilation workflow, our circuit optimization algorithm produces circuits with an average of 13\% fewer gates than other optimizing compilers. Our gate-set transpilation algorithm can target any gate-set, even sets with multiple two-qubit gates, and produces circuits with an average of 12\% fewer two-qubit gates than other compilers. Overall, we show how instantiation can be incorporated into a compiler workflow to improve circuit quality and enhance portability, all while maintaining a reasonably low compile time overhead.}
+}
+
+@unpublished{yan2025quantum,
+  author    = {Ge Yan and Wenjie Wu and Yuheng Chen and Kaisen Pan and Xudong Lu and Zixiang Zhou and Yuhan Wang and Ruocheng Wang and Junchi Yan},
+  title     = {Quantum Circuit Synthesis and Compilation Optimization: Overview and Prospects},
+  year      = {2025},
+  note      = {arXiv preprint or Survey Paper, SJTU. Maintaining list available at https://github.com/Thinklab-SJTU/awesome-ml4Qcircuit},
+  abstract  = {Quantum computing is a promising paradigm that may overcome the current computational power bottlenecks. The increasing maturity of quantum processors provides more possibilities for the development and implementation of quantum algorithms. As the crucial stages for quantum algorithm implementation, the logic circuit design and quantum compiling have also received significant attention, which covers key technologies, e.g., quantum logic circuit synthesis (also widely known as quantum architecture search) and optimization, as well as qubit mapping and routing. Recent studies suggest that the scale and precision of related algorithms are steadily increasing, especially with the integration of artificial intelligence methods. In this survey, we systematically review and summarize a vast body of literature, exploring the feasibility of an integrated design and optimization scheme that spans from the algorithmic level to quantum hardware, combining the steps of logic circuit design and compilation optimization. Leveraging the exceptional cognitive and learning capabilities of AI algorithms, it becomes more possible to reduce manual design costs, enhance the precision and efficiency of execution, and facilitate the implementation and validation of the superiority of quantum algorithms on hardware.}
+}
+
+@inproceedings{wang2024quantum,
+  author    = {Hanyu Wang and Daniel Bochen Tan and Jason Cong},
+  title     = {Quantum State Preparation Circuit Optimization Exploiting Don't Cares},
+  booktitle = {Proceedings of the 43rd International Conference on Computer-Aided Design (ICCAD '24)},
+  year      = {2024},
+  address   = {New Jersey, USA},
+  doi       = {10.48550/arXiv.2409.01418},
+  note      = {October 27--31, 2024},
+  abstract  = {Quantum state preparation initializes the quantum registers and is essential for running quantum algorithms. Designing state preparation circuits that entangle qubits efficiently with fewer two-qubit gates enhances accuracy and alleviates coupling constraints on devices. Existing methods synthesize an initial circuit and leverage compilers to reduce the circuit's gate count while preserving the unitary equivalency. In this study, we identify numerous conditions within the quantum circuit where breaking local unitary equivalences does not alter the overall outcome of the state preparation (i.e., don't cares). We introduce a peephole optimization algorithm that identifies such unitaries for replacement in the original circuit. Exploiting these don't care conditions, our algorithm achieves a 36\% reduction in the number of two-qubit gates compared to prior methods.}
+}
+
+@article{ashhab2024quantum,
+  author    = {Sahel Ashhab and Fumiki Yoshihara and Miwako Tsuji and Mitsuhisa Sato and Kouichi Semba},
+  title     = {Quantum circuit synthesis via a random combinatorial search},
+  journal   = {Physical Review A},
+  year      = {2024},
+  volume    = {109},
+  number    = {5},
+  pages     = {052605},
+  doi       = {10.1103/PhysRevA.109.052605},
+  note      = {Published 6 May 2024},
+  abstract  = {We use a random search technique to find quantum gate sequences that implement perfect quantum state preparation or unitary operator synthesis with arbitrary targets. This approach is demonstrated on small circuits. We find that a single gate configuration can implement a variety of target states or unitaries by adjusting single-qubit rotation parameters surrounding CNOT gates. The single-qubit rotation parameters serve as adjustable parameters that are optimized using a modified version of the gradient ascent pulse engineering (GRAPE) algorithm, with the fidelity F as the quantity to be maximized.}
+}
+
+@article{wang2026quantum,
+  author    = {Z T Wang and Qiuhao Chen and Yuxuan Du and Z H Yang and Xiaoxia Cai and Kaixuan Huang and Jingning Zhang and Kai Xu and Jun Du and Yinan Li and Yuling Jiao and Xingyao Wu and Xiliang Lu and Huikai Xu and Yirong Jin and Ruixia Wang and Haifeng Yu and S P Zhao},
+  title     = {Quantum compiling with reinforcement learning on a superconducting processor},
+  journal   = {Machine Learning: Science and Technology},
+  year      = {2026},
+  volume    = {7},
+  number    = {4},
+  pages     = {045016},
+  doi       = {10.1088/2632-2153/xxxxx},
+  note      = {Published 9 July 2026},
+  abstract  = {Effectively implementing quantum algorithms on noisy intermediate-scale quantum (NISQ) processors is a central task in modern quantum technology. NISQ processors feature tens to a few hundreds of noisy qubits with limited coherence times and gate operations with errors, so NISQ algorithms naturally require employing circuits of short lengths via quantum compilation. Here, we evaluate a reinforcement learning (RL)-based quantum compiler on a superconducting processor. Our experiments reveal that for two-qubit circuits, the RL-based compiler surpasses conventional methods, demonstrating its ability to discover hardware-amenable circuits with near-optimal lengths. However, for three-qubit circuits, the RL-based compiler does not achieve unity theoretical fidelity. To address this limitation, we integrate a variational strategy with the RL-based compiler, highlighting their complementary strengths. Systematic experiments show that this variational RL-based compiler consistently identifies near-optimal circuits, even under stringent hardware constraints, outperforming conventional techniques. Furthermore, we analyze the impact of decoherence and gate errors, providing critical insights into the practical performance of RL-based compilers on quantum hardware. These findings exemplify the codesign of the software with hardware for efficient quantum compilation, offering valuable insights for the advancement of RL-based compilers.}
+}
+
+@inproceedings{xu2022quartz,
+  author    = {Mingkuan Xu and Zikun Li and Oded Padon and Sina Lin and Jessica Pointing and Auguste Hirth and Henry Ma and Jens Palsberg and Alex Aiken and Umut A. Acar and Zhihao Jia},
+  title     = {Quartz: Superoptimization of Quantum Circuits},
+  booktitle = {Proceedings of the 43rd ACM SIGPLAN International Conference on Programming Language Design and Implementation (PLDI '22)},
+  year      = {2022},
+  pages     = {625--640},
+  publisher = {ACM},
+  address   = {San Diego, CA, USA},
+  doi       = {10.1145/3519939.3523433},
+  abstract  = {Existing quantum compilers optimize quantum circuits by applying circuit transformations designed by experts. This approach requires significant manual effort to design and implement circuit transformations for different quantum devices, which use different gate sets, and can miss optimizations that are hard to find manually. We propose Quartz, a quantum circuit superoptimizer that automatically generates and verifies circuit transformations for arbitrary quantum gate sets. For a given gate set, Quartz generates candidate circuit transformations by systematically exploring small circuits and verifies the discovered transformations using an automated theorem prover. To optimize a quantum circuit, Quartz uses a cost-based backtracking search that applies the verified transformations to the circuit. Our evaluation on three popular gate sets shows that Quartz can effectively generate and verify transformations for different gate sets. The generated transformations cover manually designed transformations used by existing optimizers and also include new transformations. Quartz is therefore able to optimize a broad range of circuits for diverse gate sets, outperforming or matching the performance of hand-tuned circuit optimizers.}
+}
+
+@article{xu2023synthesizing,
+  author    = {Amanda Xu and Abtin Molavi and Lauren Pick and Swamit Tannu and Aws Albarghouthi},
+  title     = {Synthesizing Quantum-Circuit Optimizers},
+  journal   = {Proceedings of the ACM on Programming Languages},
+  year      = {2023},
+  volume    = {7},
+  number    = {PLDI},
+  pages     = {Article 140},
+  publisher = {ACM},
+  doi       = {10.1145/3591254},
+  note      = {June 2023},
+  abstract  = {Near-term quantum computers are expected to work in an environment where each operation is noisy, with no error correction. Therefore, quantum-circuit optimizers are applied to minimize the number of noisy operations. Today, physicists are constantly experimenting with novel devices and architectures. For every new physical substrate and for every modification of a quantum computer, we need to modify or rewrite major pieces of the optimizer to run successful experiments. In this paper, we present QUESO, an efficient approach for automatically synthesizing a quantum-circuit optimizer for a given quantum device. For instance, in 1.2 minutes, QUESO can synthesize an optimizer with high-probability correctness guarantees for IBM computers. QUESO relies on (1) a circuit enumerator, (2) a constraint enumerator, (3) a polynomial identity filter (PIF) for efficiently synthesizing rewrite rules, and (4) a beam-search-based algorithm that efficiently applies the synthesized symbolic rewrite rules to optimize quantum circuits.}
+}
+
+@article{paradis2024synthetiq,
+  author    = {Anouk Paradis and Jasper Dekoninck and Benjamin Bichsel and Martin Vechev},
+  title     = {Synthetiq: Fast and Versatile Quantum Circuit Synthesis},
+  journal   = {Proceedings of the ACM on Programming Languages},
+  year      = {2024},
+  volume    = {8},
+  number    = {OOPSLA1},
+  pages     = {Article 96},
+  publisher = {ACM},
+  doi       = {10.1145/3649813},
+  note      = {April 2024},
+  abstract  = {To implement quantum algorithms on quantum computers it is crucial to decompose their operators into the limited gate set supported by those computers. Unfortunately, existing works automating this essential task are generally slow and only applicable to narrow use cases. We present Synthetiq, a method to synthesize quantum circuits implementing a given specification over arbitrary finite gate sets, which is faster and more versatile than existing works. Synthetiq utilizes Simulated Annealing instantiated with a novel, domain-specific energy function that allows developers to leverage partial specifications for better efficiency. Synthetiq further couples this synthesis method with a custom simplification pass, to ensure efficiency of the found circuits.}
+}
+
+@inproceedings{davis2020towards,
+  author    = {Marc G. Davis and Ethan Smith and Ana Tudor and Koushik Sen and Irfan Siddiqi and Costin Iancu},
+  title     = {Towards Optimal Topology Aware Quantum Circuit Synthesis},
+  booktitle = {Proceedings of the 2020 IEEE International Conference on Quantum Computing and Engineering (QCE)},
+  year      = {2020},
+  pages     = {223--234},
+  publisher = {IEEE},
+  doi       = {10.1109/QCE49297.2020.00036},
+  abstract  = {We present an algorithm for compiling arbitrary unitaries into a sequence of gates native to a quantum processor. As CNOT gates are error-prone for the foreseeable Noisy-Intermediate-Scale Quantum devices era, our A* inspired algorithm minimizes their count while accounting for connectivity. We discuss the formulation of synthesis as a search problem as well as an algorithm to find solutions. For a workload of circuits with complexity appropriate for the NISQ era, we produce solutions well within the best upper bounds published in literature and match or exceed hand tuned implementations, as well as other existing synthesis alternatives. In particular, when comparing against state-of-the-art available synthesis packages we show 2.4x average (up to 5.3x) reduction in CNOT count. We also show how to re-target the algorithm for a different chip topology and native gate set while obtaining similar quality results. We believe that tools like ours can facilitate algorithmic exploration and guide gate set discovery for quantum processor designers, as well as being useful for optimization in the quantum compilation tool-chain.}
+}
+
+@unpublished{soloviev2024trainability,
+  author    = {Vicente P. Soloviev and Vedran Dunjko and Concha Bielza and Pedro Larra{\~n}aga and Hao Wang},
+  title     = {Trainability maximization using estimation of distribution algorithms assisted by surrogate modelling for quantum architecture search},
+  year      = {2024},
+  note      = {Preprint, Universidad Politécnica de Madrid and Leiden University},
+  abstract  = {Quantum architecture search (QAS) involves optimizing both the quantum parametric circuit configuration but also its parameters for a variational quantum algorithm. Thus, the problem is known to be multi-level as the performance of a given architecture is unknown until its parameters are tuned using classical routines. Moreover, the task becomes even more complicated since well-known trainability issues, e.g., barren plateaus (BPs), can occur. In this paper, we aim to achieve two improvements in QAS: (1) to reduce the number of measurements by an online surrogate model of the evaluation process that aggressively discards architectures of poor performance; (2) to avoid training the circuits when BPs are present. To detect the presence of the BPs, we employed a recently developed metric, information content, which only requires measuring the energy values of a small set of parameters to estimate the magnitude of cost function's gradient. The main idea of this proposal is to leverage a recently developed metric which can be used to detect the onset of vanishing gradients to ensure the overall search avoids such unfavorable regions. We experimentally validate our proposal for the variational quantum eigensolver and showcase that our algorithm is able to find solutions that have been previously proposed in the literature for the Hamiltonians; but also to outperform the state of the art when initializing the method from the set of architectures proposed in the literature. The results suggest that the proposed methodology could be used in environments where it is desired to improve the trainability of known architectures while maintaining good performance.}
+}
+
+
+@inproceedings{gottesman1998heisenberg,
+  author    = {Daniel Gottesman},
+  title     = {The {H}eisenberg Representation of Quantum Computers},
+  booktitle = {Proceedings of the XXII International Colloquium on Group Theoretical Methods in Physics},
+  year      = {1998},
+  pages     = {32--43},
+  publisher = {International Press},
+  note      = {arXiv:quant-ph/9807006},
+}
+
+@Article{Bonesteel_et_al:2005,
+  title={Braid topologies for quantum computation},
+  author={Bonesteel, Nicholas E and Hormozi, Layla and Zikos, Georgios and Simon, Steven H},
+  journal={Physical review letters},
+  volume={95},
+  number={14},
+  pages={140503},
+  year={2005},
+  publisher={APS},
+}
+
+@InProceedings{Kauffman_et_al:2008,
+  title={Topological quantum computing and {SU(2)} braid group representations},
+  author={Kauffman, Louis H and Lomonaco Jr, Samuel J},
+  booktitle={SPIE Defense and Security Symposium},
+  pages={69760M--69760M},
+  year={2008},
+  organization={International Society for Optics and Photonics}
+}
+
+@Article{Mcdonald_and_Katzgraber:2013,
+  title={Genetic braid optimization: A heuristic approach to compute quasiparticle braids},
+  author={McDonald, Ross B and Katzgraber, Helmut G},
+  journal={Physical Review B},
+  volume={87},
+  number={5},
+  pages={054414},
+  year={2013},
+  publisher={APS},
+}
+
+@InCollection{Santana_et_al::2014a,
+  author={R. Santana and R. B. McDonald and H. G. Katzgraber},
+  title={A probabilistic evolutionary optimization approach to compute quasiparticle braids},
+  booktitle={Proceedings of the 10th International Conference Simulated Evolution and Learning (SEAL-2014)},
+  pages={13--24},
+  year={2014},
+  publisher={Springer},
+  url={https://arxiv.org/abs/1410.0602},
+ }
+
+@Article{Xu_and_Xin:2008,
+  title={Constructing functional braids for low-leakage topological quantum computing},
+  author={Xu, Haitan and Wan, Xin},
+  journal={Physical Review A},
+  volume={78},
+  number={4},
+  pages={042325},
+  year={2008},
+  publisher={APS}
+}
+
+@InProceedings{Santana_et_al:2016,
+  title={Evolutionary Approaches to Optimization Problems in {C}himera Topologies},
+  author={Santana, Roberto and Zhu, Zheng and Katzgraber, Helmut G},
+  booktitle={Proceedings of the 2016 Conference  on Genetic and Evolutionary Computation (GECCO-2016)},
+  pages={397--404},
+  year={2016},
+  organization={ACM},
+  url={https://arxiv.org/abs/1608.05105},
+}

@@ -76,7 +76,7 @@ BOUNDED_SPEC = {
 # the *same* treewidth by setting its ``max_clique_size = k + 1`` (a k-tree /
 # forest of max clique k+1 has treewidth k).  So at each k every algorithm shares
 # the same treewidth budget.
-BOUNDED_KS = [4, 8]
+BOUNDED_KS = [8]
 BOUNDED = {f"BND{k}_{base}": (base, k) for k in BOUNDED_KS for base in BOUNDED_SPEC}
 
 # --- group 2: bounded BN variants + most-probable configuration -------------

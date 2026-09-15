@@ -21,7 +21,10 @@ and enables more sophisticated crossover strategies.
 
 Available Crossover Operators:
 ------------------------------
+- One-Point Crossover: Classic GA operator with one crossover point
 - Two-Point Crossover: Classic GA operator with two crossover points
+- N-Point Crossover: Multi-point crossover with parameterized k points
+- Uniform Crossover: Independent gene inheritance based on random masks
 - Block Crossover: Exchanges complete blocks defined by symmetry/equivalence classes
 - Transposition: Moves a segment of the genome to a different location (toroidal)
 
@@ -39,6 +42,9 @@ References:
 from pateda.crossover.two_point import LearnTwoPointCrossover, SampleTwoPointCrossover
 from pateda.crossover.transposition import LearnTransposition, SampleTransposition
 from pateda.crossover.block import LearnBlockCrossover, SampleBlockCrossover
+from pateda.crossover.one_point import LearnOnePointCrossover, SampleOnePointCrossover
+from pateda.crossover.uniform import LearnUniformCrossover, SampleUniformCrossover
+from pateda.crossover.n_point import LearnNPointCrossover, SampleNPointCrossover
 
 __all__ = [
     "LearnTwoPointCrossover",
@@ -47,4 +53,10 @@ __all__ = [
     "SampleTransposition",
     "LearnBlockCrossover",
     "SampleBlockCrossover",
+    "LearnOnePointCrossover",
+    "SampleOnePointCrossover",
+    "LearnUniformCrossover",
+    "SampleUniformCrossover",
+    "LearnNPointCrossover",
+    "SampleNPointCrossover",
 ]

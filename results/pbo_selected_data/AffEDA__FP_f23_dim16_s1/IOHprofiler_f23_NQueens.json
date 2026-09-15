@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 23, 
+	"function_name": "NQueens", 
+	"maximization": true, 
+	"algorithm": {"name": "AffEDA__FP", "info": "pateda pop=200 gen=50 sel=0.5 method=FP"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f23_NQueens/IOHprofiler_f23_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 952, "y": 4, "x": [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1011, "y": 4, "x": [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1727, "y": 4, "x": [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1417, "y": 4, "x": [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1197, "y": 4, "x": [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0]}}
+		]}
+	]
+}

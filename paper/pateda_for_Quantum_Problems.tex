@@ -1,0 +1,920 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{geometry}
+\usepackage{natbib}
+
+\geometry{margin=2.5cm}
+\graphicspath{{figures/}}
+
+%% Python listing style (identical to the user guide)
+\lstset{
+  language=Python,
+  basicstyle=\small\ttfamily,
+  keywordstyle=\color{blue}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{red!60!black},
+  showstringspaces=false,
+  breaklines=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=5pt,
+  xleftmargin=15pt,
+}
+
+\newtheorem{definition}{Definition}
+\newtheorem{example}{Example}
+
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\ket}[1]{|#1\rangle}
+\newcommand{\bra}[1]{\langle#1|}
+\newcommand{\braket}[2]{\langle#1|#2\rangle}
+
+\title{%
+  \textbf{pateda for Quantum Circuit-Design Problems}\\[0.5em]
+  \large Discrete Estimation of Distribution Algorithms for quantum
+  compilation, stabilizer design, and circuit reduction
+}
+\author{
+  Roberto Santana\\
+  Department of Computer Science and Artificial Intelligence\\
+  University of the Basque Country (UPV/EHU)\\
+  \texttt{roberto.santana@ehu.eus}
+}
+\date{2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This document is a companion to the \texttt{pateda} user guide, dedicated to the
+family of \emph{quantum circuit-design} problems that \texttt{pateda} poses as a
+search over integer variables and solves with its discrete estimation of
+distribution algorithms (EDAs).  Quantum architecture search (QAS) maps
+naturally onto the same contract used by the Braid problem in \texttt{pateda}:
+choose $n$ gates from a discrete pool, decode them into a circuit / unitary, and
+score the result.  Because the quantum developments are specific and require
+room to be motivated and described, they are collected here rather than in the
+main guide, which now only points to this document.  We (i) situate quantum
+circuit design as discrete-EDA search and give a taxonomy and suitability
+ranking of eight candidate problems; (ii) describe in detail the three
+pure-discrete problems already implemented in \texttt{pateda} core --- unitary
+compilation (A), Clifford/stabilizer design and state preparation (B), and
+circuit reduction / transpilation (F) --- with context, encodings, objectives and
+API; (iii) document the \emph{care-restricted} (partial-specification /
+don't-care) objective that turns the exact target into a partial specification
+for A and F; and (iv) provide a catalog of gate-set alphabets, physical qubit
+architectures, and representative test instances.  All of this runs on
+\texttt{pateda} core with NumPy only; \texttt{qiskit} is used solely in the
+optional benchmarking scripts and is never a dependency of the core.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%% ============================================================
+\section{Quantum circuit design as discrete-EDA search}
+\label{sec:intro}
+%% ============================================================
+
+Estimation of distribution algorithms search a space of solutions by iteratively
+learning a probabilistic model of the best solutions and sampling from it.  When
+the solutions are fixed-length integer vectors, a wide class of quantum
+circuit-design tasks becomes directly amenable to \texttt{pateda}'s discrete
+EDAs, because a circuit is, structurally, a \emph{sequence of choices from a
+discrete gate pool}.  This is exactly the contract of the Braid problem
+(\texttt{discrete\_non\_binary/problems/braid*.py}): a cardinality-$2k$ integer
+vector is decoded into a product of matrices and scored by a phase-invariant
+distance.  The braid problem itself comes from topological quantum computation,
+where a logical gate is approximated by weaving non-abelian anyons
+\citep{Bonesteel_et_al:2005,Kauffman_et_al:2008,Xu_and_Xin:2008}, and it has been
+attacked with heuristic and evolutionary optimization
+\citep{Mcdonald_and_Katzgraber:2013}, including estimation of distribution
+algorithms in the lineage of \texttt{pateda} \citep{Santana_et_al::2014a}; EDAs
+have likewise been applied to other quantum-hardware optimization problems, such
+as embedding in Chimera topologies \citep{Santana_et_al:2016}.  The quantum
+circuit-design problems described here are the multi-qubit generalization of that
+idea, and Section~\ref{sec:braid} makes the generalization precise.
+
+The single decisive factor for \emph{discrete}-EDA suitability is whether the
+gate pool is discrete or carries continuous parameters:
+
+\begin{itemize}
+  \item \textbf{Discrete gate pool} (Clifford, Clifford$+T$,
+    $\{H,T,\mathrm{CNOT}\}$, fixed-angle rotations, discrete two-qubit
+    placements): the objective is a pure function of the integer vector, exactly
+    like Braid.  This is the ideal regime for the discrete EDAs in \texttt{pateda}
+    (UMDA, PBIL, Tree-EDA, EBNA, BOA, the MN-FDA family, MK-EDA, AffEDA).
+  \item \textbf{Parameterized gate pool}
+    ($R_x(\theta),R_y(\theta),R_z(\theta)$): the problem is \emph{bi-level} --- the
+    EDA searches the discrete structure while an inner classical optimizer tunes
+    the continuous angles $\theta$ for every candidate.  This still works --- an
+    EDA assisted by a surrogate model has been demonstrated for variational
+    ansatz search \citep{soloviev2024trainability}, and nested Monte-Carlo tree
+    search has been used for the same family of tasks
+    \citep{wang2023automated} --- but each fitness evaluation is expensive and
+    noisy and barren plateaus appear.  Discretizing the rotation angles collapses
+    such a problem back to the discrete regime.
+\end{itemize}
+
+\subsection{The common template}
+\label{sec:template}
+
+Every candidate problem reduces to three ingredients:
+
+\begin{enumerate}
+  \item \textbf{Representation.}  A fixed-length, possibly mixed-cardinality
+    integer vector $\mathbf{x}\in\{0,\dots,c_1-1\}\times\cdots\times\{0,\dots,c_n-1\}$.
+    Two encodings recur:
+    \begin{itemize}
+      \item \emph{sequence / list} (Braid; \texttt{pateda}'s default): $x_t$
+        selects the $t$-th gate \emph{and its qubit placement} from a discrete,
+        connectivity-restricted alphabet, so a solution is a circuit of length
+        $n$;
+      \item \emph{grid / tensor} (variational ansatz search): $X_{ij}$ is the
+        gate on qubit $i$ in layer $j$;
+      \item \emph{spatial / brickwork} (min-depth): a placement permutation plus,
+        per layer, one single-qubit gate per node and an entangler colour chosen
+        from an edge-colouring of the coupling graph.
+    \end{itemize}
+  \item \textbf{Decode.}  A deterministic map $\mathbf{x}\to$ circuit $\to$
+    unitary $V(\mathbf{x})$ or output state, using the little-endian tensor
+    convention (qubit $0$ = least significant bit), verified against
+    \texttt{qiskit.quantum\_info.Operator}.
+  \item \textbf{Objective} (to \emph{maximize}).  A scalar computed from the
+    decoded structure.  Three forms cover the implemented problems:
+    \begin{align}
+      \text{gate fidelity:}\quad
+        & F(V,U) = \frac{|\Tr(U^{\dagger}V)|^{2}}{d^{2}}, \qquad d=2^{q},
+        \label{eq:gatefid}\\[2pt]
+      \text{state fidelity:}\quad
+        & F_{\psi}(V) = |\braket{\psi}{V\,0\cdots0}|^{2},
+        \label{eq:statefid}\\[2pt]
+      \text{reduction reward:}\quad
+        & R(\mathbf{x}) = 1 - \frac{n_{\text{real}}(\mathbf{x})}{n},
+        \label{eq:reward}
+    \end{align}
+    where \eqref{eq:gatefid} quotients the whole $U(1)$ global phase (the
+    multi-qubit generalization of Braid's $\pm$ quotient), \eqref{eq:statefid} is
+    the cheap state-vector objective for state targets, and $n_{\text{real}}$
+    counts the non-identity gates.
+\end{enumerate}
+
+As in Braid, the default objective for the compilation problems is the
+\emph{prefix-maximum} fidelity: the sequence is scored on its best truncation,
+and the shortest sub-circuit realizing it is the gate-count-minimized compiled
+circuit.  This gives minimum-length synthesis for free.
+
+A complete taxonomy, suitability ranking, and paper-by-paper analysis are
+maintained alongside the code in \texttt{docs/QAS\_EDA\_suitability\_analysis.md}
+and its extension \texttt{docs/QAS\_EDA\_suitability\_analysis\_extended.md}; broad
+surveys of the field are given by \citet{martyniuk2024quantum} and
+\citet{yan2025quantum}.
+
+%% ============================================================
+\section{Relationship to the braid problem}
+\label{sec:braid}
+%% ============================================================
+
+The claim that quantum circuit design is a \emph{generalization} of the braid
+problem, and not merely analogous to it, is worth making precise, because it is
+what lets the existing \texttt{BraidProblem} machinery be reused essentially
+unchanged.  Strip the physics away and the braid problem in \texttt{braid.py} is
+exactly five ingredients (Table~\ref{tab:braid_template}).  Nothing there is
+intrinsically single-qubit or anyonic: it is a generic combinatorial object ---
+choose a length-$n$ word over a finite alphabet of matrices, multiply them, and
+measure the distance of the product to a target.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{p{2.4cm}p{7.6cm}p{3.0cm}}
+\toprule
+\textbf{Ingredient} & \textbf{Braid (icosahedral)} & \textbf{In code} \\
+\midrule
+Alphabet $\mathcal{G}$ & $2k=4$ fixed matrices
+  $\{\sigma_1,\sigma_2,\sigma_1^{-1},\sigma_2^{-1}\}$, each a $2\times2$ SU(2)
+  matrix & \texttt{generators} \\
+Representation & $\mathbf{x}\in\{0,\dots,2k-1\}^{n}$: $n$ integer variables of
+  cardinality $2k$ & \texttt{solution vector} \\
+Decode & ordered product
+  $B(\mathbf{x})=\mathcal{G}[x_0]\,\mathcal{G}[x_1]\cdots\mathcal{G}[x_{n-1}]$ &
+  \texttt{braid\_matrix} \\
+Target & a $2\times2$ matrix $T$ (an icosahedral group element) & \texttt{target} \\
+Objective & phase-invariant distance $\|B(\mathbf{x})-T\|$, maximize
+  $1/(1+\varepsilon)$ (with prefix-min length) &
+  \texttt{braid\_error}, \texttt{braid\_min\_error} \\
+\bottomrule
+\end{tabular}
+\caption{The braid problem as an abstract template.  The physical origin is
+topological quantum computation, where a logical gate is approximated by braiding
+non-abelian anyons \citep{Bonesteel_et_al:2005,Kauffman_et_al:2008,Xu_and_Xin:2008}
+and the resulting word-optimization is solved heuristically
+\citep{Mcdonald_and_Katzgraber:2013} or with EDAs \citep{Santana_et_al::2014a}.}
+\label{tab:braid_template}
+\end{table}
+
+\subsection{The same object, generalized on three axes}
+\label{sec:braid_axes}
+
+``Compile a target unitary $U$ into a circuit drawn from a discrete gate library
+(Clifford$+T$, $\{H,T,\text{CNOT}\}$, fixed-angle rotations, \dots)'' is precisely
+those five ingredients with three parameters loosened (Table~\ref{tab:braid_axes}).
+The representation (integer vector), the decode (ordered matrix product), the
+cardinality-per-variable structure, and the objective are unchanged.  Setting
+$q=1$, $\mathcal{G}=\{\sigma_1,\sigma_2,\sigma_1^{-1},\sigma_2^{-1}\}$ and $T$ an
+icosahedral element recovers braid \emph{exactly} --- the same code path, with no
+structural difference.  That a special case is recovered by a parameter choice,
+with no new machinery, is what makes this a direct generalization rather than a
+merely related problem.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{p{2.1cm}p{3.2cm}p{5.1cm}p{2.6cm}}
+\toprule
+\textbf{Axis} & \textbf{Braid} & \textbf{Discrete-gate compilation} & \textbf{Change} \\
+\midrule
+Alphabet $\mathcal{G}$ & $4$ matrices ($2$ generators $+$ inverses) &
+  a discrete gate library of size $G$, e.g.\ $\{H_i,S_i,T_i,\text{CNOT}_{ij}\}$
+  over all qubit placements & a bigger finite alphabet \\
+Matrix dimension & $2\times2$ (one qubit) &
+  $2^{q}\times2^{q}$ ($q$ qubits), each gate Kronecker-embedded into the full
+  space & a larger fixed dimension \\
+Target & a specific finite-subgroup element in SU(2) &
+  an arbitrary unitary $U\in U(2^{q})$ (or a state $\ket{\psi}$) &
+  braid's targets are a subset \\
+\bottomrule
+\end{tabular}
+\caption{Unitary compilation with a discrete gate set is the braid template with
+three parameters loosened.  Modern synthesis engines instantiate exactly this
+object: a sequence of \emph{(gate, location)} choices over a discrete library,
+scored by fidelity and gate count
+\citep{younis2021qfast,ashhab2024quantum,hai2024multitarget,zulehner2019compiling}.}
+\label{tab:braid_axes}
+\end{table}
+
+\subsection{The objective is literally the same quantity}
+\label{sec:braid_objective}
+
+The compilation literature scores the gate fidelity $F=|\Tr(T^{\dagger}V)|^{2}/d^{2}$
+\eqref{eq:gatefid}; braid scores a phase-invariant Frobenius distance
+$\varepsilon=\min_{\varphi}\|V-e^{i\varphi}T\|_{F}$.  These are the same
+measurement.  For unitaries $V,T$ of dimension $d$,
+\begin{equation}
+  \min_{\varphi}\;\|V-e^{i\varphi}T\|_{F}^{2}
+    \;=\; 2d - 2\,|\Tr(T^{\dagger}V)|,
+  \label{eq:objid}
+\end{equation}
+since $\|V-e^{i\varphi}T\|_{F}^{2}=2d-2\,\mathrm{Re}\!\left(e^{-i\varphi}\Tr(T^{\dagger}V)\right)$
+for unitary $V,T$, and the minimizing phase is
+$\varphi=\arg\Tr(T^{\dagger}V)$.  Both $\varepsilon$ and $F$ are therefore
+monotone functions of the single quantity $|\Tr(T^{\dagger}V)|$: minimizing the
+braid distance is maximizing the gate fidelity.  The only nuance is the phase
+group being quotiented.  Braid's $\min(\|V-T\|,\|V+T\|)$ quotients the $\pm1$
+center ($\mathbb{Z}_2$) of SU(2), which is the right thing when generators and
+targets live in SU(2); the general $|\Tr(T^{\dagger}V)|^{2}$ quotients the full
+$U(1)$ global phase.  So compilation even generalizes braid's phase-invariance,
+from $\mathbb{Z}_2$ to $U(1)$.
+
+\subsection{It already runs in \texttt{pateda}}
+\label{sec:braid_runs}
+
+\texttt{BraidProblem} never assumes a $2\times2$ matrix: \texttt{braid\_matrix}
+multiplies square matrices of any size, and \texttt{braid\_error} /
+\texttt{braid\_min\_error} use norms and traces valid in any dimension.  A
+two-qubit Clifford$+T$ compilation therefore runs as a plain
+\texttt{BraidProblem}:
+
+\begin{lstlisting}
+# discrete 4x4 gate library (cardinality 7)
+lib  = [H_I, I_H, S_I, I_S, T_I, I_T, CNOT]     # each gate Kronecker-embedded
+prob = BraidProblem(lib, target=U, n_matrices=8)  # arbitrary 4x4 target unitary
+prob.error(x, phase_invariant=True)             # decode = ordered product
+prob.min_error(x, phase_invariant=True)         # prefix-min + best truncation
+\end{lstlisting}
+
+This is not hypothetical: the \texttt{TQ\_CNOT} two-qubit instance in
+\texttt{braid\_benchmark} (target $=$ CNOT, library $=$ single-qubit Fibonacci
+braids $\otimes I$ plus CZ) is a small instance of unitary compilation with a
+discrete gate set.  The generator-set registry, the prefix-min / minimum-length
+objective, and the \texttt{make\_*}/\texttt{load\_*\_benchmark\_instance}
+interface all carry over verbatim.  The dedicated
+\texttt{circuit\_synthesis.py} module (Section~\ref{sec:probA}) is the ergonomic
+version of this same object: it adds the alphabet builder and the little-endian
+Kronecker embedding, keeping the representation, decode, and objective identical.
+
+\subsection{The one genuinely new ingredient, and honest caveats}
+\label{sec:braid_caveats}
+
+Only one thing must be added to go from braid to general compilation, and it is
+just constructing the alphabet: Kronecker-embed each single- or two-qubit gate
+onto its qubit(s) in the $2^{q}$-dimensional space, for all qubit placements
+allowed by the connectivity.  In \texttt{braid\_benchmark} terms this is simply a
+new generator set; everything downstream is identical.  Three further things
+\emph{scale} rather than change structurally:
+
+\begin{enumerate}
+  \item \textbf{Cost.}  The decode is a product of $2^{q}\times2^{q}$ matrices, so
+    evaluation grows exponentially in $q$ (comfortable up to $\sim6$--$8$ qubits
+    with NumPy; braid's $q=1$ is the trivially cheap end).
+  \item \textbf{Universality.}  For an arbitrary target to be approximable, the
+    discrete library must generate a dense subgroup of $U(2^{q})$ (e.g.\
+    Clifford$+T$) --- the exact analogue of ``the Fibonacci generators are dense in
+    SU(2).''  A non-universal library (e.g.\ Clifford-only) reaches only its
+    subgroup, which is fine when the target itself lies in that subgroup: that is
+    Problem~B (stabilizer circuits), for which the Clifford group and the
+    Gottesman--Knill formalism \citep{gottesman1998heisenberg} apply.
+  \item \textbf{Inverse pairing.}  Braid's alphabet is closed under inversion,
+    which powers the \texttt{effective\_length} free-reduction feature.  A library
+    such as $\{H,S,T,\text{CNOT}\}$ needs its inverses ($S^{\dagger},T^{\dagger}$)
+    added to keep that feature; otherwise it is dropped and the raw length is
+    used.  This is a minor bookkeeping difference.
+\end{enumerate}
+
+\noindent In one sentence: braid compiles a single-qubit finite-group gate into a
+fixed alphabet of anyon braids, whereas discrete-gate compilation compiles an
+arbitrary $q$-qubit unitary into a fixed alphabet of quantum gates --- the same
+integer-vector representation, the same ordered-product decode, the same
+phase-invariant fidelity objective, the same prefix-min length handling, and the
+same \texttt{BraidProblem} code, with only a bigger alphabet, a larger matrix
+dimension, and an unrestricted target.
+
+%% ============================================================
+\section{Taxonomy and suitability ranking}
+\label{sec:ranking}
+%% ============================================================
+
+Table~\ref{tab:qas_rank} lists eight candidate quantum design problems ranked by
+their suitability for discrete EDAs, scored on: a clean fixed-length integer
+representation; an objective fully determined by the discrete vector (no inner
+continuous loop); cheap deterministic evaluation; exploitable variable structure
+for multivariate EDAs; and closeness to the existing Braid infrastructure.  The
+three pure-discrete, Braid-like problems (A, B, F) are implemented in
+\texttt{pateda} core.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{clcc}
+\toprule
+\textbf{Problem} & \textbf{Description} & \textbf{Rating} & \textbf{Status} \\
+\midrule
+A & Unitary compilation / circuit synthesis (discrete set) & $\star\star\star\star\star$ & implemented \\
+B & Clifford / stabilizer design $+$ state preparation      & $\star\star\star\star\star$ & implemented \\
+F & Circuit reduction / transpilation to a native basis     & $\star\star\star\star$      & implemented \\
+C & VQE ansatz architecture search                          & $\star\star\star$           & --- \\
+D & QAOA architecture for combinatorial optimization        & $\star\star\star$           & --- \\
+E & Layout synthesis / qubit mapping and routing            & $\star\star\star\star$      & --- \\
+G & State preparation (folds into B)                        & via B                       & implemented \\
+H & Pure parameter ($\theta$) tuning                        & out of scope                & --- \\
+\bottomrule
+\end{tabular}
+\caption{Quantum circuit-design problems as discrete-EDA search, ranked by
+suitability for \texttt{pateda}'s discrete EDAs.  The three pure-discrete,
+Braid-like problems (A, B, F) are implemented in \texttt{pateda} core (NumPy
+only, no external dependency).}
+\label{tab:qas_rank}
+\end{table}
+
+Problems C (variational/VQE ansatz search) and D (QAOA architecture) are strong
+but bi-level (a discrete outer structure with an inner continuous
+angle-optimization); an EDA has already been demonstrated for ansatz search
+\citep{soloviev2024trainability} and MCTS for the broader variational family
+\citep{wang2023automated}, and discretizing the angles brings them into the
+pure-discrete regime.  Problem E (layout synthesis / qubit mapping and routing)
+is a clean, purely combinatorial, quantum-simulation-free assignment + routing
+problem \citep{tan2025layout} and is the natural next module; its permutation
+core overlaps \texttt{perm\_pateda}.  Problem G (state preparation) folds into B
+via the state-fidelity objective, and Problem H (pure angle tuning) is continuous
+and therefore out of scope for discrete EDAs.
+
+%% ============================================================
+\section{Implemented problems}
+\label{sec:implemented}
+%% ============================================================
+
+The three problems below live in \texttt{discrete\_non\_binary/problems/} and are
+exported from that package.  They all share the sequence encoding, the
+connectivity-restricted discrete alphabet (Section~\ref{sec:alphabets}), and the
+prefix-maximum objective.
+
+\subsection{Problem A --- Unitary compilation / circuit synthesis}
+\label{sec:probA}
+
+\paragraph{Context.}
+Unitary compilation is the task of realizing a target unitary $U$ as a circuit
+over a fixed, hardware-native gate set --- the core step of every quantum
+compiler.  A range of modern synthesis engines cast it in precisely the form
+\texttt{pateda} uses: a sequence of \emph{(gate, location)} choices scored by a
+Hilbert--Schmidt / phase-invariant fidelity and a two-qubit-gate (CNOT) count.
+QFAST \citep{younis2021qfast} decomposes $U(2^{n})$ into a product of generic
+blocks and minimizes CNOT count with the objective
+$\langle U_{T},U_{C}\rangle_{\mathrm{HS}}=\Tr(U_{T}^{\dagger}U_{C})$, which is
+exactly the numerator of \eqref{eq:gatefid}; Synthetiq
+\citep{paradis2024synthetiq} performs simulated-annealing synthesis over
+\emph{arbitrary finite gate sets} (Clifford$+T$ plus custom composite gates),
+$\varepsilon$-approximately and with partial specifications; QUEST
+\citep{patel2022quest} systematically \emph{approximates} circuits to cut CNOT
+count while bounding the output-fidelity loss (the prefix-maximum-with-a-floor
+regime); topology-aware synthesis \citep{davis2020towards} routes through real
+coupling graphs; the SU(4)$\to$IBM~QX line \citep{zulehner2019compiling} compiles
+random two-qubit blocks onto directed device maps; and the fidelity objective
+$|\Tr(U^{\dagger}V)|^{2}/d^{2}$ used here is the same one optimized by the
+multi-target compilation algorithm of \citet{hai2024multitarget} and,
+experimentally, by a reinforcement-learning compiler on a superconducting
+processor \citep{wang2026quantum}.  Combinatorial evidence that the problem is
+EDA-friendly comes from \citet{ashhab2024quantum}, who show that a sizable
+fraction of discrete CNOT-placement configurations reach unit fidelity at minimum
+size, so a distribution-learning search finds optima readily.
+
+\paragraph{Encoding and objective.}
+A solution is an integer vector of length $n$ (the circuit depth budget) with
+cardinality equal to the alphabet size; each entry selects a single-qubit gate on
+a qubit or a two-qubit gate on an allowed coupling edge.  Decoding multiplies the
+embedded unitaries in circuit order ($V=g_{n-1}\cdots g_{1}g_{0}$, matching
+qiskit).  The default objective is the prefix-maximum of the gate fidelity
+\eqref{eq:gatefid}; \texttt{best\_prefix\_length} returns the shortest sub-circuit
+realizing the best fidelity, i.e.\ the gate-count-minimized compiled circuit.  A
+second, \emph{spatial/brickwork} encoding (\texttt{brickwork\_synthesis.py})
+represents a valid-by-construction placement (a v-insertion permutation) plus
+per-layer edge-colouring matchings and scores the minimum \emph{depth} at which
+the target is reached.
+
+\paragraph{API.}
+Factory \texttt{make\_circuit\_synthesis\_problem}; named targets via
+\texttt{named\_target}; objective via
+\texttt{create\_circuit\_synthesis\_objective\_function}; the brickwork variant
+via \texttt{make\_brickwork\_problem} /
+\texttt{create\_brickwork\_objective\_function}.
+
+\begin{lstlisting}
+import numpy as np
+from pateda import UMDA
+from pateda.functions.discrete_non_binary.problems import (
+    named_target, make_circuit_synthesis_problem,
+    create_circuit_synthesis_objective_function)
+
+U, _ = named_target("Toffoli")            # 3-qubit target unitary
+prob = make_circuit_synthesis_problem(
+    U, n_layers=20, single_gate_set="clifford_t", two_qubit_gate="CX",
+    edges=[(0, 1), (1, 2)])               # linear connectivity
+obj = create_circuit_synthesis_objective_function(prob, objective="min_error")
+
+stats, _ = UMDA(n_vars=prob.n_matrices, cardinality=prob.cardinality,
+                fitness_func=obj, pop_size=400, n_gen=80,
+                random_seed=1).run(verbose=False)
+print("best fidelity:", stats.best_fitness_overall)
+\end{lstlisting}
+
+\subsection{Problem B --- Clifford / stabilizer design and state preparation}
+\label{sec:probB}
+
+\paragraph{Context.}
+Clifford circuits generate the stabilizer states that underlie quantum error
+correction, entanglement distribution, and many subroutines.  Designing a
+Clifford circuit that produces a target stabilizer state (a QEC codeword, a GHZ
+or Bell state) is a fully discrete problem over the gate set
+$\{H,S,S^{\dagger},X\}$ with a CX/CZ entangler, with \emph{no} continuous
+parameters, so the objective is exact; nested Monte-Carlo tree search has been
+used to find exactly such error-detection encoders \citep{wang2023automated}.
+State preparation, moreover, carries a large intrinsic don't-care structure: to
+prepare $\ket{\psi}$ from $\ket{0\cdots0}$ only the \emph{first column} of the
+realized unitary matters, which is why the cheap state fidelity
+\eqref{eq:statefid} --- an $O(2^{n})$ state-vector sweep rather than a matrix
+product --- is the natural objective.  This observation, exploited systematically
+by \citet{wang2024quantum}, is what lets a circuit be much shorter than an
+exact-unitary synthesis would require; they report a 36\% reduction in two-qubit
+gates on GHZ, W, Dicke, and VBS targets.  For scalability the exact evaluation
+can be moved to the Gottesman--Knill stabilizer formalism ($O(n^{2})$ per gate)
+\citep{gottesman1998heisenberg}; \texttt{pateda} uses dense simulation, which is
+ample for the small codes (e.g.\ the $[[4,2,2]]$ code, $n=4$).
+
+\paragraph{Encoding and objective.}
+A solution is a length-$n$ vector over the Clifford alphabet.  For a
+\emph{state} target the objective is the state fidelity \eqref{eq:statefid}
+(evaluated by a state-vector sweep); for a \emph{unitary} target (a Clifford
+gate such as CX, CZ, SWAP) it is the gate fidelity \eqref{eq:gatefid}.  The
+default objective is again the prefix-minimum-error (best truncation), which
+recovers the minimum-gate encoder for free.
+
+\paragraph{API.}
+Factory \texttt{make\_stabilizer\_synthesis\_problem}; named targets via
+\texttt{named\_stabilizer\_target} (\texttt{Bell}, \texttt{GHZ<n>},
+\texttt{Plus<n>}, \texttt{code422}, and the unitaries \texttt{CX}, \texttt{CZ},
+\texttt{SWAP}); objective via \texttt{create\_stabilizer\_objective\_function}.
+
+\begin{lstlisting}
+from pateda import UMDA
+from pateda.functions.discrete_non_binary.problems import (
+    make_stabilizer_synthesis_problem, create_stabilizer_objective_function)
+
+prob = make_stabilizer_synthesis_problem("GHZ4", n_layers=12)   # 4-qubit GHZ state
+obj = create_stabilizer_objective_function(prob, objective="min_error")
+stats, _ = UMDA(n_vars=prob.n_matrices, cardinality=prob.cardinality,
+                fitness_func=obj, pop_size=300, n_gen=60,
+                random_seed=1).run(verbose=False)
+print("state fidelity:", stats.best_fitness_overall)
+\end{lstlisting}
+
+\subsection{Problem F --- Circuit reduction / transpilation}
+\label{sec:probF}
+
+\paragraph{Context.}
+Circuit reduction (transpilation into a device's native basis while minimizing
+the gate count) is the optimization that most directly improves fidelity on
+noisy hardware.  Superoptimizers such as Quartz \citep{xu2022quartz} generate and
+verify rewrite rules (equivalent circuit classes) for arbitrary gate sets and
+search by cost-based backtracking; QUESO \citep{xu2023synthesizing} automatically
+synthesizes such an optimizer \emph{per device / gate set};
+parameterized-instantiation methods interleave optimization with gate-set
+transpilation \citep{younis2022quantum}; stochastic, database- and
+learning-driven term-replacement schemes reduce transpiled circuits for
+restricted gate sets \citep{rosenhahn2025optimization,rosenhahn2026neural}; and
+dead-gate elimination removes gates that have no effect on the measured outcome
+\citep{siebel2026practical}.  Even fixed multi-qubit targets such as the Toffoli
+gate admit hardware-specific reduced decompositions \citep{abughanem2025practical}.
+The base ranking initially discounted F because ``preserve the exact unitary'' is
+an awkward constraint for a fixed-length encoding.  The related-papers corpus
+resolves this: the exactness is best treated as a \emph{penalty} rather than a
+hard constraint, an explicit \emph{no-op / dead-gate} symbol makes ``remove this
+gate'' a first-class move, and \emph{don't-cares} (Section~\ref{sec:care}) let the
+equivalence target be partial.  With these, F becomes a strong discrete-EDA
+target.
+
+\paragraph{Encoding and objective.}
+\texttt{pateda} wraps a restricted-alphabet \texttt{CircuitSynthesisProblem}
+(the native basis plus an identity no-op) and combines the two goals into a
+single objective, with exact-unitary preservation encoded as a penalty so the
+fixed-length vector stays unconstrained:
+\begin{equation}
+  \mathrm{fitness}(\mathbf{x}) =
+    \underbrace{\Bigl(1 - \tfrac{n_{\text{real}}(\mathbf{x})}{n}\Bigr)}_{R(\mathbf{x})}
+    - \lambda\,\bigl(1 - F(V(\mathbf{x}),U)\bigr),
+  \label{eq:reduction}
+\end{equation}
+maximized, where $\lambda$ (default $2$) is the exactness weight: larger $\lambda$
+prioritizes reproducing $U$, and among circuits that reproduce $U$ the shortest
+is preferred.
+
+\paragraph{API.}
+Factory \texttt{make\_circuit\_reduction\_problem} (choose
+\texttt{restricted\_single\_set}, \texttt{two\_qubit\_gate}, \texttt{edges} for
+the target device); objective via
+\texttt{create\_circuit\_reduction\_objective\_function}.
+
+\begin{lstlisting}
+from pateda import UMDA
+from pateda.functions.discrete_non_binary.problems import (
+    named_target, make_circuit_reduction_problem,
+    create_circuit_reduction_objective_function)
+
+U, _ = named_target("CX")                 # reduce CX into the Heron native basis
+red = make_circuit_reduction_problem(
+    U, n_layers=8, restricted_single_set="heron_sx", two_qubit_gate="CZ",
+    edges=[(0, 1)], penalty=2.0)
+obj = create_circuit_reduction_objective_function(red)
+stats, _ = UMDA(n_vars=red.n_matrices, cardinality=red.cardinality,
+                fitness_func=obj, pop_size=300, n_gen=60,
+                random_seed=1).run(verbose=False)
+print(red.decode(stats.best_individual))  # finds CX = H . CZ . H (3 native gates)
+\end{lstlisting}
+
+%% ============================================================
+\section{Partial specification and don't-care variants}
+\label{sec:care}
+%% ============================================================
+
+The don't-cares line of the literature --- the state-preparation
+first-column-only insight \citep{wang2024quantum}; the don't-care taxonomy that
+classifies unitary realization freedom, known intermediate states, and unused
+qubits \citep{dontcares2025security}; dead-gate elimination
+\citep{siebel2026practical}; and $\varepsilon$-approximate synthesis
+\citep{paradis2024synthetiq,patel2022quest} --- is implemented in \texttt{pateda}
+as a \emph{care-restricted objective} that plugs into the \emph{same} genotype,
+alphabet, connectivity and decoder of Problems A and F --- only the
+\textbf{objective} changes.  The target stops being a single unitary
+$U$ to be matched exactly and becomes a \emph{partial specification}: the circuit
+must reproduce $U$ only on a declared \textbf{care} set, and everything else is a
+don't-care.  Because this only enlarges the set of perfect solutions and shortens
+the circuits that reach them, it yields a strictly easier landscape for the EDA.
+
+\subsection{Care specification}
+\label{sec:carespec}
+
+A \texttt{CareSpec} declares the care set in one of two ways.
+
+\paragraph{Care inputs.}  An array of input states $\ket{\psi_{k}}$ (rows).  The
+circuit $V$ only has to match $U\ket{\psi_{k}}$ on those inputs; the remaining
+columns of $U$ are don't-cares.  Constructors:
+\begin{description}
+  \item[\texttt{basis\_care(n\_qubits, fixed=None)}] computational-basis inputs,
+    optionally with some qubits pinned; \texttt{fixed=\{2:0\}} keeps only inputs
+    with qubit $2$ in $\ket{0}$ (an ancilla-in-known-state don't-care).
+    \texttt{fixed=None} is the full basis and reproduces ordinary compilation.
+  \item[\texttt{state\_prep\_care(n\_qubits)}] the single input
+    $\ket{0\cdots0}$ (only the first column of $U$ matters --- the
+    state-preparation don't-care).
+  \item[\texttt{care\_from\_states([...])}] an arbitrary set; an orthonormal
+    subspace basis gives an \emph{isometry / encoder} target.
+\end{description}
+The flag \texttt{per\_output\_phase=True} additionally lets each care output
+carry its own phase (a relative-phase don't-care).
+
+\paragraph{Care mask.}  \texttt{CareSpec(mask=M)} with a $d\times d$ $0/1$ matrix
+$M$ selecting the specified entries of $U$ (masked / partial matrix
+specification, e.g.\ reversible-logic embeddings whose unspecified outputs are
+free).
+
+\subsection{Care fidelity}
+\label{sec:carefid}
+
+The scoring function \texttt{partial\_fidelity(V, U, care)} is a
+phase-invariant similarity in $[0,1]$.  With care inputs $\{\ket{\psi_{k}}\}$,
+writing $u_{k}=U\ket{\psi_{k}}$ and $v_{k}=V\ket{\psi_{k}}$:
+\begin{align}
+  \text{coherent (shared global phase):}\quad
+    & F_{\text{care}} =
+      \frac{\bigl|\sum_{k}\braket{u_{k}}{v_{k}}\bigr|^{2}}
+           {\bigl(\sum_{k}\|u_{k}\|^{2}\bigr)\bigl(\sum_{k}\|v_{k}\|^{2}\bigr)},
+      \label{eq:carecoh}\\[4pt]
+  \text{per-output phase:}\quad
+    & F_{\text{care}} =
+      \frac{1}{K}\sum_{k}
+      \frac{|\braket{u_{k}}{v_{k}}|^{2}}{\|u_{k}\|^{2}\,\|v_{k}\|^{2}},
+      \label{eq:carephase}
+\end{align}
+and, with a care mask $M$,
+\begin{equation}
+  F_{\text{mask}} =
+    \frac{\bigl|\sum_{ij}M_{ij}\,\overline{U_{ij}}\,V_{ij}\bigr|^{2}}
+         {\bigl(\sum_{ij}M_{ij}|U_{ij}|^{2}\bigr)\bigl(\sum_{ij}M_{ij}|V_{ij}|^{2}\bigr)}.
+  \label{eq:caremask}
+\end{equation}
+
+\begin{definition}[Care invariant]
+A full computational basis (\texttt{basis\_care} with \texttt{fixed=None}) or an
+all-ones mask makes $F_{\text{care}}$ / $F_{\text{mask}}$ equal to the gate
+fidelity \eqref{eq:gatefid}, so the care objective is a strict generalization of
+exact compilation.  A single input $\ket{0\cdots0}$ (\texttt{state\_prep\_care})
+reduces \eqref{eq:carecoh} to the state fidelity \eqref{eq:statefid} already
+used by Problem B.
+\end{definition}
+
+\noindent These identities are verified in \texttt{tests/test\_circuit\_care.py}.
+Care-inputs mode is evaluated by propagating the $K$ care states through the
+circuit ($O(K\,d^{2})$ per gate), so state preparation ($K=1$) is as cheap as the
+Problem-B state sweep.
+
+\subsection{Problem A --- care objective}
+\label{sec:careA}
+
+\texttt{create\_care\_objective\_function(problem, objective="min\_error"|"full")}
+scores on the \texttt{CareSpec} instead of the full unitary; \texttt{min\_error}
+keeps the prefix-maximum (minimum-gate) behaviour under the don't-cares (via
+\texttt{min\_error\_care\_fitness} / \texttt{best\_care\_prefix\_length}).
+
+\begin{lstlisting}
+from pateda import UMDA
+from pateda.functions.discrete_non_binary.problems import (
+    named_target, make_circuit_synthesis_problem, state_prep_care,
+    create_care_objective_function)
+
+H, _ = named_target("H")
+prob = make_circuit_synthesis_problem(          # prepare |+> = H|0>, rest don't-care
+    H, n_layers=8, single_gate_set="heron_sx", two_qubit_gate="CZ",
+    care=state_prep_care(1))
+obj = create_care_objective_function(prob, objective="min_error")
+stats, _ = UMDA(n_vars=prob.n_matrices, cardinality=prob.cardinality,
+                fitness_func=obj, pop_size=200, n_gen=40,
+                random_seed=1).run(verbose=False)
+# reaches care fidelity 1.0; prob.best_care_prefix_length(x) gives the min gates
+\end{lstlisting}
+
+\subsection{Problem F --- care-fidelity penalty objective}
+\label{sec:careF}
+
+The requested variant of Problem F swaps the exact-fidelity penalty in
+\eqref{eq:reduction} for a \emph{care}-fidelity penalty, so the reduction only
+has to preserve the specified part of $U$:
+\begin{equation}
+  \mathrm{fitness}_{\text{care}}(\mathbf{x}) =
+    \Bigl(1 - \tfrac{n_{\text{real}}(\mathbf{x})}{n}\Bigr)
+    - \lambda\,\bigl(1 - F_{\text{care}}(V(\mathbf{x}),U)\bigr).
+  \label{eq:carereduction}
+\end{equation}
+This is exposed as \texttt{CircuitReductionProblem.care\_fitness} and the
+population-aware factory \texttt{create\_care\_reduction\_objective\_function},
+the don't-care-aware counterparts of \texttt{fitness} /
+\texttt{create\_circuit\_reduction\_objective\_function}.  Any gate that affects
+only don't-care outputs (a \emph{dead gate}) can now be dropped through the no-op
+symbol, which is the aggressive-reduction regime of the state-preparation
+don't-cares work.  Because $F_{\text{care}}\ge F$ on the specified part, the care
+objective Pareto-dominates the exact one and admits shorter circuits.
+
+\begin{lstlisting}
+from pateda.functions.discrete_non_binary.problems import (
+    named_target, make_circuit_reduction_problem, state_prep_care,
+    create_care_reduction_objective_function)
+
+CZ, _ = named_target("CZ")
+red = make_circuit_reduction_problem(           # CZ|00> = |00>
+    CZ, n_layers=8, restricted_single_set="heron_sx", two_qubit_gate="CZ",
+    penalty=2.0, care=state_prep_care(2))
+obj = create_care_reduction_objective_function(red)
+# the empty (all-no-op) circuit is care-exact -> care_fitness = 1.0 (maximum),
+# whereas the exact-fidelity objective penalises it.
+\end{lstlisting}
+
+\subsection{Instance mapping and multi-objective variant}
+\label{sec:caremap}
+
+Table~\ref{tab:care_map} maps each source of don't-cares to the corresponding
+\texttt{CareSpec} and the problems it applies to.  A natural further variant
+treats the pair $(\text{gate count},\,F_{\text{care}})$ as two objectives and
+hands it to \texttt{pateda}'s multi-objective EDAs, producing a size-versus-accuracy
+Pareto front whose extent the don't-care set controls.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lll}
+\toprule
+\textbf{Don't-care source} & \textbf{\texttt{CareSpec}} & \textbf{Problem} \\
+\midrule
+State preparation (only $\ket{0\cdots0}$ enters) & \texttt{state\_prep\_care(n)} & A, F \\
+Isometry / QEC encoder (code subspace)           & \texttt{care\_from\_states(basis)} & A, B \\
+Ancilla in known state                           & \texttt{basis\_care(n, fixed=\{q:0\})} & A, F \\
+Reversible-logic embedding (free outputs)        & \texttt{CareSpec(mask=M)} & A, F \\
+Relative-phase freedom                           & \texttt{per\_output\_phase=True} & A, F \\
+Dead gates                                        & any care $+$ no-op alphabet & F \\
+\bottomrule
+\end{tabular}
+\caption{Sources of partial specification / don't-cares, the \texttt{CareSpec}
+that expresses each, and the problems to which it applies.}
+\label{tab:care_map}
+\end{table}
+
+%% ============================================================
+\section{Gate-set alphabets and physical architectures}
+\label{sec:alphabets}
+%% ============================================================
+
+Problems A and F are parameterized by a gate-set alphabet and a physical
+architecture; B fixes the Clifford alphabet.  Table~\ref{tab:alphabets} lists the
+single-qubit sets in \texttt{SINGLE\_QUBIT\_GATE\_SETS} (each combined with a CX
+or CZ entangler), and Table~\ref{tab:arch} the physical coupling maps.  The
+gate-set choices follow those studied in the compilation literature: the IBM~QX
+$\{U_1,U_2,U_3,\text{CNOT}\}$ and Rigetti Agave $\{R_x,R_z,\text{CZ}\}$ native
+sets are exactly the ones evaluated by Quartz \citep{xu2022quartz} and the
+SU(4)$\to$IBM~QX compiler \citep{zulehner2019compiling}, and the Berkeley $B$
+gate is a hardware-efficient two-qubit entangler demonstrated on a superconducting
+processor \citep{abughanem2026hardware}; the connectivity-constrained coupling
+maps and their routing role are the subject of topology-aware synthesis
+\citep{davis2020towards} and layout synthesis \citep{tan2025layout}.  The
+architecture enters through the \texttt{edges} argument: only
+connectivity-allowed two-qubit placements become alphabet symbols, so a linear
+$3$-qubit chain is \texttt{edges=[(0,1),(1,2)]} and a ring/bowtie is its edge
+list.  The QX5 / Agave / Berkeley native sets carry continuous rotations; for the
+discrete EDA they are used in discretized form (\texttt{heron\_sx} discretizes
+$R_{z}$ to multiples of $\pi/4$), which is the fair ``same native family,
+discretized angle'' comparison.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{llp{5.6cm}}
+\toprule
+\textbf{Alphabet} & \textbf{Single-qubit gates} & \textbf{Source / note} \\
+\midrule
+\texttt{clifford\_t} & $H,T,S,X$ & discrete universal set (with CX/CZ) \\
+\texttt{clifford}    & $H,S,S^{\dagger},X$ & stabilizer targets (Problem B) \\
+\texttt{heron\_sx}   & SX, SX$^{\dagger}$, X, $R_z(k\pi/4)$ & discretized IBM~Heron native $\{r_z,s_x,x,c_z\}$ \\
+\texttt{pauli\_h\_t} & $H,T,X,Y,Z$ & Clifford$+T$ variant \\
+(IBM QX5)            & $U_1,U_2,U_3$ (discretized) & Quartz, SU(4)$\to$IBM~QX; with CNOT \\
+(Rigetti Agave)      & $R_x(\pm\pi/2),R_x(\pi),R_z$ (discretized) & Quartz; with CZ \\
+(Berkeley $B$ gate)  & --- & hardware-efficient entangler (custom $4\times4$) \\
+\bottomrule
+\end{tabular}
+\caption{Gate-set alphabets for Problems A and F.  Native sets with continuous
+rotations are used in discretized form.}
+\label{tab:alphabets}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{lclp{4.3cm}}
+\toprule
+\textbf{Architecture} & \textbf{Qubits} & \textbf{Topology} & \textbf{Use} \\
+\midrule
+IBM Heron        & 156 (patch 5--9) & heavy-hex, native $\{r_z,s_x,x,c_z\}$ & A/F on Heron patches \\
+IBM QX2 / QX4    & 5  & directed, bowtie-ish & small directed instances (E/F) \\
+IBM QX5          & 16 & directed $2\times8$ ladder & A/F/E; Quartz gate set \\
+IBM 20-qubit     & 20 & directed lattice & routing (E) \\
+IBM Q5 bowtie    & 5  & bowtie & A on constrained 5q \\
+Berkeley QNL line& 8  & linear (path) & A/E on a line (hardest routing) \\
+Rigetti Agave    & 8  & ring / octagon & F; Agave gate set \\
+\bottomrule
+\end{tabular}
+\caption{Physical qubit architectures used as instances.  In \texttt{pateda} the
+connectivity enters through the \texttt{edges} argument of the alphabet factory.}
+\label{tab:arch}
+\end{table}
+
+%% ============================================================
+\section{Test-instance catalog}
+\label{sec:catalog}
+%% ============================================================
+
+Table~\ref{tab:qas_instances} lists representative targets for the three
+implemented problems, drawn from the compilation/synthesis literature (QFAST,
+Synthetiq, QUEST, topology-aware synthesis, SU(4)$\to$IBM~QX, Quartz, and the
+state-preparation don't-cares line of work).  Each target is built either by name
+(e.g.\ \texttt{named\_target("Toffoli")},
+\texttt{named\_stabilizer\_target("GHZ4")}) or by passing a NumPy
+unitary / state-vector (little-endian) to the corresponding factory.  Several
+Problem-F instances have a known short native form, which makes them exact-optimum
+benchmarks.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{clp{9.2cm}}
+\toprule
+\textbf{Problem} & \textbf{Qubits} & \textbf{Representative targets} \\
+\midrule
+A & 1--4 & single native gates ($H,T,S,X$); CX, CZ, SWAP, iSWAP; QFT2/QFT3;
+  Toffoli (CCX), Fredkin (CSWAP), MCX; random SU(4) and Haar $U(2^k)$; HHL
+  sub-blocks; controlled-$\sqrt{\text{SWAP}}$/$\sqrt{i\text{SWAP}}$, RCCCX, CCT \\
+B & 2--4 & Bell; GHZ$_n$; $\ket{+}^{\otimes n}$; the $[[4,2,2]]$ codeword;
+  W, Dicke, and VBS states; the Clifford unitaries CX, CZ, SWAP \\
+F & 1--3 & CX ($=H\cdot$CZ$\cdot H$, 3 gates); $H$ ($=$SX$\cdot R_z\cdot$SX,
+  native); SWAP ($=3$ CNOTs); random SU(4) (KAK, $\le 3$ two-qubit gates);
+  QFT2; Toffoli; a redundant / dead-gate circuit ($U=I$); direction-reversed CX \\
+\bottomrule
+\end{tabular}
+\caption{Representative test instances for the implemented quantum
+circuit-design problems.}
+\label{tab:qas_instances}
+\end{table}
+
+%% ============================================================
+\section{Benchmarking against a classical compiler}
+\label{sec:benchmark}
+%% ============================================================
+
+The companion scripts \texttt{scripts/qas\_heron\_circuit\_synthesis.py} and
+\texttt{scripts/qas\_heron\_brickwork.py} benchmark the EDA against the qiskit
+transpiler on IBM~Heron patches under matched connectivity and the same fidelity
+metric.  They report, for each target, the EDA-found fidelity, gate count and
+depth versus qiskit's transpilation at optimization levels $0$--$3$.  For example,
+on the sequence encoding the EDA recovers $H,T,\text{CX}$ exactly (fidelity
+$1.0$; it finds $\text{CX}=H\cdot\text{CZ}\cdot H$ in $3$ gates, against qiskit's
+$7$), and reaches $\approx0.85$ on QFT2 with the discrete alphabet.
+\texttt{qiskit} is confined to this \texttt{scripts/} comparison layer and is
+\emph{not} a dependency of \texttt{pateda} core; all problem definitions,
+objectives and the care variants run on NumPy alone.
+
+%% ============================================================
+\section{Outlook}
+\label{sec:outlook}
+%% ============================================================
+
+The clearest next target is Problem E (layout synthesis / qubit mapping and
+routing): a purely combinatorial, quantum-simulation-free assignment + routing
+problem \citep{tan2025layout,davis2020towards} for which the coupling maps of
+Table~\ref{tab:arch} already serve as instances, and whose permutation core
+overlaps \texttt{perm\_pateda}.  Problems C and D (variational ansatz and QAOA
+architecture) become pure-discrete once their rotation angles are discretized, at
+which point the same machinery applies; EDA- and MCTS-based precedents already
+exist \citep{soloviev2024trainability,wang2023automated}.  A recurring research
+question across all of these --- surveyed broadly by \citet{martyniuk2024quantum}
+and \citet{yan2025quantum} --- is whether \texttt{pateda}'s multivariate EDAs
+(Tree-EDA, EBNA, the MN-FDA family) exploit the local gate-interaction structure
+--- commutation, cancellation, ``two consecutive $H=I$'' --- and the neutrality
+introduced by don't-cares better than the univariate baseline used so far.
+
+\bibliographystyle{abbrv}
+\bibliography{pateda,sources_quantum}
+
+\end{document}

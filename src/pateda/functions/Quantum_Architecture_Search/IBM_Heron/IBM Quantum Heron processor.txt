@@ -1,0 +1,30 @@
+Yes, you can access the connectivity layout of the IBM Quantum Heron processor. The layout is known and can be obtained through a few different channels.
+
+The Heron processor uses a specific **"heavy-hexagonal" (heavy-hex) lattice** topology. In this design, qubits are arranged in an interconnected hexagonal pattern rather than a simple grid, which helps reduce interference and improve the reliability of calculations. Each qubit interacts with only a few immediate neighbors, minimizing signal interference (crosstalk) and making the processor more scalable.
+
+### 🔍 How to Access the Layout Directly
+For programmers and researchers, the most direct way to get the exact connectivity map is through IBM's software tools, as the information is publicly available:
+
+*   **Using Qiskit (IBM's quantum SDK)**: The connectivity map is represented as a `CouplingMap` object in Qiskit. This is essentially a list of all the physical qubit pairs that can directly interact, enabling the execution of two-qubit gates like CNOT.
+*   **Through IBM Cloud**: The live connectivity data and the latest calibration information are also accessible via the metadata endpoints of the IBM Quantum Platform. This provides a comprehensive "error map" that shows the device's current health and connectivity.
+
+### 📈 Academic Confirmation and Examples
+The heavy-hex structure has been documented in academic research papers, which often provide visual diagrams of the layout for specific Heron processors. For instance, the **IBM Heron r2 processor** (used in devices like `ibm_fez`) has had its qubit mapping and layout displayed in academic literature. These visual representations confirm the "heavy-hexagonal lattice" connectivity described in other documentation.
+
+
+class qiskit.transpiler.CouplingMap(couplinglist=None, description=None)
+
+GitHub
+Bases: object
+
+Directed graph specifying fixed coupling.
+
+Nodes correspond to physical qubits (integers) and directed edges correspond to permitted CNOT gates, with source and destination corresponding to control and target qubits, respectively.
+
+Create coupling graph. By default, the generated coupling has no nodes.
+
+Parameters
+
+couplinglist (list or None) – An initial coupling graph, specified as an adjacency list containing couplings, e.g. [[0,1], [0,2], [1,2]]. It is required that nodes are contiguously indexed starting at 0. Missed nodes will be added as isolated nodes in the coupling map.
+description (str) – A string to describe the coupling map.
+

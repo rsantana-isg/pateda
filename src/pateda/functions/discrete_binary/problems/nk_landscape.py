@@ -4,7 +4,27 @@ NK Landscape problem for optimization benchmarking
 NK landscapes are a family of tunably rugged fitness landscapes used for
 studying optimization in the presence of epistasis (variable interactions).
 
-Based on MATEDA-2.0 NK landscape implementation
+Two topologies are supported:
+
+* ``circular`` -- each variable depends on ``k`` neighbours in a wrap-around
+  ring (the classic MATEDA-2.0 structure).
+* ``adjacent`` -- each subfunction spans ``k`` *consecutive* variables and the
+  starting index shifts by one.  With ``wrap=False`` this is the **NK-S1**
+  benchmark (consecutively overlapping NK landscape with shift 1) used by the
+  GOMEA suite, which has ``n - k + 1`` subfunctions.  Because NK-S1 has a chain
+  (bounded-treewidth) interaction graph, its global optimum can be computed
+  exactly by dynamic programming (:func:`nk_chain_optimum`).
+
+References
+----------
+- S. A. Kauffman (1993). "The Origins of Order." Oxford University Press. (NK)
+- A. H. Wright, R. K. Thompson and J. Zhang (2000). "The computational
+  complexity of N-K fitness functions." IEEE TEC 4(4). (exact optimum by DP)
+- A. Bouter, D. Thierens and P. A. N. Bosman (2025). "The Pitfalls and
+  Potentials of Adding Gene-invariance to Optimal Mixing." GECCO Companion.
+  (NK-S1: subfunctions of size 5, shift 1, weights uniform in ``[0, 10^6)``.)
+
+Based on MATEDA-2.0 NK landscape implementation.
 """
 
 import numpy as np
@@ -48,28 +68,61 @@ def create_circular_nk_structure(n_vars: int, k: int) -> List[np.ndarray]:
     return structure
 
 
+def create_adjacent_nk_structure(n_vars: int, k: int,
+                                 wrap: bool = False) -> List[np.ndarray]:
+    """
+    Create a consecutive ("adjacent") NK landscape structure.
+
+    Each subfunction spans ``k`` consecutive variables and the starting index
+    shifts by one.  With ``wrap=False`` (the NK-S1 setting) there are
+    ``n_vars - k + 1`` subfunctions over indices ``[i, i+1, ..., i+k-1]`` for
+    ``i = 0 .. n_vars-k``; with ``wrap=True`` there are ``n_vars`` subfunctions,
+    wrapping around the end.
+
+    Args:
+        n_vars: Number of variables.
+        k: Number of consecutive variables per subfunction (subfunction arity).
+        wrap: Whether the neighbourhoods wrap around (default: False -> NK-S1).
+
+    Returns:
+        List of factor index arrays (each of length ``k``).
+    """
+    if k < 1 or k > n_vars:
+        raise ValueError(f"require 1 <= k <= n_vars, got k={k}, n_vars={n_vars}")
+    if wrap:
+        return [np.array([(i + j) % n_vars for j in range(k)], dtype=int)
+                for i in range(n_vars)]
+    return [np.array([i + j for j in range(k)], dtype=int)
+            for i in range(n_vars - k + 1)]
+
+
 def create_random_nk_tables(
     structure: List[np.ndarray],
     cardinality: np.ndarray,
-    random_seed: Optional[int] = None
+    random_seed: Optional[int] = None,
+    weight_dist: str = "uniform",
+    weight_scale: float = 1_000_000.0,
 ) -> List[np.ndarray]:
     """
     Create random lookup tables for NK landscape
 
     Args:
-        structure: List of factor definitions (from create_circular_nk_structure)
-        cardinality: Array of variable cardinalities (typically all 2 for binary)
-        random_seed: Random seed for reproducibility
+        structure: List of factor definitions (from ``create_*_nk_structure``).
+        cardinality: Array of variable cardinalities (typically all 2 for binary).
+        random_seed: Random seed for reproducibility.
+        weight_dist: ``"uniform"`` -> floats in ``[0, 1)`` (default, classic NK);
+            ``"uniform_int"`` -> integers in ``[0, weight_scale)`` (the NK-S1
+            convention of the GOMEA suite, with ``weight_scale = 10^6``).
+        weight_scale: Upper bound used by ``"uniform_int"``.
 
     Returns:
-        List of random value tables, one for each factor
+        List of random value tables, one for each factor.
 
     Note:
         Each table assigns a random value to each possible configuration
         of the variables in that factor.
     """
-    if random_seed is not None:
-        np.random.seed(random_seed)
+    rng = np.random.default_rng(random_seed)
 
     tables = []
 
@@ -80,7 +133,13 @@ def create_random_nk_tables(
             table_size *= int(cardinality[var_idx])
 
         # Generate random values for this factor
-        table = np.random.random(table_size)
+        if weight_dist == "uniform_int":
+            table = rng.integers(0, int(weight_scale),
+                                 size=table_size).astype(float)
+        elif weight_dist == "uniform":
+            table = rng.random(table_size)
+        else:
+            raise ValueError(f"unknown weight_dist {weight_dist!r}")
         tables.append(table)
 
     return tables
@@ -285,3 +344,108 @@ def create_nk_objective_function(
     objective.nk_landscape = nk_landscape
 
     return objective
+
+
+# ---------------------------------------------------------------------------
+# NK-S1 (consecutively overlapping NK landscape, shift 1) -- generation + exact
+# optimum by dynamic programming over the chain interaction graph.
+# ---------------------------------------------------------------------------
+def nk_chain_optimum(structure: List[np.ndarray], tables: List[np.ndarray],
+                     cardinality: np.ndarray) -> Tuple[float, np.ndarray]:
+    """Exact global optimum of a consecutive (NK-S1) binary NK landscape by DP.
+
+    Assumes the structure produced by ``create_adjacent_nk_structure(n, k,
+    wrap=False)``: subfunction ``i`` spans consecutive variables
+    ``[i, ..., i+k-1]`` and tables are indexed MSB-first (variable ``i`` is the
+    most significant bit), exactly as :func:`evaluate_nk_landscape` reads them.
+    The interaction graph is a chain of treewidth ``k-1``, so the maximum is
+    found in ``O((n-k+1) 2^k)`` time.
+
+    Args:
+        structure: Consecutive factor definitions (each of length ``k``).
+        tables: Value tables (one per subfunction), MSB-first indexed.
+        cardinality: Variable cardinalities (must be all 2 -- binary).
+
+    Returns:
+        ``(best_value, best_solution)`` maximising the sum of subfunctions.
+    """
+    n = int(max(int(idx) for f in structure for idx in f)) + 1
+    k = len(structure[0])
+    if not np.all(np.asarray(cardinality) == 2):
+        raise ValueError("nk_chain_optimum supports binary variables only")
+    n_sub = len(structure)
+    if n_sub != n - k + 1:
+        raise ValueError("nk_chain_optimum requires a non-wrapping consecutive "
+                         "(NK-S1) structure with n-k+1 subfunctions")
+    mask = (1 << (k - 1)) - 1 if k > 1 else 0
+
+    # dp[state] = (best_value, chosen_bits_list) for the first placed positions,
+    # state = last (k-1) bits (MSB = oldest of the window), integer in [0, 2^(k-1)).
+    if k == 1:
+        best_val = 0.0
+        sol = []
+        for i in range(n):
+            b0, b1 = tables[i][0], tables[i][1]
+            sol.append(1 if b1 >= b0 else 0)
+            best_val += max(b0, b1)
+        return float(best_val), np.array(sol, dtype=int)
+
+    dp = {}
+    for pref in range(1 << (k - 1)):
+        bits = [(pref >> (k - 2 - j)) & 1 for j in range(k - 1)]
+        dp[pref] = (0.0, bits)
+
+    for pos in range(k - 1, n):
+        si = pos - k + 1
+        ndp = {}
+        for prev, (val, bits) in dp.items():
+            for b in (0, 1):
+                index = (prev << 1) | b            # k-bit window, var si is MSB
+                new_val = val + float(tables[si][index])
+                new_state = index & mask           # drop oldest bit -> last k-1
+                cand = (new_val, bits + [b])
+                if new_state not in ndp or cand[0] > ndp[new_state][0]:
+                    ndp[new_state] = cand
+        dp = ndp
+
+    best_state = max(dp, key=lambda s: dp[s][0])
+    best_val, best_bits = dp[best_state]
+    return float(best_val), np.array(best_bits, dtype=int)
+
+
+def generate_nk_s1(n_vars: int, k: int = 5, random_seed: Optional[int] = None,
+                   weight_scale: float = 1_000_000.0,
+                   compute_optimum: bool = True):
+    """Generate an NK-S1 instance (consecutive NK landscape, shift 1).
+
+    Matches the GOMEA benchmark definition: ``n_vars - k + 1`` subfunctions of
+    ``k`` consecutive variables, each with an independent table of ``2^k``
+    integer weights drawn uniformly from ``[0, weight_scale)``.
+
+    Args:
+        n_vars: Number of binary variables.
+        k: Subfunction size (default 5, the NK-S1 setting).
+        random_seed: Seed for the weight tables.
+        weight_scale: Upper bound of the integer weights (default ``10^6``).
+        compute_optimum: If True, also return the exact optimum (chain DP).
+
+    Returns:
+        An :class:`NKLandscape` with ``.topology == "adjacent"``; if
+        ``compute_optimum`` it also carries ``.optimum`` and ``.optimum_solution``.
+    """
+    cardinality = 2 * np.ones(n_vars, dtype=int)
+    structure = create_adjacent_nk_structure(n_vars, k, wrap=False)
+    tables = create_random_nk_tables(structure, cardinality, random_seed,
+                                     weight_dist="uniform_int",
+                                     weight_scale=weight_scale)
+    inst = NKLandscape.__new__(NKLandscape)
+    inst.n_vars = n_vars
+    inst.k = k
+    inst.cardinality = cardinality
+    inst.structure = structure
+    inst.tables = tables
+    inst.topology = "adjacent"
+    if compute_optimum:
+        inst.optimum, inst.optimum_solution = nk_chain_optimum(
+            structure, tables, cardinality)
+    return inst

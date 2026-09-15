@@ -1,0 +1,19 @@
+=== Phase 5: single-instance PPO on f19 n=32 (budget=18, pop=120, reward=closeness) ===
+  steps=   512  ep_ret(last20)=0.452  norm_best=0.815
+  steps=  1024  ep_ret(last20)=0.433  norm_best=0.796
+  steps=  1536  ep_ret(last20)=0.445  norm_best=0.809
+  steps=  2048  ep_ret(last20)=0.464  norm_best=0.828
+  steps=  2560  ep_ret(last20)=0.464  norm_best=0.828
+  steps=  3072  ep_ret(last20)=0.464  norm_best=0.828
+  steps=  3584  ep_ret(last20)=0.490  norm_best=0.854
+  steps=  4096  ep_ret(last20)=0.464  norm_best=0.828
+  steps=  4608  ep_ret(last20)=0.484  norm_best=0.847
+  steps=  5120  ep_ret(last20)=0.484  norm_best=0.847
+  steps=  5632  ep_ret(last20)=0.484  norm_best=0.847
+  steps=  6144  ep_ret(last20)=0.471  norm_best=0.835
+
+--- eval on 10 held-out seeds (final normalised best; higher=better) ---
+  best_fixed[TreeEDA/BZ]       norm_best=0.873±0.000  aocc=0.844
+  PPO(greedy)                  norm_best=0.873±0.000  aocc=0.809
+  random                       norm_best=0.784±0.058  aocc=0.748
+  ucb1                         norm_best=0.745±0.000  aocc=0.703

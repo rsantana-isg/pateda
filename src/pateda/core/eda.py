@@ -6,6 +6,7 @@ This module implements the core EDA algorithm, equivalent to MATEDA's RunEDA.m
 
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+import math
 import numpy as np
 import warnings
 
@@ -14,6 +15,7 @@ from pateda.core.components import (
     CacheConfig,
     StopCondition,
     StatisticsMethod,
+    _deep_sizeof,
 )
 from pateda.core.models import Model
 from pateda.selection.weighting import compute_selection_probabilities
@@ -106,6 +108,29 @@ class Cache:
     models: List[Model] = field(default_factory=list)
     statistics: List[Dict[str, Any]] = field(default_factory=list)
     selected_populations: List[np.ndarray] = field(default_factory=list)
+
+
+def _expected_generations(stop_condition, pop_size: int) -> Optional[int]:
+    """Best-effort estimate of how many generations a run will last, for the
+    cache memory pre-estimate. Reads a generation cap from MaxGenerations-style
+    conditions, converts an evaluation budget to generations, recurses into
+    CompositeStop, and returns the tightest bound (or ``None`` if unbounded)."""
+    bounds = []
+    max_gen = getattr(stop_condition, "max_gen", None)
+    if isinstance(max_gen, int):
+        bounds.append(max_gen)
+    try:
+        from pateda.stop_conditions.max_evaluations import find_evaluation_budget
+        budget = find_evaluation_budget(stop_condition)
+        if budget is not None:
+            bounds.append(math.ceil(budget / max(1, pop_size)))
+    except Exception:  # pragma: no cover - defensive
+        pass
+    for child in getattr(stop_condition, "conditions", None) or []:
+        b = _expected_generations(child, pop_size)
+        if b is not None:
+            bounds.append(b)
+    return min(bounds) if bounds else None
 
 
 class EDA:
@@ -225,6 +250,44 @@ class EDA:
 
         return fitness
 
+    def _probe_model_cache(self, model, cache_config, n_stored: int) -> bool:
+        """Measure the first cached model and decide whether continued model
+        caching would breach ``memory_limit_mb`` (Problem P12 runtime safeguard).
+
+        Returns True if further model caching should be skipped (degradation),
+        False to keep caching. Also warns once if the model is not picklable (the
+        model cache could not be saved to disk).
+        """
+        import pickle
+
+        limit = float(cache_config.memory_limit_mb) * (1024 ** 2)
+        per_model = _deep_sizeof(model)
+        projected = per_model * max(1, int(n_stored))
+
+        try:
+            pickle.dumps(model)
+        except Exception:
+            warnings.warn(
+                f"CacheConfig: cached model of type {type(model).__name__} is not "
+                "picklable; the model cache cannot be saved to disk.",
+                stacklevel=2,
+            )
+
+        if projected <= limit:
+            return False
+
+        msg = (f"CacheConfig: caching models would use ~{projected / (1024 ** 2):.1f} "
+               f"MB ({per_model / (1024 ** 2):.2f} MB x {n_stored} snapshots), "
+               f"exceeding the limit {cache_config.memory_limit_mb} MB")
+        if cache_config.on_exceed == "raise":
+            raise MemoryError(msg + " (on_exceed='raise').")
+        if cache_config.on_exceed == "warn":
+            warnings.warn(msg + "; proceeding anyway (on_exceed='warn').", stacklevel=2)
+            return False
+        warnings.warn(msg + "; skipping model caching from now on "
+                      f"(on_exceed='{cache_config.on_exceed}').", stacklevel=2)
+        return True
+
     def run(
         self,
         cache_config: Optional[Union[CacheConfig, List]] = None,
@@ -250,11 +313,69 @@ class EDA:
         elif isinstance(cache_config, list):
             cache_config = CacheConfig.from_list(cache_config)
 
+        # Memory safeguard (Problem P12): if the user set a memory limit, estimate
+        # the array-cache size up front and warn / degrade before running. No-op
+        # (returns the same config) when memory_limit_mb is None -> default behaviour.
+        if cache_config.memory_limit_mb is not None:
+            exp_gen = _expected_generations(self.components.stop_condition,
+                                            self.pop_size)
+            if exp_gen is None:
+                warnings.warn(
+                    "CacheConfig: a memory_limit_mb is set but the number of "
+                    "generations is unbounded (no MaxGenerations/evaluation budget); "
+                    "the array-cache size cannot be pre-estimated. Relying on "
+                    "cache_every, max_generations_cached and the runtime model probe.",
+                    stacklevel=2,
+                )
+            else:
+                cache_config = cache_config.prepare(
+                    self.n_vars, self.pop_size, exp_gen)
+
+        # Warn (instead of silently caching nothing) if statistics are requested
+        # but no statistics component is configured.
+        if cache_config.cache_statistics and self.components.statistics is None:
+            warnings.warn(
+                "CacheConfig: cache_statistics=True but no statistics component is "
+                "configured; nothing will be cached for statistics.",
+                stacklevel=2,
+            )
+
         cache = Cache()
         statistics = Statistics()
 
+        # Cache degradation bookkeeping (Problem P12).
+        n_cached = 0
+        _model_probe_active = (cache_config.memory_limit_mb is not None
+                               and cache_config.cache_models)
+        _model_probed = False
+        _skip_models_runtime = False
+
         # Reset stopping condition
         self.components.stop_condition.reset()
+
+        # Reset the restart strategy (fresh detector state + restart counter).
+        if self.components.restart is not None:
+            reset_all = getattr(self.components.restart, "reset_all", None)
+            (reset_all or self.components.restart.reset)()
+
+        # Install the evaluation-counting wrapper around the objective so that
+        # *every* fitness evaluation is counted -- population evaluations and the
+        # ones spent inside local optimizers alike (they all call self.fitness_func).
+        # If the stopping condition declares an evaluation budget, arm the hard cap
+        # (see pateda.stop_conditions.max_evaluations).
+        from pateda.stop_conditions.max_evaluations import (
+            _EvaluationTracker,
+            BudgetExhausted,
+            find_evaluation_budget,
+        )
+        base_fitness = (
+            self.fitness_func.func
+            if isinstance(self.fitness_func, _EvaluationTracker)
+            else self.fitness_func
+        )
+        budget = find_evaluation_budget(self.components.stop_condition)
+        self._eval_tracker = _EvaluationTracker(base_fitness, budget=budget)
+        self.fitness_func = self._eval_tracker
 
         # Main evolution loop
         self.generation = 0
@@ -286,25 +407,30 @@ class EDA:
                         **self.components.repairing_params,
                     )
 
-                # Evaluate fitness
-                self.fitness = self.evaluate_fitness(self.population)
+                # Evaluate fitness.  A BudgetExhausted here means the evaluation
+                # budget was reached mid-population: stop gracefully (the best-so-far
+                # is retained by the tracker and reconciled after the loop).
+                try:
+                    self.fitness = self.evaluate_fitness(self.population)
 
-                # Local optimization if requested.  The current model is made
-                # available so structure-aware local searches (e.g. substructural
-                # neighborhood search) can exploit the learned dependency graph;
-                # methods that ignore it simply absorb it into **params.
-                if self.components.local_opt is not None:
-                    lo_params = dict(self.components.local_opt_params)
-                    lo_params.setdefault("model", self.model)
-                    lo_result = self.components.local_opt.optimize(
-                        self.population,
-                        self.fitness,
-                        self.fitness_func,
-                        self.cardinality,
-                        **lo_params,
-                    )
-                    # optimizers may return (pop, fitness) or (pop, fitness, n_evals)
-                    self.population, self.fitness = lo_result[0], lo_result[1]
+                    # Local optimization if requested.  The current model is made
+                    # available so structure-aware local searches (e.g. substructural
+                    # neighborhood search) can exploit the learned dependency graph;
+                    # methods that ignore it simply absorb it into **params.
+                    if self.components.local_opt is not None:
+                        lo_params = dict(self.components.local_opt_params)
+                        lo_params.setdefault("model", self.model)
+                        lo_result = self.components.local_opt.optimize(
+                            self.population,
+                            self.fitness,
+                            self.fitness_func,
+                            self.cardinality,
+                            **lo_params,
+                        )
+                        # optimizers may return (pop, fitness) or (pop, fitness, n_evals)
+                        self.population, self.fitness = lo_result[0], lo_result[1]
+                except BudgetExhausted:
+                    break
 
             else:
                 # Subsequent generations: sample from model
@@ -337,23 +463,30 @@ class EDA:
                         **self.components.mutation_params,
                     )
 
-                # Evaluate fitness
-                new_fitness = self.evaluate_fitness(new_pop)
+                # Evaluate fitness.  A BudgetExhausted here (population or the
+                # local search below) means the budget was reached mid-generation:
+                # stop gracefully without applying this partial generation, keeping
+                # the previous population as the run's final state; the best-so-far
+                # is retained by the tracker and reconciled after the loop.
+                try:
+                    new_fitness = self.evaluate_fitness(new_pop)
 
-                # Local optimization if requested.  self.model is the model that
-                # produced this population; structure-aware local searches use it.
-                if self.components.local_opt is not None:
-                    lo_params = dict(self.components.local_opt_params)
-                    lo_params.setdefault("model", self.model)
-                    lo_result = self.components.local_opt.optimize(
-                        new_pop,
-                        new_fitness,
-                        self.fitness_func,
-                        self.cardinality,
-                        **lo_params,
-                    )
-                    # optimizers may return (pop, fitness) or (pop, fitness, n_evals)
-                    new_pop, new_fitness = lo_result[0], lo_result[1]
+                    # Local optimization if requested.  self.model is the model that
+                    # produced this population; structure-aware local searches use it.
+                    if self.components.local_opt is not None:
+                        lo_params = dict(self.components.local_opt_params)
+                        lo_params.setdefault("model", self.model)
+                        lo_result = self.components.local_opt.optimize(
+                            new_pop,
+                            new_fitness,
+                            self.fitness_func,
+                            self.cardinality,
+                            **lo_params,
+                        )
+                        # optimizers may return (pop, fitness) or (pop, fitness, n_evals)
+                        new_pop, new_fitness = lo_result[0], lo_result[1]
+                except BudgetExhausted:
+                    break
 
                 # Replacement
                 if self.components.replacement is not None:
@@ -402,6 +535,38 @@ class EDA:
                         statistics.custom[key] = []
                     statistics.custom[key].append(value)
 
+            # Restart if the strategy fires (Problem P4): regenerate a fresh,
+            # diverse population keeping the incumbent best (k=1 elitism), drop the
+            # model, and continue -- a restart is NOT a stop. Placed after the
+            # statistics update (so the incumbent recorded there is current and
+            # preserved) and before selection (so this generation's learning uses
+            # the fresh population). Any lucky random solution survives via elitism
+            # and is recorded by the next generation's statistics update.
+            if self.components.restart is not None:
+                rparams = dict(self.components.restart_params)
+                if self.components.restart.should_restart(
+                        self.generation, self.population, self.fitness,
+                        statistics=statistics, **rparams):
+                    new_pop = self.components.restart.regenerate(
+                        self.n_vars, self.pop_size, self.cardinality,
+                        statistics.best_individual, statistics.best_fitness_overall,
+                        rng=self.rng, model=self.model, **rparams)
+                    try:
+                        self.population = new_pop
+                        self.fitness = self.evaluate_fitness(new_pop)
+                    except BudgetExhausted:
+                        break
+                    self.model = None
+                    statistics.custom.setdefault("restart_generations", []).append(
+                        self.generation)
+                    if hasattr(self.components.restart, "notify_restart"):
+                        self.components.restart.notify_restart()
+                    else:
+                        self.components.restart.reset()
+                    if verbose:
+                        n_r = getattr(self.components.restart, "n_restarts", "?")
+                        print(f"  [restart #{n_r} at generation {self.generation}]")
+
             # Selection
             selected_pop, selected_fitness = self.components.selection.select(
                 self.population,
@@ -437,38 +602,85 @@ class EDA:
                 **learning_params,
             )
 
-            # Cache data if requested
-            if cache_config.cache_populations:
-                cache.populations.append(self.population.copy())
-            if cache_config.cache_fitness:
-                cache.fitness_values.append(self.fitness.copy())
-            if cache_config.cache_models:
-                cache.models.append(self.model)
-            if cache_config.cache_statistics and self.components.statistics is not None:
-                cache.statistics.append(custom_stats.copy())
-            if cache_config.cache_selections:
-                cache.selected_populations.append(selected_pop.copy())
+            # Cache data if requested (honouring cache_every / max_generations_cached)
+            if cache_config.should_cache_generation(self.generation, n_cached):
+                if cache_config.cache_populations:
+                    cache.populations.append(self.population.copy())
+                if cache_config.cache_fitness:
+                    cache.fitness_values.append(self.fitness.copy())
+                if cache_config.cache_models and not _skip_models_runtime:
+                    # Runtime model-memory probe: model size is unknown a priori, so
+                    # measure the first cached model, extrapolate to the number of
+                    # snapshots, and warn / stop caching models if it would breach
+                    # the limit (prevents runaway growth on high-order models).
+                    if _model_probe_active and not _model_probed:
+                        _model_probed = True
+                        _skip_models_runtime = self._probe_model_cache(
+                            self.model, cache_config,
+                            cache_config.effective_generations(
+                                _expected_generations(
+                                    self.components.stop_condition, self.pop_size)
+                                or (self.generation + 1)))
+                    if not _skip_models_runtime:
+                        cache.models.append(self.model)
+                if cache_config.cache_statistics and self.components.statistics is not None:
+                    cache.statistics.append(custom_stats.copy())
+                if cache_config.cache_selections:
+                    cache.selected_populations.append(selected_pop.copy())
+                n_cached += 1
 
-            # Check stopping condition
+            # Check stopping condition.  ``n_evaluations`` lets MaxEvaluations stop
+            # exactly at a generation boundary (the mid-generation case is handled
+            # by the hard cap that raises BudgetExhausted above).
+            stop_params = dict(self.components.stop_params)
+            stop_params["n_evaluations"] = self._eval_tracker.n_evals
             continue_evolution = not self.components.stop_condition.should_stop(
                 self.generation,
                 self.population,
                 self.fitness,
-                **self.components.stop_params,
+                **stop_params,
             )
 
             self.generation += 1
 
+        # Reconcile the best-so-far.  When the budget interrupted a generation
+        # (or the very first population), the per-generation statistics may not
+        # have seen the best evaluated point -- but the tracker did.  This
+        # guarantees the returned statistics always carry the best solution and
+        # fitness that were actually evaluated, even for an interrupted run.
+        tracker = self._eval_tracker
+        if tracker.best_fitness is not None and (
+            statistics.best_fitness_overall is None
+            or not isinstance(statistics.best_fitness_overall, (int, float))
+            or tracker.best_fitness > statistics.best_fitness_overall
+        ):
+            statistics.best_fitness_overall = tracker.best_fitness
+            statistics.best_individual = tracker.best_x
+            if statistics.generation_found is None:
+                statistics.generation_found = self.generation
+
+        # Restore the un-wrapped objective so repeated runs do not stack wrappers.
+        self.fitness_func = tracker.func
+
         if verbose:
-            print(f"\nEDA completed after {self.generation} generations")
+            print(f"\nEDA completed after {self.generation} generations "
+                  f"({tracker.n_evals} evaluations)")
             if isinstance(statistics.best_fitness_overall, (int, float)):
                 print(f"Best fitness found: {statistics.best_fitness_overall:.6f}")
-            else:
+            elif statistics.best_fitness_overall is not None:
                 fitness_str = ", ".join([f"{v:.4f}" for v in statistics.best_fitness_overall])
                 print(f"Best fitness found: [{fitness_str}]")
             print(f"  at generation {statistics.generation_found}")
 
         return statistics, cache
+
+    @property
+    def n_evaluations(self) -> int:
+        """Number of fitness evaluations consumed by the most recent :meth:`run`
+        (population evaluations plus local-optimizer evaluations). ``0`` before the
+        first run."""
+        tracker = getattr(self, "_eval_tracker", None)
+        return 0 if tracker is None else tracker.n_evals
 
     @classmethod
     def from_config(cls, config: Dict[str, Any]) -> "EDA":

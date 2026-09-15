@@ -1,0 +1,388 @@
+This is TeX, Version 3.141592653 (TeX Live 2023/Debian) (preloaded format=tex 2025.12.30)  27 JUL 2026 23:37
+**\nonstopmode\input table_final_dim64.tex
+(./table_final_dim64.tex
+! Undefined control sequence.
+l.2 \setlength
+              {\tabcolsep}{10pt}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Undefined control sequence.
+l.2 \setlength{\tabcolsep
+                         }{10pt}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Undefined control sequence.
+l.3 \begin
+          {tabular}{lrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Undefined control sequence.
+l.4 \hline
+          
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+! Misplaced alignment tab character &.
+l.5 Function &
+               A1\_dt & A2\_mi & A3\_fast & A4\_mdl & A5\_ndg & AffEDA & BIN...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 Function & A1\_dt &
+                        A2\_mi & A3\_fast & A4\_mdl & A5\_ndg & AffEDA & BIN...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 Function & A1\_dt & A2\_mi &
+                                 A3\_fast & A4\_mdl & A5\_ndg & AffEDA & BIN...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 Function & A1\_dt & A2\_mi & A3\_fast &
+                                            A4\_mdl & A5\_ndg & AffEDA & BIN...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...on & A1\_dt & A2\_mi & A3\_fast & A4\_mdl &
+                                                   A5\_ndg & AffEDA & BINOTE...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...t & A2\_mi & A3\_fast & A4\_mdl & A5\_ndg &
+                                                   AffEDA & BINOTEARS & BMDA...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...i & A3\_fast & A4\_mdl & A5\_ndg & AffEDA &
+                                                   BINOTEARS & BMDA & BOA & ...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... & A4\_mdl & A5\_ndg & AffEDA & BINOTEARS &
+                                                   BMDA & BOA & BOA\_mp6 & E...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...mdl & A5\_ndg & AffEDA & BINOTEARS & BMDA &
+                                                   BOA & BOA\_mp6 & EBNA & E...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...A5\_ndg & AffEDA & BINOTEARS & BMDA & BOA &
+                                                   BOA\_mp6 & EBNA & EBNA\_B...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...ffEDA & BINOTEARS & BMDA & BOA & BOA\_mp6 &
+                                                   EBNA & EBNA\_BIC & EBNA\_...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... BINOTEARS & BMDA & BOA & BOA\_mp6 & EBNA &
+                                                   EBNA\_BIC & EBNA\_K2 & EB...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... BMDA & BOA & BOA\_mp6 & EBNA & EBNA\_BIC &
+                                                   EBNA\_K2 & EBNA\_PC & FDA...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... & BOA\_mp6 & EBNA & EBNA\_BIC & EBNA\_K2 &
+                                                   EBNA\_PC & FDA & HBINOTEA...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... & EBNA & EBNA\_BIC & EBNA\_K2 & EBNA\_PC &
+                                                   FDA & HBINOTEARS & HBOA &...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...A & EBNA\_BIC & EBNA\_K2 & EBNA\_PC & FDA &
+                                                   HBINOTEARS & HBOA & HSART...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... & EBNA\_K2 & EBNA\_PC & FDA & HBINOTEARS &
+                                                   HBOA & HSARTRE & IntFDA &...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...\_K2 & EBNA\_PC & FDA & HBINOTEARS & HBOA &
+                                                   HSARTRE & IntFDA & LFDA &...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...A\_PC & FDA & HBINOTEARS & HBOA & HSARTRE &
+                                                   IntFDA & LFDA & LFDA\_mp6...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...DA & HBINOTEARS & HBOA & HSARTRE & IntFDA &
+                                                   LFDA & LFDA\_mp6 & MIMIC ...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...INOTEARS & HBOA & HSARTRE & IntFDA & LFDA &
+                                                   LFDA\_mp6 & MIMIC & MKEDA...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...BOA & HSARTRE & IntFDA & LFDA & LFDA\_mp6 &
+                                                   MIMIC & MKEDA & MNFDA & M...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...ARTRE & IntFDA & LFDA & LFDA\_mp6 & MIMIC &
+                                                   MKEDA & MNFDA & MTED & Ne...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...IntFDA & LFDA & LFDA\_mp6 & MIMIC & MKEDA &
+                                                   MNFDA & MTED & NetXBFS & ...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... LFDA & LFDA\_mp6 & MIMIC & MKEDA & MNFDA &
+                                                   MTED & NetXBFS & NetXRW &...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... LFDA\_mp6 & MIMIC & MKEDA & MNFDA & MTED &
+                                                   NetXBFS & NetXRW & PBIL &...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... & MIMIC & MKEDA & MNFDA & MTED & NetXBFS &
+                                                   NetXRW & PBIL & PCBN & SA...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...& MKEDA & MNFDA & MTED & NetXBFS & NetXRW &
+                                                   PBIL & PCBN & SARTRE & SA...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ... & MNFDA & MTED & NetXBFS & NetXRW & PBIL &
+                                                   PCBN & SARTRE & SARTRE\_m...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...A & MTED & NetXBFS & NetXRW & PBIL & PCBN &
+                                                   SARTRE & SARTRE\_mp6 & Tr...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...& NetXBFS & NetXRW & PBIL & PCBN & SARTRE &
+                                                   SARTRE\_mp6 & TreeEDA & U...
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...tXRW & PBIL & PCBN & SARTRE & SARTRE\_mp6 &
+                                                   TreeEDA & UMDA \\
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+! Misplaced alignment tab character &.
+l.5 ...L & PCBN & SARTRE & SARTRE\_mp6 & TreeEDA &
+                                                   UMDA \\
+I can't figure out why you would want to use a tab mark
+here. If you just want an ampersand, the remedy is
+simple: Just type `I\&' now. But if some right brace
+up above has ended a previous alignment prematurely,
+you're probably due for more error messages, and you
+might try typing `S' now just to see what is salvageable.
+
+)
+Runaway argument?
+ \hline f1 OneMax & $\mathbf {64.00 \pm 0.00}$ & $\mathbf {64.00 \pm \ETC.
+! File ended while scanning use of \\.
+<inserted text> 
+                \par 
+<*> \nonstopmode\input table_final_dim64.tex
+                                            
+I suspect you have forgotten a `}', causing me
+to read past where you wanted me to stop.
+I'll try to recover; but if the error is serious,
+you'd better type `E' or `X' now and fix your file.
+
+! Emergency stop.
+<*> \nonstopmode\input table_final_dim64.tex
+                                            
+*** (job aborted, no legal \end found)
+
+No pages of output.

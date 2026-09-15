@@ -1,0 +1,29 @@
+bench BN->junction: 12 (alg,dim), f18 LABS, pop=200
+  EBNA_BIC    n=64   parents(mean/max)=1.00/2 tw=5 cliques=56 | persol=123.6 vec=1.68 transform=57.8 block=37.24 ms [ok]
+  EBNA_BIC    n=100  parents(mean/max)=0.77/2 tw=4 cliques=93 | persol=191.1 vec=2.35 transform=65.7 block=56.99 ms [ok]
+  EBNA_K2     n=64   parents(mean/max)=0.66/2 tw=4 cliques=57 | persol=124.5 vec=1.43 transform=19.9 block=34.65 ms [ok]
+  EBNA_K2     n=100  parents(mean/max)=1.32/2 tw=12 cliques=88 | persol=196.0 vec=2.75 transform=223.3 block=104.17 ms [ok]
+  EBNA_PC     n=64   parents(mean/max)=0.48/3 tw=4 cliques=41 | persol=268.2 vec=2.30 transform=26.0 block=42.10 ms [ok]
+  EBNA_PC     n=100  parents(mean/max)=0.79/4 tw=5 cliques=55 | persol=191.1 vec=2.21 transform=29.7 block=35.13 ms [ok]
+  LFDA_mp6    n=64   parents(mean/max)=0.97/2 tw=5 cliques=59 | persol=279.8 vec=2.99 transform=135.2 block=67.12 ms [ok]
+  LFDA_mp6    n=100  parents(mean/max)=0.81/2 tw=5 cliques=88 | persol=195.4 vec=2.41 transform=105.4 block=55.52 ms [ok]
+  BOA_mp6     n=64   parents(mean/max)=0.08/4 tw=5 cliques=60 | persol=261.6 vec=1.65 transform=26.1 block=58.39 ms [ok]
+  BOA_mp6     n=100  parents(mean/max)=0.99/5 tw=8 cliques=88 | persol=189.2 vec=2.17 transform=57.6 block=57.18 ms [ok]
+  SARTRE_mp6  n=64   parents(mean/max)=0.03/1 tw=2 cliques=62 | persol=263.3 vec=1.63 transform=26.9 block=59.51 ms [ok]
+  SARTRE_mp6  n=100  parents(mean/max)=2.92/6 tw=29 cliques=71 | persol=200.5 vec=2.59 transform=29997.3 block=inf ms [skipped_tw>20]
+
+=== verdict per row: transform+block vs current persol vs vec ===
+  EBNA_BIC    n=64    persol=  123.6  vec=  1.68  transform+block=   95.0  (transform alone=57.8)  -> vec is 74x persol; transform+block is FASTER than persol
+  EBNA_BIC    n=100   persol=  191.1  vec=  2.35  transform+block=  122.7  (transform alone=65.7)  -> vec is 81x persol; transform+block is FASTER than persol
+  EBNA_K2     n=64    persol=  124.5  vec=  1.43  transform+block=   54.6  (transform alone=19.9)  -> vec is 87x persol; transform+block is FASTER than persol
+  EBNA_K2     n=100   persol=  196.0  vec=  2.75  transform+block=  327.5  (transform alone=223.3)  -> vec is 71x persol; transform+block is SLOWER than persol
+  EBNA_PC     n=64    persol=  268.2  vec=  2.30  transform+block=   68.1  (transform alone=26.0)  -> vec is 117x persol; transform+block is FASTER than persol
+  EBNA_PC     n=100   persol=  191.1  vec=  2.21  transform+block=   64.8  (transform alone=29.7)  -> vec is 86x persol; transform+block is FASTER than persol
+  LFDA_mp6    n=64    persol=  279.8  vec=  2.99  transform+block=  202.3  (transform alone=135.2)  -> vec is 94x persol; transform+block is FASTER than persol
+  LFDA_mp6    n=100   persol=  195.4  vec=  2.41  transform+block=  160.9  (transform alone=105.4)  -> vec is 81x persol; transform+block is FASTER than persol
+  BOA_mp6     n=64    persol=  261.6  vec=  1.65  transform+block=   84.5  (transform alone=26.1)  -> vec is 158x persol; transform+block is FASTER than persol
+  BOA_mp6     n=100   persol=  189.2  vec=  2.17  transform+block=  114.7  (transform alone=57.6)  -> vec is 87x persol; transform+block is FASTER than persol
+  SARTRE_mp6  n=64    persol=  263.3  vec=  1.63  transform+block=   86.5  (transform alone=26.9)  -> vec is 162x persol; transform+block is FASTER than persol
+  SARTRE_mp6  n=100   persol=  200.5  vec=  2.59  transform+block=    inf  (transform alone=29997.3)  -> vec is 77x persol; transform+block is SLOWER than persol
+
+CSV: /home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/results/bn_junction/bn_junction.csv

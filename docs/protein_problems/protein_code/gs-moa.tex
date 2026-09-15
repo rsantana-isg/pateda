@@ -1,0 +1,312 @@
+\documentclass[10pt]{article}
+%\usepackage{apacite}
+\usepackage{mahnigCEC}
+%\renewcommand{\baselinestretch}{2}
+\oddsidemargin 0.275in %\oddsidemargin 0.375in
+%%this makes the odd side margin go to  1 3/8 inches
+ \textwidth 5.85in
+
+%\addtolength{\hoffset}{-2cm} \addtolength{\textwidth}{4cm}
+%\addtolength{\voffset}{-2cm} \addtolength{\textheight}{4cm}
+
+
+
+\begin{document}
+\date{}
+% paper title: Must keep \ \\ \LARGE\bf in it to leave enough margin.
+
+\title{MOA and Gibbs Sampling}
+
+
+
+
+% make the title area
+\maketitle
+
+\begin{abstract}
+
+\end{abstract}
+
+% no key words
+
+\section{Introduction} \label{sec:INTRO}
+
+
+\begin{BAlgo}{MOA implementation}
+ \label{alg:MOA}
+ \item Set $t\Leftarrow 0$. Generate $M$ points randomly.
+ \item \Do
+ \item \T {Evaluate the points using the fitness function.}
+ \item \T {Select a set $D_t^S$ of $N \leq M$ points using truncation selection
+method.}
+ \item \T {Find the mutual information between each pair of variables.}
+ \item \T {Prune mutual information values above a given threshold.}
+ \item \T {For each variable, find its neighborhood using the mutual information and
+  taking into account the constraint related to the neighborhood size.}
+  \item \T {Compute the conditional probabilities of each variable given its neighborhood
+  and the temperature.}
+ \item \T {Generate $M$ new points using Gibbs sampling.}
+ \item \T {$t \Leftarrow t+1$}
+ \item  \Until{Termination criteria are met.}
+\end{BAlgo}
+
+
+
+The Matlab implementation of MOA receives as inputs the following
+parameters:
+
+\begin{itemize}
+\item PopSize: Population size.
+\item NumbVar: Number of variables.
+\item T: Truncation parameter (when T=0, proportional selection is used, but I have only tried with truncation)
+\item F: Name of the function that should has as an argument a vector or NumbVar
+variables.
+\item CantGen: Maximum number of generations.
+\item MaximumFunction:  Maximum of the function, it can be used as a stop condition when it is
+known.
+\item Card: Vector with the dimension of each variable. Variables
+are allowed different discrete dimensions.
+\item Elitism: Number of the current population individuals that pass to the
+next one. Elistism=-1: The whole selected population (only for
+truncation) passes to the next generation
+\item Nneighbors: Maximum number of neighbors each variable can have (needed  for efficiency
+considerations).
+\item TypeAnnealing: Type of Annealing
+   \begin{itemize}
+   \item Fixed Temperature (Parameter Temp is then used)
+   \item Linear schedule of the temperature  Temp = 1/(0.5*gen)
+ \end{itemize}
+\item GibbSteps: Number of Steps for Gibbs Sampling. Each step
+comprises an assignment for all the variables which are sequentially
+updated.
+\item Temp: Temperature
+\end{itemize}
+
+Algorithm~\ref{alg:MOA} describes in detail the steps of the Matlab
+implementation. I have preferred to write these steps in details
+because I am not sure about the best choice for some of these steps.
+After we agree on the best choice I could conduct some experiments,
+or if you prefer, implement it in Java and do the experiments. A
+third alternative is that you we do the experiments for the binary
+problems with your Java software and do some additional,
+illustrative experiments for discrete problems with Matlab.
+
+ My main
+concern is the learning step. I believed that the current learning
+algorithm is the simplest. It consists of learning a matrix of
+mutual information, "identifying" variables with a "strong" mutual
+information and considering each pair of such variables as neighbors
+in the Markov network. The main problem with this approach is the
+way to determine a threshold to the mutual information such that we
+could consider the interaction is "strong". Currently, the algorithm
+uses $1.5* \overline{MI}$ as the threshold, where $\overline{MI}$ is
+the mean mutual information of all possible pair of variables. It
+means, a little bit stronger than the mean of the mutual
+information.
+
+The other question to be solved is how to suitably determine a
+constraint for the neighborhood size, since variables may not have a
+too big number of neighbors. Currently, the algorithm for learning
+the neighborhood structure, order the mutual information values of
+all candidate neighbors (those for which the mutual information
+value is above the threshold) and select the (up to $Nneighbors$)
+variables with highest mutual information as neighbors.
+
+In the preliminary experiments made for the deceptive3 function
+(without the temperature, just the neighborhood learning step) the
+algorithm has a rather good ability to identify independencies,
+although it generally includes variables that are not dependent
+resulting into rather extended neighborhoods. I believe that a
+perfect identification of the neighborhood from statistical data
+learning is difficult unless one uses big population sizes.
+
+
+There is an alternative to the mutual information and it is the use
+of the $\chi^2$ tests, together with a threshold $\alpha$ of
+statistical independence significance, let us say, for instance a
+$0.95$. This is what I actually used for learning the Kikuchi
+structure (together with algorithm for finding the maximal cliques
+of the graph). What happens, is that this learning algorithm is very
+sensitive to $\alpha$ resulting in too small neighborhoods. However,
+I think we could test both methods. It is very easy to insert the
+$\chi^2$  implementation within the MOA Matlab implementation and
+try with both.
+
+
+Regarding the C++ implementations, I have a rather simple and
+perhaps inefficient implementation of the mutual information
+algorithm that I could send to you. I also have the implementation
+of the learning method by applying the $\chi^2$ test, but this
+implementation is based on a strange and complex C library that
+implements the tests. I could send it to you after clean it a little
+bit (it is awfully bad programmed, few comments, etc.) if you think
+it could help. You will probably be surprised of the way it is
+implemented. It is not problem for me sending the code. Anyway, in
+terms of the implementation, and assuming there exist Java classes
+for computing the $\chi^2$ test, perhaps you could find more useful
+the Matlab implementation of the neighborhood construction algorithm
+that I am sending.
+
+
+It took me a long time find a mistake in the implementation of the
+Gibbs sampling algorithm. The Markov chain did not converge to the
+target distribution. I spent hours until I found a stupid mistake.
+But the time I spent was useful because I reviewed the foundations
+of Gibbs sampling and  I did some experiments oriented to find the
+error and which helped me to refresh the way the algorithm work. I
+reproduce one of these experiments here because I think we might use
+it as the base for the inclusion of  a simple example of the way
+Gibbs sampling works. It might serve to illustrate the relationship
+with the theory but this will depend to the amount of 'theoretical
+flavor' you want to put on the paper. I think that your idea of
+giving an easy to understand, easy to use EDA base on Markov
+networks is the correct one, but we could also hint at some
+theoretical issues. Maybe you have a more elaborated explanation of
+GS and Markov chains. The example is only a suggestion.
+
+\begin{example}
+
+We compute the Boltzman distribution associated to a fitness
+function and analyze the behavior of Gibbs sampling for this
+distribution.
+
+ The $f_{3deceptive}$ function \cite{Goldberg:1987} is a deceptive function, usually employed to
+ test genetic algorithms and EDAs.
+
+\begin{equation}
+f_{deceptive}({\bf{x}})=\sum\limits_{i=1}^{\frac
+n3}f_{Gdec}(x_{3i-2}+x_{3i-1}+x_{3i})
+\end{equation}
+
+\begin{equation}
+f_{Gdec}(u)=\left\{
+\begin{tabular}{ccc}
+$0.9$ & $for$ & $u=0$ \\
+$0.8$ & $for$ & $u=1$ \\
+$0.0$ & $for$ & $u=2$ \\
+$1.0$ & $for$ & $u=3$%
+\end{tabular}
+\right.   \nonumber
+\end{equation}
+
+We the smallest possible set of variables $X = {X_1,X_2,X_3}$, and
+
+\begin{equation}
+ p({\bf{x}}) = \frac{e^{f_{deceptive}}({\bf{x}})/T}{{\sum_{x'}
+ e^{f_{deceptive}({\bf{x'}})}/T}} \label{eq:BOLT}
+\end{equation}
+
+For $T=1$, the probabilities computed are $p(0,0,0) = 0.16558$,
+$p(0,0,1) = 0.14982$, $p(0,1,1) = 0.06732$ and $p(1,1,1) = 0.18299$
+Since the function values depends on its unitation, we also have:
+$p(0,0,1) = p(0,1,0) = p(1,0,0)$, $p(0,1,1) = p(1,1,0) = p(1,0,1)$
+and the conditional probabilities of each variable given each
+neighbors will be the same:
+\begin{equation}
+\begin{array}{cccc}
+  0.52498 & 0.68997 & 0.68997 & 0.26894 \\
+  0.47502 & 0.31003 & 0.31003 & 0.73106
+\end{array}
+\end{equation}
+
+
+>From the conditional probabilities, the probabilities $P(x^i,x^j)$
+that the Markov chain change from configuration $x^i$  to $x^j$ in a
+single step can be computed. These probabilities are represented in
+the transition matrix whose elements $i,j$ correspond to
+$P(x^i,x^j)$. Equation~\eqref{eq:TMatrix} represents the transition
+matrix corresponding to the probability distribution shown in
+Equation~\eqref{eq:BOLT}.
+
+
+
+\begin{equation}
+T_m = \left(
+ \begin{array}{cccccccc}
+0.52498&      0.15834&      0.15834&            0&      0.15834 &0&0\\
+      0.17499&      0.61832&            0&      0.10334&            0&      0.10334&            0&
+      0\\
+      0.17499&            0&      0.61832&      0.10334&            0&            0&      0.10334&
+      0\\
+            0&      0.22999&      0.22999&      0.29633&            0&           0&            0&
+            0.24369\\
+      0.17499&            0&            0&            0&      0.61832&     0.10334&      0.10334&
+      0\\
+            0&      0.22999&            0&            0&      0.22999&      0.29633&            0&
+            0.24369\\
+            0&            0&      0.22999&            0&      0.22999&            0&      0.29633&
+            0.24369\\
+            0&            0&            0&     0.089647&            0&     0.089647&     0.089647&
+            0.73106
+\end{array}
+\right) \label{eq:TMatrix}
+\end{equation}
+
+By  inspecting the matrix it is possible to determine which
+configurations can be reached in a single step from each other
+configuration. For instance, starting from configuration $(0,0,0)$
+it is not possible to reach any other configuration with more than
+one component equal $1$. The transition matrix $P$ will determine a
+number of important properties of the Markov chain. In particular,
+the vector probabilities for every state at step $t$ ($\pi_t(x)$)
+can be computed as:
+
+\begin{equation}
+    \pi_t(x) = \pi_0(x) P^t \label{eq:FUNDPROP}
+\end{equation}
+where $\pi_0(x)$ represents the initial probabilities for all the
+states.
+
+The transition matrix will determine whether the Markov chain is
+irreducible (all states communicate with each other after a finite
+number of states), aperiodic (the number of steps needed to move
+between two different configurations is not required to be multiple
+of an integer) and whether it will converge to a unique stationary
+distribution.
+
+Figure~\ref{fig:MarkovSteps} shows the evolution of the
+probabilities at each step of the Markov chain with transition
+probabilities represented by Equation~\ref{eq:TMatrix} and started
+from a uniform probability $\pi_0(x)$. At each step, the
+probabilities have been computed using Equation~\ref{eq:FUNDPROP}.
+
+
+\begin{figure}[htbp]
+  \begin{center}
+     {{\includegraphics[width=10.0cm]{GSDecp3.eps}}}
+       \caption{Configuration probabilities at different steps of the Markov chain started from a uniform probability distribution.}
+    \label{fig:MarkovSteps}
+  \end{center}
+\end{figure}
+
+It can be seen in Figure~\ref{fig:MarkovSteps} that after a few
+number of steps the Markov chain converges to the target
+distribution. Also interesting is to appreciate that at the initial
+steps the initial probabilities can be far from the final ones.
+
+\end{example}
+
+ When inserted within EDAs the behavior of the Gibbs sampling will
+ depend on the initial probabilities (whether they are uniform, or
+ conveniently chosen), the transition matrix, which depend as well
+ on the structure of the neighborhood and the probabilities learned
+ from the data) and on the number of steps allowed to Gibbs
+ sampling.
+
+
+
+% \bibliographystyle{apacitex}
+ \bibliographystyle{abbrv}
+ \bibliography{../NewThesis/Thesbib}
+
+
+\end{document}
+
+
+
+
+
+%%% Local Variables:
+%%% mode: latex
+%%% TeX-master: t
+%%% End:

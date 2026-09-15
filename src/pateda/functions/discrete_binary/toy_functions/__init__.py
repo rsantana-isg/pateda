@@ -2,9 +2,8 @@
 
 Classic pseudo-boolean benchmark functions evaluated directly on a binary
 string: OneMax, deceptive/trap families, additively decomposable functions,
-contiguous-block functions, and the bit-pattern benchmarks from Baluja &
-Davies (1997) (four/six/continuous peaks, plateau, checkerboard, tree-max,
-summation cancellation).
+contiguous-block functions, hierarchical functions, and the bit-pattern benchmarks
+from Baluja & Davies (1997).
 """
 
 from pateda.functions.discrete_binary.toy_functions.onemax import onemax
@@ -13,6 +12,72 @@ from pateda.functions.discrete_binary.toy_functions.trap import (
     trap_n,
     trap_partition,
     create_trap_objective_function,
+    step_trap_partition,
+    step_trap_n,
+    step_trap_optimum,
+    create_step_trap_objective_function,
+    bimodal_trap_partition,
+    bimodal_trap_n,
+    bimodal_trap_optimum,
+    create_bimodal_trap_objective_function,
+    asymmetric_trap_partition,
+    asymmetric_trap_n,
+    asymmetric_trap_optimum,
+    create_asymmetric_trap_objective_function,
+)
+from pateda.functions.discrete_binary.toy_functions.bimodal_noised_trap import (
+    bimodal_noised_trap_n,
+    bimodal_noised_trap_partition,
+    bimodal_noised_trap_optimum,
+    create_bimodal_noised_trap_objective_function,
+)
+from pateda.functions.discrete_binary.toy_functions.hard_jump import (
+    hard_jump,
+    hard_jump_optimum,
+    create_hard_jump_objective_function,
+)
+from pateda.functions.discrete_binary.toy_functions.parity_modular import (
+    parity_modular,
+    parity_modular_optimum,
+    create_parity_modular_objective_function,
+)
+from pateda.functions.discrete_binary.toy_functions.cniah import (
+    cniah_n,
+    cniah_optimum,
+    create_cniah_objective_function,
+)
+from pateda.functions.discrete_binary.toy_functions.leading_traps import (
+    leading_traps_n,
+    leading_traps_optimum,
+    create_leading_traps_objective_function,
+)
+from pateda.functions.discrete_binary.toy_functions.onemax_prime import (
+    onemax_prime,
+    onemax_prime_optimum,
+    create_onemax_prime_objective_function,
+)
+from pateda.functions.discrete_binary.toy_functions.hierarchical_functions import (
+    hiff,
+    hiff_optimum,
+    create_hiff_objective_function,
+    hierarchical_trap,
+    hierarchical_trap_optimum,
+    create_hierarchical_trap_objective_function,
+    asymmetric_hierarchical_trap,
+    asymmetric_hierarchical_trap_optimum,
+    create_asymmetric_hierarchical_trap_objective_function,
+)
+from pateda.functions.discrete_binary.toy_functions.hierarchical_functions.htop import (
+    htop,
+    htop_optimum,
+    create_htop_objective_function,
+)
+from pateda.functions.discrete_binary.toy_functions.discretized_rastrigin import (
+    decode_binary_to_real as decode_binary_to_real_rastrigin,
+    rastrigin_real,
+    discretized_rastrigin,
+    discretized_rastrigin_optimum,
+    create_discretized_rastrigin_objective_function,
 )
 from pateda.functions.discrete_binary.toy_functions.contiguous_block import (
     contiguous_block,
@@ -30,7 +95,6 @@ from pateda.functions.discrete_binary.toy_functions.additive_decomposable import
     two_peaks_decep3,
     decep_venturini,
     hard_decep5,
-    hiff,
     fhtrap1,
     first_polytree3_ochoa,
     first_polytree5_ochoa,
@@ -85,6 +149,53 @@ __all__ = [
     "trap_n",
     "trap_partition",
     "create_trap_objective_function",
+    "step_trap_partition",
+    "step_trap_n",
+    "step_trap_optimum",
+    "create_step_trap_objective_function",
+    "bimodal_trap_partition",
+    "bimodal_trap_n",
+    "bimodal_trap_optimum",
+    "create_bimodal_trap_objective_function",
+    "asymmetric_trap_partition",
+    "asymmetric_trap_n",
+    "asymmetric_trap_optimum",
+    "create_asymmetric_trap_objective_function",
+    "bimodal_noised_trap_n",
+    "bimodal_noised_trap_partition",
+    "bimodal_noised_trap_optimum",
+    "create_bimodal_noised_trap_objective_function",
+    "hard_jump",
+    "hard_jump_optimum",
+    "create_hard_jump_objective_function",
+    "parity_modular",
+    "parity_modular_optimum",
+    "create_parity_modular_objective_function",
+    "cniah_n",
+    "cniah_optimum",
+    "create_cniah_objective_function",
+    "leading_traps_n",
+    "leading_traps_optimum",
+    "create_leading_traps_objective_function",
+    "onemax_prime",
+    "onemax_prime_optimum",
+    "create_onemax_prime_objective_function",
+    "hiff_optimum",
+    "create_hiff_objective_function",
+    "hierarchical_trap",
+    "hierarchical_trap_optimum",
+    "create_hierarchical_trap_objective_function",
+    "asymmetric_hierarchical_trap",
+    "asymmetric_hierarchical_trap_optimum",
+    "create_asymmetric_hierarchical_trap_objective_function",
+    "htop",
+    "htop_optimum",
+    "create_htop_objective_function",
+    "decode_binary_to_real_rastrigin",
+    "rastrigin_real",
+    "discretized_rastrigin",
+    "discretized_rastrigin_optimum",
+    "create_discretized_rastrigin_objective_function",
     "contiguous_block",
     "contiguous_block_with_penalty",
     "create_contiguous_block_function",

@@ -23,6 +23,15 @@ from pateda.local_optimization.variable_neighborhood_search import (
 )
 from pateda.local_optimization.substructural_search import SubstructuralLocalSearch
 
+# Stand-alone complete optimizer (P3-baseline): random-restart first-improvement
+# hill climber, with its reusable descent kernel.
+from pateda.local_optimization.random_restart_hc import (
+    RandomRestartHillClimber,
+    RandomRestartLocalOpt,
+    HillClimberResult,
+    first_improvement_climb,
+)
+
 __all__ = [
     "ScipyLocalSearch",
     "GreedySearch",
@@ -39,4 +48,9 @@ __all__ = [
     "VariableNeighborhoodSearch",
     "ReducedVariableNeighborhoodSearch",
     "SubstructuralLocalSearch",
+    # Stand-alone complete optimizer (P3 baseline)
+    "RandomRestartHillClimber",
+    "RandomRestartLocalOpt",
+    "HillClimberResult",
+    "first_improvement_climb",
 ]

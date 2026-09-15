@@ -1,0 +1,28 @@
+/usr/local/lib/python3.11/dist-packages/pgmpy/estimators/__init__.py:4: FutureWarning: `pgmpy.estimators.StructureScore` is deprecated and will be removed in v1.3.0. Use `pgmpy.structure_score` instead.
+  from .StructureScore import (
+Seed:             1
+Algorithm:        MN-FDA (max_clique_size=3, chi2, PLS sampling)
+Population Size:  200
+Generations:      50
+Selection ratio:  0.5 (truncation)
+Weighting:        proportional
+Sizes:            [30, 60, 90, 120]
+Problem:          Deceptive3
+
+n=  30  total=    5.03s | init=  0.01 learn=   3.74 sample=  1.00 evalOff= 0.27 other= 0.01
+        learn breakdown: mi_matrix=1.53  graph_chi2=1.63  clique_find=0.01  clique_order=0.04  structure=0.00  prob_tables=0.53
+        learn %:         mi_matrix=40.8%  graph_chi2=43.5%  clique_find= 0.3%  clique_order= 1.1%  structure= 0.1%  prob_tables=14.1%
+
+n=  60  total=   17.45s | init=  0.01 learn=  14.42 sample=  2.52 evalOff= 0.49 other= 0.01
+        learn breakdown: mi_matrix=6.05  graph_chi2=6.48  clique_find=0.03  clique_order=0.31  structure=0.01  prob_tables=1.53
+        learn %:         mi_matrix=42.0%  graph_chi2=45.0%  clique_find= 0.2%  clique_order= 2.1%  structure= 0.1%  prob_tables=10.6%
+
+n=  90  total=   40.83s | init=  0.02 learn=  34.52 sample=  5.50 evalOff= 0.78 other= 0.01
+        learn breakdown: mi_matrix=14.05  graph_chi2=14.94  clique_find=0.06  clique_order=1.62  structure=0.02  prob_tables=3.82
+        learn %:         mi_matrix=40.7%  graph_chi2=43.3%  clique_find= 0.2%  clique_order= 4.7%  structure= 0.1%  prob_tables=11.1%
+
+n= 120  total=   75.00s | init=  0.02 learn=  63.77 sample= 10.24 evalOff= 0.96 other= 0.01
+        learn breakdown: mi_matrix=24.60  graph_chi2=25.71  clique_find=0.12  clique_order=5.84  structure=0.04  prob_tables=7.45
+        learn %:         mi_matrix=38.6%  graph_chi2=40.3%  clique_find= 0.2%  clique_order= 9.2%  structure= 0.1%  prob_tables=11.7%
+
+Wrote results/mnfda_profile/mnfda_time_profile.csv

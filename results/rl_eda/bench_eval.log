@@ -1,0 +1,16 @@
+300 rollouts (pop=500, budget=30, 10 seeds) ...
+
+Per-(function,dimension): opt_found/10 (opt=known or best-found), quality, gen@best/T
+  Deceptive3  n=21                     random  1/10 q0.37 g0.26 | best_fixed  7/10 q0.83 g0.17 | PPO  9/10 q0.97 g0.35
+  Deceptive3  n=60                     random  0/10 q0.18 g0.82 | best_fixed  0/10 q0.30 g0.39 | PPO  0/10 q0.59 g0.85
+  Deceptive3  n=90                     random  0/10 q0.20 g0.84 | best_fixed  0/10 q0.23 g0.53 | PPO  0/10 q0.41 g0.95
+  Trap5       n=20                     random  2/10 q0.53 g0.39 | best_fixed  6/10 q0.83 g0.08 | PPO  4/10 q0.80 g0.28
+  Trap5       n=60                     random  0/10 q0.21 g0.43 | best_fixed  0/10 q0.19 g0.26 | PPO  0/10 q0.38 g0.66
+  Trap5       n=100                    random  0/10 q0.15 g0.67 | best_fixed  0/10 q0.16 g0.38 | PPO  0/10 q0.17 g0.77
+  Ising       n=64   (best-found ref)  random  1/10 q0.53 g0.47 | best_fixed  5/10 q0.80 g0.41 | PPO  2/10 q0.57 g0.56
+  Ising       n=100  (best-found ref)  random  0/10 q0.43 g0.77 | best_fixed  0/10 q0.67 g0.58 | PPO  1/10 q0.70 g0.77
+  UBQP        n=64   (best-found ref)  random  1/10 q0.66 g0.59 | best_fixed  3/10 q0.86 g0.36 | PPO  1/10 q0.74 g0.75
+  UBQP        n=100  (best-found ref)  random  0/10 q0.42 g0.93 | best_fixed  0/10 q0.76 g0.56 | PPO  1/10 q0.72 g0.94
+
+figure: /home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/results/rl_eda/bench_policy_optfound.pdf
+csv:    /home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/results/rl_eda/bench_policy_quality.csv

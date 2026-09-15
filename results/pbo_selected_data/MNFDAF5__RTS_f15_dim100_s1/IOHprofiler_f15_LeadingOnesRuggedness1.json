@@ -1,0 +1,16 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 15, 
+	"function_name": "LeadingOnesRuggedness1", 
+	"maximization": true, 
+	"algorithm": {"name": "MNFDAF5__RTS", "info": "pateda pop=200 gen=50 sel=0.5 method=RTS"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 100,
+		"path": "data_f15_LeadingOnesRuggedness1/IOHprofiler_f15_DIM100.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 9659, "y": 33, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1]}}
+		]}
+	]
+}

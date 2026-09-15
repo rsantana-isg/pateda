@@ -51,6 +51,8 @@ class SampleGibbs(SamplingMethod):
         temperature: float = 1.0,
         random_order: bool = True,
         burnin: int = 0,
+        vectorized: bool = False,
+        chromatic: bool = False,
     ):
         """
         Initialize Gibbs sampler
@@ -67,6 +69,24 @@ class SampleGibbs(SamplingMethod):
                        T = 1.0: standard Gibbs
             random_order: Whether to randomize variable order each iteration
             burnin: Number of initial iterations to discard (default 0)
+            vectorized: If True, use the accelerated fast path (Problem P8) that
+                runs all ``n_samples`` Gibbs chains **in parallel** with numpy, for
+                the MOA per-variable-conditional layout. This removes the Python
+                per-sample loop (the dominant cost at large n) and is **exact** --
+                identical stationary distribution to the default path, because the
+                ``n_samples`` chains are independent so batching them changes
+                nothing. Defaults to ``False`` (original per-sample behaviour).
+                Non-MOA models silently fall back to the default path.
+            chromatic: If True, use **chromatic (blocked) Gibbs** (Problem P8): colour
+                the Markov graph so that same-colour variables are mutually
+                non-adjacent (hence conditionally independent given the rest) and
+                update a whole colour class in one batched draw per sweep. This cuts
+                the number of categorical draws per sweep from ``n`` to ``#colours``
+                and is the structure needed for parallel/GPU execution. It is
+                **exact** (a valid blocked-Gibbs update) and implies the vectorized
+                batched-chains path. Sparse graphs (MOA's bounded neighbourhoods)
+                give few colours; dense graphs degrade gracefully to the plain
+                vectorized path. Non-MOA models fall back. Defaults to ``False``.
         """
         self.n_samples = n_samples
         self.n_iterations = n_iterations
@@ -74,6 +94,8 @@ class SampleGibbs(SamplingMethod):
         self.temperature = temperature
         self.random_order = random_order
         self.burnin = burnin
+        self.vectorized = bool(vectorized)
+        self.chromatic = bool(chromatic)
 
     def sample(
         self,
@@ -125,6 +147,17 @@ class SampleGibbs(SamplingMethod):
         tables = model.parameters
         metadata = model.metadata
 
+        # Fast path (Problem P8): batch all chains with numpy when requested and the
+        # model uses the MOA per-variable-conditional layout. Exact and much faster
+        # at large n; otherwise fall through to the per-sample loop below.
+        is_moa = (metadata.get("model_type") == "MOA" or "neighbors" in metadata)
+        if (self.vectorized or self.chromatic) and is_moa:
+            if self.chromatic:
+                return self._gibbs_sample_chromatic(
+                    new_pop, n_vars, n_iters, cliques, tables, cardinality, rng)
+            return self._gibbs_sample_vectorized(
+                new_pop, n_vars, n_iters, cliques, tables, cardinality, rng)
+
         # Perform Gibbs sampling for each individual
         for sample_idx in range(n_samples):
             new_pop[sample_idx, :] = self._gibbs_sample_one(
@@ -139,6 +172,166 @@ class SampleGibbs(SamplingMethod):
             )
 
         return new_pop
+
+    # ------------------------------------------------------------------ #
+    # Accelerated fast path: all chains in parallel (Problem P8)
+    # ------------------------------------------------------------------ #
+    @staticmethod
+    def _vectorized_choice(probs: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        """Draw one categorical sample per row of ``probs`` (shape (m, k), rows sum
+        to 1) by inverse-CDF -- a vectorized equivalent of ``rng.choice(p=row)``."""
+        cdf = np.cumsum(probs, axis=1)
+        cdf[:, -1] = 1.0                      # guard fp drift so a draw always lands
+        r = rng.random((probs.shape[0], 1))
+        return (r < cdf).argmax(axis=1)
+
+    def _gibbs_sample_vectorized(
+        self,
+        pop: np.ndarray,
+        n_vars: int,
+        n_iterations: int,
+        cliques,
+        tables: list,
+        cardinality: np.ndarray,
+        rng: np.random.Generator,
+    ) -> np.ndarray:
+        """Run all ``n_samples`` Gibbs chains simultaneously (numpy-vectorized) for
+        the MOA layout: ``cliques[var] = [var, neighbours...]`` and
+        ``tables[var] = P(var | neighbours)``.
+
+        Each variable update gathers the neighbour configuration of *every* chain,
+        indexes the conditional table once, and samples all chains in a single
+        vectorized draw. Identical stationary distribution to :meth:`_gibbs_sample_one`
+        (independent chains, same systematic-scan conditionals).
+        """
+        cardinality = np.asarray(cardinality, dtype=int)
+        m = pop.shape[0]                       # number of chains (samples)
+        T = self.temperature
+
+        # Precompute per-variable neighbour indices, mixed-radix weights and tables.
+        neigh, acc, tbl2d, vcard = [], [], [], []
+        for var in range(n_vars):
+            clique = np.asarray(cliques[var], dtype=int)
+            nb = clique[clique != var]
+            neigh.append(nb)
+            acc.append(find_acc_card(len(nb), cardinality[nb]) if len(nb) else None)
+            tbl2d.append(np.asarray(tables[var], dtype=float))
+            vcard.append(int(cardinality[var]))
+
+        total_iters = n_iterations + self.burnin
+        for _ in range(total_iters):
+            order = (rng.permutation(n_vars) if self.random_order
+                     else np.arange(n_vars))
+            for var in order:
+                nb = neigh[var]
+                table = tbl2d[var]
+                if nb.size == 0 or table.ndim == 1:
+                    # Marginal P(var): same row for every chain.
+                    probs = np.broadcast_to(np.asarray(table, float).ravel(),
+                                            (m, vcard[var]))
+                else:
+                    idx = pop[:, nb] @ acc[var]          # (m,) table rows per chain
+                    probs = table[idx, :]                # (m, var_card)
+                # Normalise (defensive) then optionally apply temperature.
+                probs = probs / probs.sum(axis=1, keepdims=True)
+                if T != 1.0:
+                    ep = np.exp(np.log(probs + 1e-10) / T)
+                    probs = ep / ep.sum(axis=1, keepdims=True)
+                pop[:, var] = self._vectorized_choice(probs, rng)
+        return pop
+
+    @staticmethod
+    def _greedy_coloring(neigh, n_vars):
+        """Greedy (Welsh-Powell) colouring of the Markov graph: return a list of
+        index arrays, one per colour, such that no two variables in the same colour
+        are neighbours. Variables in one colour are conditionally independent given
+        the rest, so they can be Gibbs-updated simultaneously (exactly)."""
+        adj = [set() for _ in range(n_vars)]
+        for v in range(n_vars):
+            for u in neigh[v]:
+                u = int(u)
+                adj[v].add(u)
+                adj[u].add(v)                 # symmetrise (undirected Markov graph)
+        color = -np.ones(n_vars, dtype=int)
+        for v in sorted(range(n_vars), key=lambda x: -len(adj[x])):  # high degree first
+            used = {color[u] for u in adj[v] if color[u] >= 0}
+            c = 0
+            while c in used:
+                c += 1
+            color[v] = c
+        n_colors = int(color.max()) + 1 if n_vars else 0
+        return [np.where(color == c)[0] for c in range(n_colors)]
+
+    @staticmethod
+    def _vectorized_choice_batch(probs3d: np.ndarray,
+                                 rng: np.random.Generator) -> np.ndarray:
+        """One categorical draw per (chain, variable) from ``probs3d`` of shape
+        (m, k, card) with rows summing to 1 -- a batched inverse-CDF over a whole
+        colour class."""
+        cdf = np.cumsum(probs3d, axis=2)
+        cdf[:, :, -1] = 1.0
+        r = rng.random(probs3d.shape[:2] + (1,))
+        return (r < cdf).argmax(axis=2)
+
+    def _gibbs_sample_chromatic(
+        self,
+        pop: np.ndarray,
+        n_vars: int,
+        n_iterations: int,
+        cliques,
+        tables: list,
+        cardinality: np.ndarray,
+        rng: np.random.Generator,
+    ) -> np.ndarray:
+        """Chromatic (blocked) Gibbs: update whole colour classes at once, all chains
+        in parallel. Exact -- variables in a colour are mutually non-adjacent, so
+        updating them simultaneously (each from its conditional given the frozen rest)
+        equals a sequential Gibbs pass. Reduces the categorical draws per sweep from
+        ``n`` to ``#colours``.
+        """
+        cardinality = np.asarray(cardinality, dtype=int)
+        m = pop.shape[0]
+        T = self.temperature
+
+        neigh, acc, tbl2d, vcard = [], [], [], []
+        for var in range(n_vars):
+            clique = np.asarray(cliques[var], dtype=int)
+            nb = clique[clique != var]
+            neigh.append(nb)
+            acc.append(find_acc_card(len(nb), cardinality[nb]) if len(nb) else None)
+            tbl2d.append(np.asarray(tables[var], dtype=float))
+            vcard.append(int(cardinality[var]))
+
+        colours = self._greedy_coloring(neigh, n_vars)
+
+        def var_probs(var):
+            nb = neigh[var]
+            table = tbl2d[var]
+            if nb.size == 0 or table.ndim == 1:
+                probs = np.broadcast_to(np.asarray(table, float).ravel(),
+                                        (m, vcard[var]))
+            else:
+                probs = table[pop[:, nb] @ acc[var], :]
+            probs = probs / probs.sum(axis=1, keepdims=True)
+            if T != 1.0:
+                ep = np.exp(np.log(probs + 1e-10) / T)
+                probs = ep / ep.sum(axis=1, keepdims=True)
+            return probs
+
+        total_iters = n_iterations + self.burnin
+        for _ in range(total_iters):
+            for cls in colours:
+                # Same cardinality across the class -> one batched draw for the whole
+                # colour; otherwise a per-variable draw (still exact, as the class
+                # members are non-adjacent).
+                cards = [vcard[int(v)] for v in cls]
+                if len(set(cards)) == 1:
+                    stacked = np.stack([var_probs(int(v)) for v in cls], axis=1)
+                    pop[:, cls] = self._vectorized_choice_batch(stacked, rng)  # (m,k)
+                else:
+                    for v in cls:
+                        pop[:, int(v)] = self._vectorized_choice(var_probs(int(v)), rng)
+        return pop
 
     def _initialize_population(
         self,

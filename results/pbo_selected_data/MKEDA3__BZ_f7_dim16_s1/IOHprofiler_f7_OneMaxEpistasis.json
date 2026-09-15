@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 7, 
+	"function_name": "OneMaxEpistasis", 
+	"maximization": true, 
+	"algorithm": {"name": "MKEDA3__BZ", "info": "pateda pop=200 gen=50 sel=0.5 method=BZ"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f7_OneMaxEpistasis/IOHprofiler_f7_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 440, "y": 16, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 339, "y": 16, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 405, "y": 16, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 451, "y": 16, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 552, "y": 16, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]}}
+		]}
+	]
+}

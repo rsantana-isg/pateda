@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 23, 
+	"function_name": "NQueens", 
+	"maximization": true, 
+	"algorithm": {"name": "MNFDAS4__FP", "info": "pateda pop=200 gen=50 sel=0.5 method=FP"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f23_NQueens/IOHprofiler_f23_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 821, "y": 4, "x": [0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1446, "y": 4, "x": [0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 688, "y": 4, "x": [0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 786, "y": 4, "x": [0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1360, "y": 4, "x": [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0]}}
+		]}
+	]
+}

@@ -30,6 +30,67 @@ import numpy as np
 UNIFORM_ALIASES = {None, "uniform", "none", "equal"}
 PROPORTIONAL_ALIASES = {"proportional", "fitness_proportional", "fp", "roulette"}
 BOLTZMANN_ALIASES = {"boltzmann", "boltzman", "exponential", "exp"}
+RANKING_ALIASES = {"ranking", "rank", "linear_ranking"}
+LOG_ALIASES = {"log", "logfitness", "log_fitness"}
+BOLTZMANN_ESS_ALIASES = {"boltzmann_ess", "ess", "ess_boltzmann", "adaptive_boltzmann"}
+
+
+def effective_sample_size_from_p(p: Optional[np.ndarray]) -> float:
+    """Kish effective sample size ``(sum p)^2 / sum p^2`` of a probability vector
+    (``= N`` for the uniform ``p = None``)."""
+    if p is None:
+        return float("inf")
+    p = np.asarray(p, dtype=float)
+    s2 = float(np.sum(p * p))
+    return (float(np.sum(p)) ** 2 / s2) if s2 > 0 else float(len(p))
+
+
+def ess_targeted_boltzmann(
+    fitness: np.ndarray, target_ess_fraction: float = 0.7, max_beta: float = 50.0
+) -> Optional[np.ndarray]:
+    """Boltzmann weights whose inverse-temperature ``beta`` is chosen so that the
+    effective sample size equals ``target_ess_fraction * N``.
+
+    This is the ESS-preserving alternative to a fixed-``beta`` Boltzmann: it
+    concentrates weight on the fittest individuals as much as the ESS budget
+    allows and *no more*, so the finite-sample MI noise floor (``~ 1/ESS``) is
+    kept under control while the true-dependency signal is boosted. ``beta`` is
+    found by bisection on the (monotone) ESS(beta) curve. Returns ``None`` when
+    the fitness is degenerate (all equal) or the target is >= 1 (uniform).
+    """
+    f = _to_1d_fitness(fitness)
+    n = f.shape[0]
+    if n == 0:
+        return None
+    std = np.std(f)
+    if std <= 0 or target_ess_fraction >= 1.0:
+        return None
+    z = (f - np.mean(f)) / std
+    target = float(np.clip(target_ess_fraction, 1e-3, 1.0)) * n
+
+    def ess_at(beta: float) -> float:
+        lp = beta * z
+        lp -= lp.max()
+        w = np.exp(lp)
+        w /= w.sum()
+        return effective_sample_size_from_p(w)
+
+    if ess_at(max_beta) > target:      # even the sharpest beta keeps ESS high enough
+        beta = max_beta
+    else:
+        lo, hi = 0.0, max_beta
+        for _ in range(40):            # bisection: ESS is decreasing in beta
+            mid = 0.5 * (lo + hi)
+            if ess_at(mid) > target:
+                lo = mid
+            else:
+                hi = mid
+        beta = 0.5 * (lo + hi)
+    lp = beta * z
+    lp -= lp.max()
+    w = np.exp(lp)
+    total = w.sum()
+    return w / total if total > 0 else None
 
 
 def _to_1d_fitness(fitness: np.ndarray) -> np.ndarray:
@@ -107,7 +168,37 @@ def compute_selection_probabilities(
             return None
         return w / total
 
+    if key in RANKING_ALIASES:
+        # Linear ranking (Baker/Whitley): the fittest gets weight ``s`` and the
+        # worst ``2-s``, linearly interpolated by rank, with pressure ``s = beta``
+        # clamped to [1, 2]. Bounded weight ratio -> ESS stays ~O(N) regardless of
+        # the fitness distribution (the ESS-preserving virtue vs Boltzmann).
+        s = float(np.clip(beta, 1.0, 2.0))
+        if s <= 1.0:
+            return None
+        order = np.argsort(f)                       # ascending: worst -> best
+        rank = np.empty(n, dtype=float)
+        rank[order] = np.arange(n)                  # 0 (worst) .. n-1 (best)
+        w = (2.0 - s) + 2.0 * (s - 1.0) * rank / max(1, n - 1)
+        total = w.sum()
+        return w / total if total > 0 else None
+
+    if key in LOG_ALIASES:
+        # Log-fitness weighting: ``p_i ∝ log(1 + (f_i - f_min))``. Compresses the
+        # fitness range, so a few outliers cannot dominate -> ESS-preserving.
+        shifted = f - np.min(f)
+        w = np.log1p(shifted)
+        total = w.sum()
+        if total <= 0:
+            return None
+        return w / total
+
+    if key in BOLTZMANN_ESS_ALIASES:
+        # ESS-targeted Boltzmann: ``beta`` here is the *target ESS fraction*.
+        target = beta if 0.0 < beta < 1.0 else 0.7
+        return ess_targeted_boltzmann(f, target_ess_fraction=target)
+
     raise ValueError(
-        f"Unknown weighting mode {mode!r}. Choose 'uniform', "
-        f"'proportional' or 'boltzmann'."
+        f"Unknown weighting mode {mode!r}. Choose 'uniform', 'proportional', "
+        f"'boltzmann', 'ranking', 'log' or 'boltzmann_ess'."
     )

@@ -1,0 +1,130 @@
+  I have conducted a thorough code and theoretical audit of the MOA, MN-EDA (and its variants: MNFDA, MNFDAG, MNEDAG), and MIX-KIKUCHI algorithms in  pateda , cross-
+  referencing their implementations against the authoritative source papers in  docs/papers_for_PROBLEMS/fast_GS/  and  docs/papers_for_PROBLEMS/Kikuchi/ .
+
+  Here is the detailed list of bugs, mathematical inconsistencies, and design deviations identified:
+  ──────
+  ### 1. MIX-KIKUCHI ( LearnMixtureKikuchi  in  src/pateda/learning/mixture_kikuchi.py )
+  #### Bug 1.1: Hardcoded  alpha = 0.5  in EM M-step Component Re-fitting
+
+  • Location:  src/pateda/learning/mixture_kikuchi.py , lines 83–85:
+    def _fit_component(self, data, n_vars, cardinality, sample_weights):
+        alpha = 0.5  # <--- HARDCODED
+        return self._component_learner(alpha).learn(
+            0, n_vars, cardinality, data, None, p=sample_weights
+        )
+    
+  • Paper Reference: Santana, Larrañaga & Lozano (2006), "Mixtures of Kikuchi Approximations", Section 3 (end) & Section 4 (Algorithm 1).
+  • Issue & Impact:
+  During initialization,  LearnMixtureKikuchi  creates components with distinct significance levels αⱼ ∈ alphas (e.g. α ∈ [0.3,0.9] spread over m components) to
+  capture different interaction densities across components. However, in the EM M-step,  _fit_component  hardcodes  alpha = 0.5  for all components. After the very
+  first EM iteration, every component's independence graph is re-learned using the exact same fixed threshold α = 0.5, completely destroying the structural diversity
+  across components intended by the mixture algorithm.
+  • Recommended Fix: Pass component j's specific αⱼ to  _fit_component(..., alpha=alphas[j]) .
+
+  #### Bug 1.2:  alphas  Parameter Bounds & Truncation Vulnerability
+
+  • Location:  src/pateda/learning/mixture_kikuchi.py , lines 100–105.
+  • Issue: If a user passes a custom  alphas  list shorter than  n_components  (e.g.,  n_components=5 , but  alphas=[0.4, 0.8] ),  alphas = list(self.alphas)[:m] 
+  returns a 2-element list. Subsequent component indexing for components j ≥ 2 raises an unhandled  IndexError .
+  ──────
+  ### 2. MOA (Markovianity-Based Optimization Algorithm:  src/pateda/learning/moa.py  &  src/pateda/sampling/gibbs.py )
+
+  #### Bug 2.1: Missing Generation-Based Temperature Cooling Schedule
+
+  • Location:  src/pateda/sampling/gibbs.py , lines 66–69 & 465–471.
+  • Paper Reference: Shakya & Santana (2008) / Santana (2013), "A Markovianity based Optimisation Algorithm", Section 4 & Figure 5 (Page 8):
+
+                                    1
+    Temperature Schedule:  T(g) = ──────
+                                  g × CR
+    
+  where g is the current generation and CR = 0.5 is the cooling rate parameter.
+
+  • Issue & Impact:
+  The paper specifies that MOA's Gibbs sampler must decrease its temperature T(g) across generations g = 1,2,… to transition from initial exploration to late-stage
+  exploitation. In  pateda ,  SampleGibbs  maintains a static  temperature = 1.0  indefinitely and ignores the generation count. Running MOA with a fixed temperature
+  T = 1.0 prevents the algorithm from enforcing convergence as described in the paper.
+  • Recommended Fix: Dynamically compute
+
+            1
+    T(g) = ────
+           g·CR
+    
+  inside  SampleGibbs.sample()  using  metadata['generation']  or  params['generation'] .
+
+  #### Bug 2.2: Zero-MI Filtering Distorts Neighborhood Threshold in  find_k_neighbors 
+
+  • Location:  src/pateda/learning/utils/markov_network.py , lines 192–199:
+    positive_mi = mi_matrix[np.triu_indices(n_vars, k=1)]
+    positive_mi = positive_mi[positive_mi > 0]  # <--- Excludes zeros
+    if len(positive_mi) > 0:
+        avg_mi = np.mean(positive_mi)
+        threshold = avg_mi * threshold_factor
+    
+  • Paper Reference: Shakya & Santana (2008), Section 4, Figure 4 Step 2 & C++ reference ( cpp_EDAs/FDA.cpp:1369 ):
+
+    TR = avg (MI) × sig  (sig = 1.5)
+    
+  • Issue & Impact:
+  Filtering  positive_mi > 0  before computing  np.mean()  excludes zero-MI pairs from the average. In sparse landscapes or converged populations with many 0-MI
+  pairs, excluding 0s artificially inflates  avg_mi , making the threshold TR = 1.5 × avg (MI) excessively high and causing valid dependencies to be mistakenly
+  discarded.
+  ──────
+  ### 3. Kikuchi / MN-EDA ( src/pateda/learning/mnkikuchi.py  &  src/pateda/sampling/kikuchi.py )
+
+  #### Bug 3.1: Negative Counting Number Exponentiation & Softmax Overflow
+
+  • Location:  src/pateda/sampling/kikuchi.py , lines 141–147:
+    logits += c_R * np.log(table[idx_all] + _TINY)
+    
+  • Paper Reference: Santana (2005), "Estimation of Distribution Algorithms with Kikuchi Approximations", Section 5, Eq. 15:
+
+                                c
+                                 R
+    k⎛x |x  ⎞ propto   ∏   p⎛x ⎞
+     ⎝ i  -i⎠        R:i∈R  ⎝ R⎠
+    
+  • Issue & Impact:
+  In Kikuchi region decompositions, intersection regions have negative counting numbers (
+
+    c  < 0
+     R
+
+  , e.g.
+
+    c  = -1
+     R
+
+  or -2). When a configuration in a region has near-zero probability
+
+    p⎛x ⎞ ≈ 0
+     ⎝ R⎠
+
+  ,
+
+    log ⎛p⎛x ⎞ + \_TINY⎞
+        ⎝ ⎝ R⎠         ⎠
+
+  with  _TINY = 1e-300  produces log (10⁻³⁰⁰) ≈ -690. Multiplied by
+
+    c  = -2
+     R
+
+  , this yields a logit value of +1380.
+  When exponentiated in  np.exp(logits) , e¹³⁸⁰ overflows float64 to  inf  /  nan , corrupting the categorical sampling probabilities.
+
+  • Recommended Fix: Floor
+
+    p⎛x ⎞
+     ⎝ R⎠
+
+  to a safe minimum bound (e.g.  1e-12 ) before taking logs, ensuring logits remain well-bounded.
+
+  #### Bug 3.2: Model Class Incompatibility Between  LearnMNEDAG  /  LearnMNFDAG  and  SampleGibbs 
+
+  • Location:  src/pateda/learning/mnedag.py  &  src/pateda/learning/mnfdag.py .
+  • Issue:
+   LearnMNEDAG  and  LearnMNFDAG  default to  return_factorized=True , returning a  FactorizedModel . However,  SampleGibbs  strictly requires  isinstance(model,
+  MarkovNetworkModel) . Passing a  FactorizedModel  to  SampleGibbs  raises a  TypeError , breaking standard component composition unless  return_factorized=False 
+  is explicitly passed.
+

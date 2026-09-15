@@ -1,0 +1,76 @@
+2070 rollouts (23 fids x 3 dims x 10 seeds x 3 policies) ...
+
+Per-(function,dimension) results (opt/10, quality, gen@best/T):
+fid function         set    dim |          random          |        best_fixed        |           PPO           
+  1 OneMax           train   16 | 10/10 q1.00 g0.12 | 10/10 q1.00 g0.11 | 10/10 q1.00 g0.14
+  1 OneMax           train   64 |  9/10 q0.99 g0.66 | 10/10 q1.00 g0.45 |  9/10 q1.00 g0.86
+  1 OneMax           train  100 |  3/10 q0.97 g0.91 | 10/10 q1.00 g0.73 |  1/10 q0.93 g0.94
+  2 LeadingOnes      train   16 | 10/10 q1.00 g0.38 | 10/10 q1.00 g0.25 | 10/10 q1.00 g0.35
+  2 LeadingOnes      train   64 |  0/10 q0.48 g0.93 |  0/10 q0.69 g0.99 |  0/10 q0.55 g0.97
+  2 LeadingOnes      train  100 |  0/10 q0.28 g0.93 |  0/10 q0.44 g0.97 |  0/10 q0.38 g0.99
+  3 Linear           train   16 | 10/10 q1.00 g0.18 | 10/10 q1.00 g0.12 | 10/10 q1.00 g0.21
+  3 Linear           train   64 |  3/10 q0.97 g0.90 | 10/10 q1.00 g0.64 |  1/10 q0.99 g0.96
+  3 Linear           train  100 |  0/10 q0.92 g0.96 |  1/10 q1.00 g0.97 |  0/10 q0.95 g0.96
+  4 OneMaxDummy1     train   16 | 10/10 q1.00 g0.04 | 10/10 q1.00 g0.04 | 10/10 q1.00 g0.05
+  4 OneMaxDummy1     train   64 | 10/10 q1.00 g0.32 | 10/10 q1.00 g0.24 | 10/10 q1.00 g0.32
+  4 OneMaxDummy1     train  100 | 10/10 q1.00 g0.49 | 10/10 q1.00 g0.39 | 10/10 q1.00 g0.69
+  5 OneMaxDummy2     train   16 | 10/10 q1.00 g0.15 | 10/10 q1.00 g0.09 | 10/10 q1.00 g0.09
+  5 OneMaxDummy2     train   64 |  9/10 q1.00 g0.59 | 10/10 q1.00 g0.42 |  9/10 q1.00 g0.75
+  5 OneMaxDummy2     train  100 |  5/10 q0.97 g0.83 | 10/10 q1.00 g0.66 |  3/10 q0.97 g0.98
+  6 OneMaxNeutrality train   16 | 10/10 q1.00 g0.00 | 10/10 q1.00 g0.00 | 10/10 q1.00 g0.00
+  6 OneMaxNeutrality train   64 | 10/10 q1.00 g0.27 | 10/10 q1.00 g0.21 | 10/10 q1.00 g0.19
+  6 OneMaxNeutrality train  100 | 10/10 q1.00 g0.44 | 10/10 q1.00 g0.36 | 10/10 q1.00 g0.37
+  7 OneMaxEpistasis  train   16 |  6/10 q0.94 g0.41 |  4/10 q0.89 g0.22 |  8/10 q0.98 g0.43
+  7 OneMaxEpistasis  train   64 |  0/10 q0.71 g0.81 |  0/10 q0.75 g0.87 |  0/10 q0.74 g0.72
+  7 OneMaxEpistasis  train  100 |  0/10 q0.64 g0.92 |  0/10 q0.64 g0.94 |  0/10 q0.61 g0.79
+  8 OneMaxRuggedness train   16 | 10/10 q1.00 g0.13 | 10/10 q1.00 g0.10 | 10/10 q1.00 g0.21
+  8 OneMaxRuggedness train   64 |  9/10 q0.99 g0.68 | 10/10 q1.00 g0.44 |  6/10 q0.98 g0.85
+  8 OneMaxRuggedness train  100 |  4/10 q0.95 g0.84 | 10/10 q1.00 g0.72 |  1/10 q0.90 g0.88
+  9 OneMaxRuggedness train   16 | 10/10 q1.00 g0.16 | 10/10 q1.00 g0.13 | 10/10 q1.00 g0.23
+  9 OneMaxRuggedness train   64 |  8/10 q0.99 g0.66 | 10/10 q1.00 g0.51 |  8/10 q0.99 g0.91
+  9 OneMaxRuggedness train  100 |  3/10 q0.94 g0.86 |  9/10 q1.00 g0.77 |  2/10 q0.94 g0.97
+ 10 OneMaxRuggedness train   16 |  7/10 q0.96 g0.34 |  4/10 q0.93 g0.17 |  7/10 q0.96 g0.46
+ 10 OneMaxRuggedness train   64 |  1/10 q0.96 g0.56 |  6/10 q0.99 g0.63 |  0/10 q0.94 g0.62
+ 10 OneMaxRuggedness train  100 |  0/10 q0.87 g0.72 |  3/10 q0.99 g0.80 |  0/10 q0.94 g0.92
+ 11 LeadingOnesDummy train   16 | 10/10 q1.00 g0.07 | 10/10 q1.00 g0.04 | 10/10 q1.00 g0.04
+ 11 LeadingOnesDummy train   64 |  7/10 q0.94 g0.78 | 10/10 q1.00 g0.57 |  9/10 q1.00 g0.74
+ 11 LeadingOnesDummy train  100 |  0/10 q0.57 g0.98 |  2/10 q0.87 g0.95 |  0/10 q0.79 g0.97
+ 12 LeadingOnesDummy train   16 | 10/10 q1.00 g0.23 | 10/10 q1.00 g0.19 | 10/10 q1.00 g0.24
+ 12 LeadingOnesDummy train   64 |  0/10 q0.53 g0.91 |  0/10 q0.75 g0.97 |  0/10 q0.65 g0.93
+ 12 LeadingOnesDummy train  100 |  0/10 q0.32 g0.94 |  0/10 q0.48 g0.97 |  0/10 q0.43 g0.93
+ 13 LeadingOnesNeutr train   16 | 10/10 q1.00 g0.00 | 10/10 q1.00 g0.00 | 10/10 q1.00 g0.00
+ 13 LeadingOnesNeutr train   64 | 10/10 q1.00 g0.57 | 10/10 q1.00 g0.40 | 10/10 q1.00 g0.48
+ 13 LeadingOnesNeutr train  100 |  2/10 q0.78 g0.81 |  5/10 q0.94 g0.90 |  7/10 q0.94 g0.87
+ 14 LeadingOnesEpist train   16 |  4/10 q0.81 g0.41 |  0/10 q0.73 g0.12 |  6/10 q0.96 g0.49
+ 14 LeadingOnesEpist train   64 |  0/10 q0.23 g0.46 |  0/10 q0.30 g0.31 |  0/10 q0.37 g0.82
+ 14 LeadingOnesEpist train  100 |  0/10 q0.18 g0.58 |  0/10 q0.21 g0.52 |  0/10 q0.23 g0.86
+ 15 LeadingOnesRugge train   16 | 10/10 q1.00 g0.40 | 10/10 q1.00 g0.21 | 10/10 q1.00 g0.32
+ 15 LeadingOnesRugge train   64 |  0/10 q0.45 g0.91 |  0/10 q0.54 g0.92 |  0/10 q0.48 g0.96
+ 15 LeadingOnesRugge train  100 |  0/10 q0.27 g0.83 |  0/10 q0.37 g0.94 |  0/10 q0.33 g0.92
+ 16 LeadingOnesRugge train   16 | 10/10 q1.00 g0.47 |  9/10 q0.98 g0.32 | 10/10 q1.00 g0.36
+ 16 LeadingOnesRugge train   64 |  0/10 q0.40 g0.88 |  0/10 q0.42 g0.87 |  0/10 q0.48 g0.92
+ 16 LeadingOnesRugge train  100 |  0/10 q0.23 g0.86 |  0/10 q0.40 g0.93 |  0/10 q0.37 g0.92
+ 17 LeadingOnesRugge train   16 |  4/10 q0.92 g0.38 |  3/10 q0.77 g0.30 |  7/10 q0.98 g0.48
+ 17 LeadingOnesRugge train   64 |  0/10 q0.29 g0.51 |  0/10 q0.24 g0.38 |  0/10 q0.35 g0.71
+ 17 LeadingOnesRugge train  100 |  0/10 q0.13 g0.54 |  0/10 q0.14 g0.43 |  0/10 q0.19 g0.50
+ 19 IsingRing        train   16 |  8/10 q0.95 g0.24 |  7/10 q0.92 g0.08 |  7/10 q0.92 g0.17
+ 19 IsingRing        train   64 |  0/10 q0.76 g0.62 |  0/10 q0.81 g0.59 |  0/10 q0.79 g0.66
+ 19 IsingRing        train  100 |  0/10 q0.72 g0.86 |  0/10 q0.78 g0.78 |  0/10 q0.71 g0.84
+ 20 IsingTorus       train   16 | 10/10 q1.00 g0.17 | 10/10 q1.00 g0.12 | 10/10 q1.00 g0.18
+ 20 IsingTorus       train   64 |  0/10 q0.72 g0.80 |  1/10 q0.78 g0.86 |  1/10 q0.72 g0.89
+ 20 IsingTorus       train  100 |  0/10 q0.60 g0.93 |  0/10 q0.69 g0.92 |  0/10 q0.63 g0.98
+ 24 ConcatenatedTrap train   16 | 10/10 q1.00 g0.37 | 10/10 q1.00 g0.31 | 10/10 q1.00 g0.23
+ 24 ConcatenatedTrap train   64 | 10/10 q1.00 g0.81 | 10/10 q1.00 g0.74 | 10/10 q1.00 g0.86
+ 24 ConcatenatedTrap train  100 |  0/10 q0.67 g0.91 |  0/10 q0.74 g0.84 |  0/10 q0.69 g0.99
+ 21 IsingTriangular  test    16 | 10/10 q1.00 g0.20 | 10/10 q1.00 g0.12 | 10/10 q1.00 g0.14
+ 21 IsingTriangular  test    64 |  0/10 q0.67 g0.90 |  2/10 q0.85 g0.89 |  2/10 q0.77 g0.94
+ 21 IsingTriangular  test   100 |  0/10 q0.57 g0.96 |  0/10 q0.69 g0.92 |  0/10 q0.66 g0.97
+ 22 MIS              test    16 | 10/10 q1.00 g0.24 | 10/10 q1.00 g0.21 | 10/10 q1.00 g0.44
+ 22 MIS              test    64 |  0/10 q1.00 g0.93 |  0/10 q1.00 g0.88 |  0/10 q0.99 g0.84
+ 22 MIS              test   100 |  0/10 q1.00 g0.91 |  0/10 q1.00 g0.78 |  0/10 q1.00 g0.90
+ 23 NQueens          test    16 |  5/10 q0.99 g0.23 |  6/10 q0.99 g0.19 |  4/10 q0.99 g0.27
+ 23 NQueens          test    64 |  1/10 q1.00 g0.84 |  1/10 q1.00 g0.78 |  0/10 q1.00 g0.76
+ 23 NQueens          test   100 |  0/10 q0.98 g0.87 |  0/10 q1.00 g0.73 |  0/10 q0.99 g0.87
+figure: /home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/results/rl_eda/policy_perfn_quality.pdf
+figure: /home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/results/rl_eda/policy_perfn_optfound.pdf
+csv:    /home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/results/rl_eda/policy_quality_perfn.csv

@@ -1,0 +1,108 @@
+
+=== n=64: capture + bounded learn (all 11 BN-EDAs) x k=[4, 8, 12] ===
+  EBNA_BIC  k=4  learn=  0.26s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  57
+  EBNA_BIC  k=8  learn=  0.21s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  57
+  EBNA_BIC  k=12 learn=  0.37s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  56
+  EBNA_K2   k=4  learn=  0.15s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  66
+  EBNA_K2   k=8  learn=  0.26s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  66
+  EBNA_K2   k=12 learn=  0.15s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  65
+  EBNA_PC   k=4  learn=  0.23s  tw_guar= 3 (<=k? ok)  [min-fill= 3]  fam= 3  edges=  42
+  EBNA_PC   k=8  learn=  0.88s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 4  edges=  44
+  EBNA_PC   k=12 learn=  1.45s  tw_guar= 5 (<=k? ok)  [min-fill= 4]  fam= 4  edges=  48
+  LFDA      k=4  learn=  0.08s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  57
+  LFDA      k=8  learn=  0.18s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  57
+  LFDA      k=12 learn=  0.40s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  56
+  BOA       k=4  learn=  0.15s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 4  edges= 103
+  BOA       k=8  learn=  0.21s  tw_guar= 8 (<=k? ok)  [min-fill= 8]  fam= 5  edges= 126
+  BOA       k=12 learn=  0.54s  tw_guar= 9 (<=k? ok)  [min-fill= 9]  fam= 6  edges= 130
+  SARTRE    k=4  learn=  1.33s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 5  edges=  63
+  SARTRE    k=8  learn=  1.75s  tw_guar= 7 (<=k? ok)  [min-fill= 7]  fam= 5  edges=  70
+  SARTRE    k=12 learn=  2.07s  tw_guar= 7 (<=k? ok)  [min-fill= 7]  fam= 6  edges=  73
+  A1_dt     k=4  learn=  0.42s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  67
+  A1_dt     k=8  learn=  0.78s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  70
+  A1_dt     k=12 learn=  1.19s  tw_guar= 4 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  70
+  A2_dg     k=4  learn=  1.35s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 4  edges= 122
+  A2_dg     k=8  learn=  3.79s  tw_guar= 7 (<=k? ok)  [min-fill= 8]  fam= 6  edges= 171
+  A2_dg     k=12 learn=  6.04s  tw_guar=12 (<=k? ok)  [min-fill=11]  fam= 6  edges= 196
+  A3_fast   k=4  learn=  1.56s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 4  edges= 122
+  A3_fast   k=8  learn=  2.99s  tw_guar= 7 (<=k? ok)  [min-fill= 8]  fam= 6  edges= 171
+  A3_fast   k=12 learn=  3.78s  tw_guar=12 (<=k? ok)  [min-fill=11]  fam= 6  edges= 196
+  A4_mdl    k=4  learn=  0.65s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  67
+  A4_mdl    k=8  learn=  0.76s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  70
+  A4_mdl    k=12 learn=  1.51s  tw_guar= 4 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  70
+  A5_ndg    k=4  learn=  0.15s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  67
+  A5_ndg    k=8  learn=  0.11s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  70
+  A5_ndg    k=12 learn=  0.13s  tw_guar= 4 (<=k? ok)  [min-fill= 4]  fam= 3  edges=  70
+
+=== n=100: capture + bounded learn (all 11 BN-EDAs) x k=[4, 8, 12] ===
+  EBNA_BIC  k=4  learn=  0.43s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 101
+  EBNA_BIC  k=8  learn=  0.63s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 100
+  EBNA_BIC  k=12 learn=  0.51s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 102
+  EBNA_K2   k=4  learn=  0.26s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 108
+  EBNA_K2   k=8  learn=  0.27s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 106
+  EBNA_K2   k=12 learn=  0.39s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 108
+  EBNA_PC   k=4  learn=  0.88s  tw_guar= 4 (<=k? ok)  [min-fill= 4]  fam= 4  edges=  87
+  EBNA_PC   k=8  learn=  1.71s  tw_guar= 5 (<=k? ok)  [min-fill= 5]  fam= 5  edges=  86
+  EBNA_PC   k=12 learn=  2.55s  tw_guar= 6 (<=k? ok)  [min-fill= 5]  fam= 5  edges=  87
+  LFDA      k=4  learn=  0.42s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 101
+  LFDA      k=8  learn=  0.25s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 100
+  LFDA      k=12 learn=  0.81s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 102
+  BOA       k=4  learn=  0.32s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 5  edges= 145
+  BOA       k=8  learn=  0.69s  tw_guar= 7 (<=k? ok)  [min-fill= 7]  fam= 7  edges= 173
+  BOA       k=12 learn=  1.53s  tw_guar=10 (<=k? ok)  [min-fill= 9]  fam= 7  edges= 196
+  SARTRE    k=4  learn=  1.62s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 4  edges= 149
+  SARTRE    k=8  learn=  2.29s  tw_guar= 7 (<=k? ok)  [min-fill= 7]  fam= 5  edges= 159
+  SARTRE    k=12 learn=  2.29s  tw_guar= 9 (<=k? ok)  [min-fill= 8]  fam= 6  edges= 169
+  A1_dt     k=4  learn=  1.49s  tw_guar= 3 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 123
+  A1_dt     k=8  learn=  4.18s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 4  edges= 126
+  A1_dt     k=12 learn=  6.00s  tw_guar= 7 (<=k? ok)  [min-fill= 7]  fam= 5  edges= 141
+  A2_dg     k=4  learn=  2.90s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 5  edges= 208
+  A2_dg     k=8  learn=  8.85s  tw_guar= 8 (<=k? ok)  [min-fill= 9]  fam= 6  edges= 313
+  A2_dg     k=12 learn= 11.78s  tw_guar=12 (<=k? ok)  [min-fill=12]  fam= 6  edges= 383
+  A3_fast   k=4  learn=  4.50s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 5  edges= 208
+  A3_fast   k=8  learn=  7.51s  tw_guar= 8 (<=k? ok)  [min-fill= 9]  fam= 6  edges= 313
+  A3_fast   k=12 learn= 10.47s  tw_guar=12 (<=k? ok)  [min-fill=12]  fam= 6  edges= 383
+  A4_mdl    k=4  learn=  1.65s  tw_guar= 3 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 123
+  A4_mdl    k=8  learn=  3.76s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 4  edges= 126
+  A4_mdl    k=12 learn=  3.26s  tw_guar= 7 (<=k? ok)  [min-fill= 7]  fam= 5  edges= 142
+  A5_ndg    k=4  learn=  0.33s  tw_guar= 3 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 123
+  A5_ndg    k=8  learn=  0.23s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 4  edges= 126
+  A5_ndg    k=12 learn=  0.63s  tw_guar= 7 (<=k? ok)  [min-fill= 7]  fam= 5  edges= 141
+
+=== n=256: capture + bounded learn (all 11 BN-EDAs) x k=[4, 8, 12] ===
+  EBNA_BIC  k=4  learn=  1.87s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 254
+  EBNA_BIC  k=8  learn=  3.06s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 258
+  EBNA_BIC  k=12 learn=  3.33s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 257
+  EBNA_K2   k=4  learn=  0.91s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 260
+  EBNA_K2   k=8  learn=  1.41s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 3  edges= 268
+  EBNA_K2   k=12 learn=  4.03s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 268
+  EBNA_PC   k=4  learn=  1.62s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 5  edges= 219
+  EBNA_PC   k=8  learn=  4.17s  tw_guar= 8 (<=k? ok)  [min-fill= 7]  fam= 7  edges= 223
+  EBNA_PC   k=12 learn=  4.93s  tw_guar= 9 (<=k? ok)  [min-fill= 7]  fam= 7  edges= 231
+  LFDA      k=4  learn=  0.90s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 254
+  LFDA      k=8  learn=  3.24s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 258
+  LFDA      k=12 learn=  2.97s  tw_guar= 2 (<=k? ok)  [min-fill= 3]  fam= 3  edges= 257
+  BOA       k=4  learn=  0.97s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 5  edges= 352
+  BOA       k=8  learn=  3.03s  tw_guar= 8 (<=k? ok)  [min-fill= 8]  fam= 6  edges= 430
+  BOA       k=12 learn=  4.04s  tw_guar=11 (<=k? ok)  [min-fill=11]  fam= 7  edges= 520
+  SARTRE    k=4  learn=  3.90s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 5  edges= 383
+  SARTRE    k=8  learn=  5.21s  tw_guar= 8 (<=k? ok)  [min-fill= 7]  fam= 7  edges= 419
+  SARTRE    k=12 learn=  5.46s  tw_guar= 9 (<=k? ok)  [min-fill= 9]  fam= 7  edges= 437
+  A1_dt     k=4  learn= 21.34s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 4  edges= 298
+  A1_dt     k=8  learn= 27.63s  tw_guar= 5 (<=k? ok)  [min-fill= 6]  fam= 4  edges= 330
+  A1_dt     k=12 learn= 44.62s  tw_guar= 9 (<=k? ok)  [min-fill= 9]  fam= 5  edges= 349
+  A2_dg     k=4  learn= 25.67s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 5  edges= 500
+  A2_dg     k=8  learn= 46.79s  tw_guar= 8 (<=k? ok)  [min-fill= 9]  fam= 6  edges= 500
+  A2_dg     k=12 learn= 49.96s  tw_guar=11 (<=k? ok)  [min-fill=11]  fam= 6  edges= 500
+  A3_fast   k=4  learn= 34.32s  tw_guar= 4 (<=k? ok)  [min-fill= 5]  fam= 5  edges= 500
+  A3_fast   k=8  learn= 38.95s  tw_guar= 8 (<=k? ok)  [min-fill= 9]  fam= 6  edges= 500
+  A3_fast   k=12 learn= 38.93s  tw_guar=11 (<=k? ok)  [min-fill=11]  fam= 6  edges= 500
+  A4_mdl    k=4  learn= 14.48s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 4  edges= 298
+  A4_mdl    k=8  learn= 33.49s  tw_guar= 5 (<=k? ok)  [min-fill= 6]  fam= 4  edges= 330
+  A4_mdl    k=12 learn= 30.63s  tw_guar= 9 (<=k? ok)  [min-fill= 9]  fam= 5  edges= 349
+  A5_ndg    k=4  learn=  0.93s  tw_guar= 3 (<=k? ok)  [min-fill= 4]  fam= 4  edges= 298
+  A5_ndg    k=8  learn=  1.49s  tw_guar= 5 (<=k? ok)  [min-fill= 6]  fam= 4  edges= 330
+  A5_ndg    k=12 learn=  1.89s  tw_guar= 9 (<=k? ok)  [min-fill= 9]  fam= 5  edges= 349
+
+rows: 99   treewidth-bound violations: 0
+CSV: /home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/results/bn_learning/bn_phase2_all.csv

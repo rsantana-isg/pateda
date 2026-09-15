@@ -1,0 +1,52 @@
+This is BibTeX, Version 0.99d (TeX Live 2023/Debian)
+Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
+The top-level auxiliary file: pateda_for_Quantum_Problems.aux
+The style file: abbrv.bst
+Database file #1: pateda.bib
+Database file #2: sources_quantum.bib
+Warning--entry type for "siebel2026practical" isn't style-file defined
+--line 105 of file sources_quantum.bib
+Warning--to sort, need author or key in dontcares2025security
+Warning--empty author in dontcares2025security
+You've used 30 entries,
+            2118 wiz_defined-function locations,
+            689 strings with 11124 characters,
+and the built_in function-call counts, 12131 in all, are:
+= -- 1204
+> -- 683
+< -- 10
++ -- 273
+- -- 240
+* -- 877
+:= -- 2009
+add.period$ -- 113
+call.type$ -- 30
+change.case$ -- 209
+chr.to.int$ -- 0
+cite$ -- 32
+duplicate$ -- 430
+empty$ -- 835
+format.name$ -- 240
+if$ -- 2551
+int.to.chr$ -- 0
+int.to.str$ -- 30
+missing$ -- 24
+newline$ -- 165
+num.names$ -- 58
+pop$ -- 200
+preamble$ -- 1
+purify$ -- 180
+quote$ -- 0
+skip$ -- 319
+stack$ -- 0
+substring$ -- 670
+swap$ -- 124
+text.length$ -- 10
+text.prefix$ -- 0
+top$ -- 0
+type$ -- 120
+warning$ -- 2
+while$ -- 97
+width$ -- 32
+write$ -- 363
+(There were 3 warnings)

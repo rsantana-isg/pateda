@@ -52,6 +52,8 @@ References:
 from typing import Dict, Any
 import numpy as np
 
+from pateda.core.components import MutationMethod
+
 
 def bit_flip_mutation(
     n_vars: int,
@@ -96,3 +98,35 @@ def bit_flip_mutation(
     new_pop[mutation_mask] = 1 - population[mutation_mask]
 
     return new_pop
+
+
+class BitFlipMutation(MutationMethod):
+    """
+    Bit-flip mutation component for EDA framework
+
+    Flips bits in binary population with per-bit probability ``mutation_prob``.
+    """
+
+    def __init__(self, mutation_prob: float = 0.0):
+        """
+        Initialize bit-flip mutation
+
+        Args:
+            mutation_prob: Per-bit mutation probability (default 0.0)
+        """
+        if not 0 <= mutation_prob <= 1:
+            raise ValueError(f"mutation_prob must be in [0, 1], got {mutation_prob}")
+        self.mutation_prob = mutation_prob
+
+    def mutate(
+        self,
+        n_vars: int,
+        cardinality: np.ndarray,
+        population: np.ndarray,
+        **params: Any,
+    ) -> np.ndarray:
+        """Apply bit-flip mutation to population"""
+        mutation_prob = params.get("mutation_prob", self.mutation_prob)
+        return bit_flip_mutation(
+            n_vars, cardinality, population, {"mutation_prob": mutation_prob}
+        )

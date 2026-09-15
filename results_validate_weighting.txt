@@ -1,0 +1,37 @@
+problem        n              config  mean best/opt     std
+------------------------------------------------------------
+deceptive3    99             uniform         0.8778  0.0057
+deceptive3    99    proportional+ESS         0.9439  0.0143
+deceptive3    99    boltz_ess0.7+ESS         0.9333  0.0168
+   KW p=0.00262 | Dunn uniform-vs-prop p=0.00106 uniform-vs-ess p=0.0101
+------------------------------------------------------------
+deceptive3   300             uniform         0.7160  0.0105
+deceptive3   300    proportional+ESS         0.7865  0.0072
+deceptive3   300    boltz_ess0.7+ESS         0.7822  0.0205
+   KW p=0.00332 | Dunn uniform-vs-prop p=0.00246 uniform-vs-ess p=0.00493
+------------------------------------------------------------
+deceptive3   624             uniform         0.6571  0.0043
+deceptive3   624    proportional+ESS         0.6976  0.0049
+deceptive3   624    boltz_ess0.7+ESS         0.6908  0.0044
+   KW p=0.00127 | Dunn uniform-vs-prop p=0.000291 uniform-vs-ess p=0.0266
+------------------------------------------------------------
+/usr/local/lib/python3.12/dist-packages/scipy/stats/_stats_py.py:8492: RuntimeWarning: invalid value encountered in scalar divide
+  h /= ties
+trap5        100             uniform         0.8000  0.0000
+trap5        100    proportional+ESS         0.8000  0.0000
+trap5        100    boltz_ess0.7+ESS         0.8000  0.0000
+/home/roberto/.local/lib/python3.12/site-packages/scikit_posthocs/_posthocs.py:368: RuntimeWarning: invalid value encountered in scalar divide
+  z_value = diff / np.sqrt((A - x_ties) * B)
+   KW p=nan | Dunn uniform-vs-prop p=nan uniform-vs-ess p=nan
+------------------------------------------------------------
+trap5        300             uniform         0.7133  0.0047
+trap5        300    proportional+ESS         0.7983  0.0017
+trap5        300    boltz_ess0.7+ESS         0.7894  0.0023
+   KW p=0.000454 | Dunn uniform-vs-prop p=8.72e-05 uniform-vs-ess p=0.0498
+------------------------------------------------------------
+trap5        625             uniform         0.6037  0.0082
+trap5        625    proportional+ESS         0.7123  0.0061
+trap5        625    boltz_ess0.7+ESS         0.6939  0.0070
+   KW p=0.000618 | Dunn uniform-vs-prop p=0.000121 uniform-vs-ess p=0.0452
+
+Wrote results/mnfda_signal_boost/validation_weighting.csv

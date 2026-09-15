@@ -16,6 +16,11 @@ Mutation can be applied:
 Available Mutation Operators:
 ------------------------------
 - Bit-Flip Mutation: Flips binary values with a specified probability
+- Random-Reset Mutation: Resets discrete variables to uniform random values
+- Frequency-Balance Mutation: Maintains balanced allele frequencies
+- Swap Mutation: Swaps values at two positions in an individual
+- Inversion Mutation: Reverses the sequence of genes in a contiguous segment
+- Scramble Mutation: Randomly permutes genes in a contiguous segment
 
 References:
 -----------
@@ -24,7 +29,7 @@ References:
   Algorithms: A New Tool for Evolutionary Computation."
 """
 
-from pateda.mutation.bitflip import bit_flip_mutation
+from pateda.mutation.bitflip import bit_flip_mutation, BitFlipMutation
 from pateda.mutation.random_reset import random_reset_mutation, RandomResetMutation
 from pateda.mutation.frequency_balance import frequency_balance_mutation
 from pateda.mutation.frequency_balance_component import FrequencyBalanceMutation
@@ -34,13 +39,44 @@ from pateda.mutation.frequency_balance_multivalue import (
 from pateda.mutation.frequency_balance_multivalue_component import (
     FrequencyBalanceMultivalueMutation,
 )
+from pateda.mutation.swap import (
+    swap_mutation,
+    SwapMutation,
+    LearnSwapMutation,
+    SampleSwapMutation,
+)
+from pateda.mutation.inversion import (
+    inversion_mutation,
+    InversionMutation,
+    LearnInversionMutation,
+    SampleInversionMutation,
+)
+from pateda.mutation.scramble import (
+    scramble_mutation,
+    ScrambleMutation,
+    LearnScrambleMutation,
+    SampleScrambleMutation,
+)
 
 __all__ = [
     "bit_flip_mutation",
+    "BitFlipMutation",
     "random_reset_mutation",
     "RandomResetMutation",
     "frequency_balance_mutation",
     "FrequencyBalanceMutation",
     "frequency_balance_multivalue_mutation",
     "FrequencyBalanceMultivalueMutation",
+    "swap_mutation",
+    "SwapMutation",
+    "LearnSwapMutation",
+    "SampleSwapMutation",
+    "inversion_mutation",
+    "InversionMutation",
+    "LearnInversionMutation",
+    "SampleInversionMutation",
+    "scramble_mutation",
+    "ScrambleMutation",
+    "LearnScrambleMutation",
+    "SampleScrambleMutation",
 ]

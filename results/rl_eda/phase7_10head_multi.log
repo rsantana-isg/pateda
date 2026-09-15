@@ -1,0 +1,91 @@
+=== Phase 7 factored PPO multi (dims=(16, 64, 100), K=14, steps=24000, 256x256, homogeneous batches, time_limit=1.0s) ===
+[round 1: dim=16] training 3000 steps ...
+  steps=   336  ep_ret(last14)=0.298  norm_best=0.972
+  steps=   672  ep_ret(last28)=0.346  norm_best=0.982
+  steps=  1008  ep_ret(last40)=0.289  norm_best=0.945
+  steps=  1344  ep_ret(last40)=0.224  norm_best=0.941
+  steps=  1680  ep_ret(last40)=0.254  norm_best=0.978
+  steps=  2016  ep_ret(last40)=0.377  norm_best=0.982
+  steps=  2352  ep_ret(last40)=0.360  norm_best=0.982
+  steps=  2688  ep_ret(last40)=0.339  norm_best=0.984
+  steps=  3024  ep_ret(last40)=0.338  norm_best=0.978
+[round 2: dim=64] training 3000 steps ...
+  steps=   336  ep_ret(last40)=0.374  norm_best=0.866
+  steps=   672  ep_ret(last40)=0.381  norm_best=0.752
+  steps=  1008  ep_ret(last40)=0.453  norm_best=0.714
+  steps=  1344  ep_ret(last40)=0.483  norm_best=0.788
+  steps=  1680  ep_ret(last40)=0.516  norm_best=0.836
+  steps=  2016  ep_ret(last40)=0.461  norm_best=0.706
+  steps=  2352  ep_ret(last40)=0.476  norm_best=0.723
+  steps=  2688  ep_ret(last40)=0.481  norm_best=0.764
+  steps=  3024  ep_ret(last40)=0.440  norm_best=0.708
+[round 3: dim=100] training 3000 steps ...
+  steps=   336  ep_ret(last40)=0.426  norm_best=0.664
+  steps=   672  ep_ret(last40)=0.405  norm_best=0.622
+  steps=  1008  ep_ret(last40)=0.439  norm_best=0.639
+  steps=  1344  ep_ret(last40)=0.471  norm_best=0.721
+  steps=  1680  ep_ret(last40)=0.486  norm_best=0.750
+  steps=  2016  ep_ret(last40)=0.394  norm_best=0.598
+  steps=  2352  ep_ret(last40)=0.418  norm_best=0.624
+  steps=  2688  ep_ret(last40)=0.434  norm_best=0.650
+  steps=  3024  ep_ret(last40)=0.398  norm_best=0.607
+[round 4: dim=16] training 3000 steps ...
+  steps=   336  ep_ret(last40)=0.373  norm_best=0.753
+  steps=   672  ep_ret(last40)=0.382  norm_best=0.882
+  steps=  1008  ep_ret(last40)=0.336  norm_best=0.978
+  steps=  1344  ep_ret(last40)=0.270  norm_best=0.971
+  steps=  1680  ep_ret(last40)=0.291  norm_best=0.988
+  steps=  2016  ep_ret(last40)=0.376  norm_best=0.983
+  steps=  2352  ep_ret(last40)=0.337  norm_best=0.983
+  steps=  2688  ep_ret(last40)=0.312  norm_best=0.973
+  steps=  3024  ep_ret(last40)=0.373  norm_best=0.978
+[round 5: dim=64] training 3000 steps ...
+  steps=   336  ep_ret(last40)=0.393  norm_best=0.892
+  steps=   672  ep_ret(last40)=0.451  norm_best=0.803
+  steps=  1008  ep_ret(last40)=0.504  norm_best=0.752
+  steps=  1344  ep_ret(last40)=0.530  norm_best=0.820
+  steps=  1680  ep_ret(last40)=0.535  norm_best=0.852
+  steps=  2016  ep_ret(last40)=0.450  norm_best=0.693
+  steps=  2352  ep_ret(last40)=0.486  norm_best=0.732
+  steps=  2688  ep_ret(last40)=0.470  norm_best=0.733
+  steps=  3024  ep_ret(last40)=0.422  norm_best=0.671
+[round 6: dim=100] training 3000 steps ...
+  steps=   336  ep_ret(last40)=0.420  norm_best=0.647
+  steps=   672  ep_ret(last40)=0.441  norm_best=0.662
+  steps=  1008  ep_ret(last40)=0.479  norm_best=0.673
+  steps=  1344  ep_ret(last40)=0.509  norm_best=0.738
+  steps=  1680  ep_ret(last40)=0.491  norm_best=0.732
+  steps=  2016  ep_ret(last40)=0.405  norm_best=0.597
+  steps=  2352  ep_ret(last40)=0.418  norm_best=0.610
+  steps=  2688  ep_ret(last40)=0.414  norm_best=0.609
+  steps=  3024  ep_ret(last40)=0.388  norm_best=0.585
+[round 7: dim=16] training 3000 steps ...
+  steps=   336  ep_ret(last40)=0.373  norm_best=0.741
+  steps=   672  ep_ret(last40)=0.365  norm_best=0.873
+  steps=  1008  ep_ret(last40)=0.331  norm_best=0.990
+  steps=  1344  ep_ret(last40)=0.298  norm_best=0.997
+  steps=  1680  ep_ret(last40)=0.296  norm_best=0.997
+  steps=  2016  ep_ret(last40)=0.385  norm_best=0.993
+  steps=  2352  ep_ret(last40)=0.397  norm_best=0.993
+  steps=  2688  ep_ret(last40)=0.384  norm_best=0.984
+  steps=  3024  ep_ret(last40)=0.357  norm_best=0.981
+[round 8: dim=64] training 3000 steps ...
+  steps=   336  ep_ret(last40)=0.366  norm_best=0.892
+  steps=   672  ep_ret(last40)=0.418  norm_best=0.809
+  steps=  1008  ep_ret(last40)=0.544  norm_best=0.823
+  steps=  1344  ep_ret(last40)=0.562  norm_best=0.880
+  steps=  1680  ep_ret(last40)=0.570  norm_best=0.899
+  steps=  2016  ep_ret(last40)=0.478  norm_best=0.713
+  steps=  2352  ep_ret(last40)=0.475  norm_best=0.706
+  steps=  2688  ep_ret(last40)=0.468  norm_best=0.711
+  steps=  3024  ep_ret(last40)=0.467  norm_best=0.710
+
+--- TRAIN subset: mean over 54 instances ---
+  fixed[MNFDA+MPC/bz/elit]   norm_best=0.948  aocc=0.875
+  FactoredPPO                norm_best=0.932  aocc=0.849
+  random                     norm_best=0.922  aocc=0.829
+
+--- HELD-OUT (transfer): mean over 27 instances ---
+  fixed[MNFDA+MPC/bz/elit]   norm_best=0.940  aocc=0.877
+  FactoredPPO                norm_best=0.930  aocc=0.858
+  random                     norm_best=0.915  aocc=0.830

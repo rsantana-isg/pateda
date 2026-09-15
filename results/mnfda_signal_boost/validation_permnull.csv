@@ -1,0 +1,13 @@
+problem,n,config,mean_best_norm,std,mannwhitney_p
+deceptive3,99,chi2 (baseline),0.9444,0.0129,0.0101
+deceptive3,99,permutation_null,0.9687,0.0071,0.0101
+deceptive3,300,chi2 (baseline),0.7852,0.0121,0.24
+deceptive3,300,permutation_null,0.7960,0.0085,0.24
+deceptive3,624,chi2 (baseline),0.7071,0.0085,0.199
+deceptive3,624,permutation_null,0.6998,0.0043,0.199
+trap5,100,chi2 (baseline),0.8000,0.0000,1
+trap5,100,permutation_null,0.8000,0.0000,1
+trap5,300,chi2 (baseline),0.7978,0.0016,1
+trap5,300,permutation_null,0.7978,0.0016,1
+trap5,625,chi2 (baseline),0.7117,0.0064,0.936
+trap5,625,permutation_null,0.7115,0.0060,0.936

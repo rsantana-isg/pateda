@@ -45,8 +45,16 @@ class _BaseEDA:
         self._eda.weighting_beta = beta
         return self
 
-    def run(self, verbose=False):
-        return self._eda.run(verbose=verbose)
+    def run(self, cache_config=None, verbose=False):
+        return self._eda.run(cache_config=cache_config, verbose=verbose)
+
+    @property
+    def n_evaluations(self) -> int:
+        return self._eda.n_evaluations
+
+    @property
+    def generation(self) -> int:
+        return self._eda.generation
 
 
 # ---------------------------------------------------------------------------

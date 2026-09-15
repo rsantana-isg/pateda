@@ -1,0 +1,28 @@
+Dear author
+
+The reviewers of your paper
+Permutation-based Estimation of Distribution Algorithms for the RNA folding problem,
+submitted to the 14th International Workshop Computational Intelligence and Data Mining 2026, have finished their work. Their reviews are attached. Based on them, we are glad to inform you that the WCIDM 2026 Program Committee has decided to accept your paper for oral presentation and for the inclusion in the IWCIDM part of the ITAT 2026 proceedings, provided you will adequately consider, in the final version of your paper, the recommendations of the reviewers. This means that you will either follow their recommendations, or you will explain why you decided not to follow it. To this end, you can extend your paper up two additional pages. Consequently, the final version of your paper can have up to 12 pages without references.
+Be aware that the reviewers will be able to check the final version of your paper if they like.
+
+Please, submit the final, revised version of your paper not later than August 20. Otherwise, it cannot be guaranteed that the paper will be included in the proceedings.
+Finally, we would like to remind you that the early registration to the conference ends also on August 20.
+
+IWCIDM 2026 Program Committee
+
+SUBMISSION: 22
+TITLE: Permutation-based Estimation of Distribution Algorithms for the RNA folding problem
+
+----------------------- REVIEW 1 ---------------------
+
+SUBMISSION: 22
+TITLE: Permutation-based Estimation of Distribution Algorithms for the RNA folding problem
+
+----------- Overall evaluation -----------
+SCORE: 2 (accept)
+----- TEXT:
+The paper introduces a direct base-pair permutation representation for RNA secondary structure prediction where the permutation size scales linearly with sequence length rather than the number of maximal helical stems. Framing RNA folding as a bi-objective optimization problem that simultaneously minimizes thermodynamic free energy and normalized ensemble defect, the authors integrate six distinct permutation-based Estimation of Distribution Algorithms into a multi-objective decomposition framework. The primary novelty lies in bypassing the rapid growth of stem catalogs in long sequences through a direct sequence-length permutation space, while systematically exploring how different algebraic probability distributions over permutations navigate the resulting search landscape.
+
+The methodology is sound, combining a deterministic greedy decoder with stem-based population initialization to ensure that all candidate solutions represent physically valid structures. However, the presentation suffers from some domain jargon - concepts such as Minimum Free Energy or Normalized Ensemble Defect are used in the early text before their introduction.
+
+The empirical evaluation is thorough, utilizing a curated dataset of benchmark sequences from the Rfam database filtered under clear biological constraints, alongside multiple independent runs per algorithm, statistical metrics, and detailed convergence tracking. However, the evaluation lacks a comparison of the proposed approach against other established multi-objective optimization paradigms. Because all tested probabilistic models are evaluated strictly within the same decomposition framework, the paper does not compare its results against Pareto-dominance algorithms like NSGA-II or standard Multi-Objective Genetic Algorithms employing classical permutation crossover and mutation operators, leaving it unproven whether the performance stems primarily from the new representation, the decomposition scheme, or the probabilistic modeling itself.

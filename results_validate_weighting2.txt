@@ -1,0 +1,49 @@
+problem        n              config  mean best/opt     std
+------------------------------------------------------------
+deceptive3    99             uniform         0.8778  0.0057
+deceptive3    99    proportional+ESS         0.9439  0.0143
+deceptive3    99      ranking1.8+ESS         0.9343  0.0085
+deceptive3    99             log+ESS         0.9369  0.0173
+deceptive3    99    boltz_ess0.7+ESS         0.9505  0.0120
+   KW p=0.00182 | Dunn (proportional vs uniform=0.00082  vs ranking1.8+ESS=0.22  vs log+ESS=0.46  vs boltz_ess0.7+ESS=0.69)
+------------------------------------------------------------
+deceptive3   300             uniform         0.7107  0.0045
+deceptive3   300    proportional+ESS         0.7825  0.0079
+deceptive3   300      ranking1.8+ESS         0.7478  0.0088
+deceptive3   300             log+ESS         0.7648  0.0089
+deceptive3   300    boltz_ess0.7+ESS         0.7778  0.0096
+   KW p=6.85e-05 | Dunn (proportional vs uniform=1.7e-05  vs ranking1.8+ESS=0.0028  vs log+ESS=0.077  vs boltz_ess0.7+ESS=0.53)
+------------------------------------------------------------
+deceptive3   624             uniform         0.6640  0.0045
+deceptive3   624    proportional+ESS         0.6974  0.0048
+deceptive3   624      ranking1.8+ESS         0.6794  0.0035
+deceptive3   624             log+ESS         0.6811  0.0053
+deceptive3   624    boltz_ess0.7+ESS         0.6904  0.0042
+   KW p=6.7e-05 | Dunn (proportional vs uniform=5.6e-06  vs ranking1.8+ESS=0.0056  vs log+ESS=0.01  vs boltz_ess0.7+ESS=0.31)
+------------------------------------------------------------
+/usr/local/lib/python3.12/dist-packages/scipy/stats/_stats_py.py:8492: RuntimeWarning: invalid value encountered in scalar divide
+  h /= ties
+trap5        100             uniform         0.8000  0.0000
+trap5        100    proportional+ESS         0.8000  0.0000
+trap5        100      ranking1.8+ESS         0.8000  0.0000
+trap5        100             log+ESS         0.8000  0.0000
+trap5        100    boltz_ess0.7+ESS         0.8000  0.0000
+/home/roberto/.local/lib/python3.12/site-packages/scikit_posthocs/_posthocs.py:368: RuntimeWarning: invalid value encountered in scalar divide
+  z_value = diff / np.sqrt((A - x_ties) * B)
+   KW p=nan | Dunn (proportional vs uniform=nan  vs ranking1.8+ESS=nan  vs log+ESS=nan  vs boltz_ess0.7+ESS=nan)
+------------------------------------------------------------
+trap5        300             uniform         0.7144  0.0042
+trap5        300    proportional+ESS         0.7972  0.0012
+trap5        300      ranking1.8+ESS         0.7733  0.0027
+trap5        300             log+ESS         0.7711  0.0031
+trap5        300    boltz_ess0.7+ESS         0.7894  0.0012
+   KW p=1.89e-05 | Dunn (proportional vs uniform=1.9e-06  vs ranking1.8+ESS=0.0061  vs log+ESS=0.0013  vs boltz_ess0.7+ESS=0.23)
+------------------------------------------------------------
+trap5        625             uniform         0.5949  0.0019
+trap5        625    proportional+ESS         0.7136  0.0066
+trap5        625      ranking1.8+ESS         0.6717  0.0041
+trap5        625             log+ESS         0.6565  0.0068
+trap5        625    boltz_ess0.7+ESS         0.6915  0.0042
+   KW p=1.44e-05 | Dunn (proportional vs uniform=2.3e-06  vs ranking1.8+ESS=0.016  vs log+ESS=0.00047  vs boltz_ess0.7+ESS=0.24)
+
+Wrote results/mnfda_signal_boost/validation_weighting.csv

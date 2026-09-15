@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 4, 
+	"function_name": "OneMaxDummy1", 
+	"maximization": true, 
+	"algorithm": {"name": "MNFDAF4__BZ", "info": "pateda pop=200 gen=50 sel=0.5 method=BZ"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f4_OneMaxDummy1/IOHprofiler_f4_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 66, "y": 8, "x": [1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 10, "y": 8, "x": [1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 182, "y": 8, "x": [1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 202, "y": 8, "x": [1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 1, 0, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 278, "y": 8, "x": [1, 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1]}}
+		]}
+	]
+}

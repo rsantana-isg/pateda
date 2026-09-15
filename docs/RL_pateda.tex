@@ -1,0 +1,569 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlength{\tabcolsep}{8pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\title{Reinforcement-Learning Control of EDA Search Operators in \textsc{pateda}}
+\author{N33\_PATEDA --- design and reference for the \code{rl\_eda} package}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We describe a reinforcement-learning (RL) agent that, at every generation of an
+Estimation of Distribution Algorithm (EDA), observes the current stage of the
+search and decides how the next population is generated: which probabilistic
+model to learn, which sampler to apply, and which selection/replacement strategy
+to use. The agent is a policy over a \emph{contextual, partially observable}
+Markov decision process whose transition dynamics \emph{are} the \textsc{pateda}
+EDA loop. The design goal is a single policy that transfers across problems and
+dimensions: all problem-specific information reaches the agent only through
+search descriptors that are invariant to the problem size $n$ and the population
+size $N$. This document details states, actions, model, rewards and the learning
+strategy; records the simplifications adopted for the first implementation;
+states the current limitations; and contrasts the RL controller with the
+grammar-based EDA-pipeline meta-optimizer already present in \textsc{pateda}.
+The package lives outside \code{src/pateda} and adds no dependency to the
+library.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and motivation}
+An EDA replaces the variation operators of a genetic algorithm by a
+learn--sample loop: each generation it selects the best individuals, learns a
+probabilistic model of them, and samples the next population from that model.
+Which model (univariate, tree, Bayesian network, Markov network, $\dots$),
+which sampler, and which selection pressure are best is \emph{not} constant:
+it depends on the problem and, crucially, on the \emph{stage} of the search --- a
+diffuse early population and a nearly-converged late one call for different
+operators. Fixing one configuration for the whole run (as a standard EDA does)
+is therefore suboptimal.
+
+We cast the per-generation choice of operators as a sequential decision problem
+and learn a control policy for it. This is \emph{dynamic algorithm
+configuration} / \emph{adaptive operator selection} realised with RL, built on
+top of \textsc{pateda}, whose modular loop
+$\text{components}=\{\text{selection},\text{learning},\text{sampling},
+\text{replacement}\}$ already exposes exactly the knobs the agent sets. The
+implementation is the \code{rl\_eda} package; the companion planning document is
+\code{docs/RL\_operator\_control\_EDA\_plan.md}.
+
+\section{Problem formulation}
+We model the task as a \textbf{Contextual, Partially-Observable MDP}. The hidden
+context is the problem instance (function and dimension); the agent never sees
+it directly, only its footprint in the descriptors --- this is what forces
+generalisation.
+
+\begin{table}[h]\centering
+\caption{The decision process. One episode is one EDA run; one step is one
+generation.}
+\begin{tabular}{ll}
+\toprule
+Element & Definition \\
+\midrule
+Episode      & one EDA run on a sampled instance $(f,n,\text{seed})$, fixed budget \\
+Step         & one generation of the EDA \\
+State $s_t$  & continuous, size/pop-invariant search descriptors (\S\ref{sec:state}) \\
+Action $a_t$ & an operator \emph{recipe}: model, sampler, selection, elitism (\S\ref{sec:action}) \\
+Transition   & run the configured generation (select$\to$learn$\to$sample$\to$evaluate$\to$replace); stochastic \\
+Reward $r_t$ & a scale-free search-progress signal (\S\ref{sec:reward}) \\
+Objective    & maximise $\mathbb{E}_{\text{instance}}\!\left[\sum_t \gamma^t r_t\right]$ over the \emph{training distribution of instances} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The state is a lossy summary of the true state (the whole population), so the
+process is partially observable; \S\ref{sec:limits} discusses the consequences.
+
+\section{States: search descriptors}\label{sec:state}
+\paragraph{Invariance principle.} Every descriptor is \emph{intensive}: a
+per-variable or per-individual average, a ratio, a rank statistic, or a
+dimensionless quantity --- never an extensive sum, count or index that scales
+with $n$ or $N$. Fitness never enters on its raw scale (PBO functions differ by
+orders of magnitude): only coefficients of variation, selection differentials in
+$\sigma$-units, and improvements relative to the initial fitness range. All
+descriptors are \textbf{optimum-free}, hence identical at train and test time
+(the optimum enters only the reward). The vector is standardised online with a
+running mean/variance.
+
+Let $P_t$ be the population ($N\times n$), $\mathbf f$ its fitness, $S$ the
+reference-selected top-$\tau$ subset (fixed $\tau=0.5$, action-independent),
+$H(\cdot)\in[0,1]$ the mean normalised per-locus empirical entropy, and
+$\text{range}_0$ the gen-0 fitness range. The 14 descriptors are:
+
+\begin{table}[h]\centering
+\caption{The 14-dimensional, size/pop-invariant, optimum-free state vector
+(\code{rl\_eda/descriptors.py}).}
+\small
+\begin{tabular}{lll}
+\toprule
+Name & Meaning & Form \\
+\midrule
+\code{budget}           & search progress                 & $t/T$ \\
+\code{fit\_cov\_pop}     & fitness dispersion, population   & $\sigma_f/(|\mu_f|+\epsilon)$ \\
+\code{fit\_cov\_sel}     & fitness dispersion, selected     & $\sigma_{f,S}/(|\mu_{f,S}|+\epsilon)$ \\
+\code{div\_pop}          & genotype diversity, population   & $H(P_t)$ \\
+\code{div\_sel}          & genotype diversity, selected     & $H(S)$ \\
+\code{sel\_differential} & selection differential           & $(\mu_{f,S}-\mu_f)/(\sigma_f+\epsilon)$ \\
+\code{response}          & response to selection            & $(\mu_f-\mu_f^{\text{prev}})/(\sigma_f^{\text{prev}}+\epsilon)$ \\
+\code{uni\_loglik\_sel}  & univariate log-lik.\ of selected & $-H(S)$ \\
+\code{epistasis\_mi}     & mean pairwise MI (selected)      & $\overline{\mathrm{MI}}$ over a fixed random pair sample \\
+\code{best\_improve}     & best-so-far improvement rate     & $(\text{best}_t-\text{best}_{t-1})/\text{range}_0$ \\
+\code{stagnation}        & generations since improvement    & $g_{\text{stall}}/T$ \\
+\code{div\_change}       & diversity change                 & $H(P_t)-H(P_{t-1})$ \\
+\code{clone\_rate}       & duplicate fraction               & $1-|\mathrm{unique}(P_t)|/N$ \\
+\code{mean\_improve}     & mean-fitness improvement rate    & $(\mu_f-\mu_f^{\text{prev}})/\text{range}_0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The \code{epistasis\_mi} descriptor is the key signal for \emph{model choice}: it
+is the mean normalised mutual information over a \emph{fixed} random sample of
+variable pairs, so its cost and value are independent of $n$; a rising value is
+evidence that a structured model would pay for its cost. The selection
+differential and response are the breeder's-equation quantities $S/\sigma$ and
+$R/\sigma$, dimensionless by construction.
+
+\section{Actions: the operator recipe}\label{sec:action}
+An action is the complete recipe to produce the next population --- a
+per-generation reconfiguration of \textsc{pateda}'s components:
+model to learn (\code{components.learning}), sampler
+(\code{components.sampling}), selection strategy and its weighting
+(\code{components.selection}), and elitist vs.\ niching replacement
+(\code{components.replacement}).
+
+For the first implementation the action is a discrete index into a
+\textbf{curated menu} of complete, valid recipes (\code{rl\_eda/actions.py});
+each recipe is harvested from a fully-configured \textsc{pateda} EDA built by the
+existing, tested PBO registries, so it is type-consistent (a learner is never
+paired with an incompatible sampler) and bundles all four dimensions at once.
+
+\begin{table}[h]\centering
+\caption{The 10-recipe menu. Selection schemes: BZ = Boltzmann-weighted +
+elitism; RTS = restricted-tournament (niching); FP = fitness-proportional +
+elitism.}
+\small
+\begin{tabular}{lll}
+\toprule
+\# & Recipe & Model / sampler class \\
+\midrule
+0 & \code{UMDA/BZ}             & univariate marginals, PLS \\
+1 & \code{UMDA/RTS}            & univariate, niching replacement \\
+2 & \code{UMDA/FP}             & univariate, fitness-proportional \\
+3 & \code{TreeEDA/BZ}          & dependency tree \\
+4 & \code{MNFDA/BZ}            & Markov-network junction factorization \\
+5 & \code{BND8\_EBNA\_BIC/BZ}  & bounded-treewidth BN (tabular, tw$\le 8$) \\
+6 & \code{BND8\_A3\_fast/BZ}   & bounded-treewidth BN (decision graph) \\
+7 & \code{BND8\_A3\_fast\_MPC/BZ} & bounded BN + most-probable configuration \\
+8 & \code{MNFDA\_k8/BZ}        & MN-FDA at treewidth 8 \\
+9 & \code{MNFDAP\_k8/BZ}       & MN-FDA-P (MPC) at treewidth 8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The menu spans the univariate$\leftrightarrow$structured spectrum, most-probable-
+configuration insertion on/off, and elitist vs.\ niching selection. It reuses the
+treewidth-bounded and MPC machinery developed for the BN study
+(\code{docs/BN\_bounded\_clique\_learning.md}). It is size-invariant by
+construction: recipes name \emph{methods and dimensionless parameters}, nothing
+indexed by $n$ or $N$. \textbf{The decision is taken every generation}: the same
+policy input (the descriptors) is re-evaluated each step, so the agent may switch
+models across generations of a single run.
+
+\subsection{Factored action space (Phase 7, Reading A)}\label{sec:factored}
+The curated menu has two drawbacks: components that proved useful in different
+recipes cannot be recombined (e.g.\ pairing the winning MN-FDA-P \emph{sampler}
+with a \emph{niching} replacement), and the action set is an arbitrary handful of
+frozen recipes. We therefore also implement a \textbf{factored} action space in
+which the network predicts \emph{each component independently} through separate
+heads of one shared trunk, and the heads are assembled into a complete recipe:
+
+\begin{center}\small
+\begin{tabular}{lll}
+\toprule
+Head & Choices & Note \\
+\midrule
+model       & UMDA, TreeEDA, MNFDA, BND\_BIC, BND\_DG & fixes learner$+$sampler family \\
+mpc         & off, on & \emph{masked} to off unless model $\in\{$MNFDA, BND\_BIC, BND\_DG$\}$ \\
+weighting   & uniform, proportional, boltzmann & selection weighting \\
+replacement & elitist, generational, rts & elitism vs.\ niching \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+This is $5\times2\times3\times3=90$ combinations, $72$ of them valid after
+masking --- far richer than the ten-recipe menu, and any strong component now
+combines freely with any other. \textbf{Validity} is enforced
+\emph{autoregressively}: the model head is sampled first and the mpc head is then
+masked to the compatible choices (with a \code{sanitize} repair as a safety net)
+--- the RL analogue of the type-consistency the pipeline grammar guarantees
+(\S\ref{sec:grammar}). \textbf{Credit assignment (Reading A)}: the reward stays a
+single scalar per generation; because the joint policy factorises,
+$\log\pi_\theta(a\mid s)=\sum_i\log\pi_{\theta,i}(a_i\mid s)$, the shared
+advantage updates each head independently,
+$\nabla_\theta\log\pi=\sum_i A\,\nabla_\theta\log\pi_i(a_i\mid s)$, so every
+component decision is learned on its own while the \emph{shared trunk} carries
+information about good complete configurations into the weights --- exactly the
+sharing sought. (True per-component \emph{counterfactual} credit --- COMA-style
+difference rewards --- is the natural Reading-B extension.) The policy is a
+multi-head actor--critic with the mpc mask applied identically at sampling and at
+the PPO update (\code{rl\_eda/factored.py}, \code{factored\_agent.py}); the
+Phase-7 gates pass and the factored PPO already beats a random factored policy on
+the sanity instance.
+
+\section{Model: the policy network}
+The policy is a small multilayer perceptron actor--critic
+(\code{rl\_eda/agent.py}): two \code{tanh} hidden layers (widths $64$ or $128$)
+over the standardised 14-D descriptor vector, a categorical policy head over the
+menu, and a scalar value head. Because the input is fixed-width and
+size-invariant, \emph{the same network serves every $n$}; no per-dimension
+architecture is needed. Observations are normalised online with a running
+mean/variance (\code{RunningMeanStd}).
+
+\section{Reward functions}\label{sec:reward}
+All rewards are dimensionless and comparable across functions. The optimum
+$f^\star$ is assumed known during training (the initial scope), so the closeness
+rewards use it; the random baseline $\bar f_0$ (gen-0 \emph{mean} fitness) is the
+reference for absolute quality. Let $b_t$ be the best-so-far at step $t$ and
+$\;\nu(b)=\mathrm{clip}\!\big((b-\bar f_0)/(f^\star-\bar f_0),0,1\big)$ the
+normalised-best in $[0,1]$ ($1$ at the optimum). Three rewards are implemented
+(\code{rl\_eda/rewards.py}):
+\begin{align}
+\text{\code{closeness}}: & \quad r_t = \max\!\big(0,\ \nu(b_t)-\nu(b_{t-1})\big),
+  & \textstyle\sum_t r_t = \nu(b_T)-\nu(b_0)\in[0,1];\\
+\text{\code{response}}:  & \quad r_t = (\mu_f^t-\mu_f^{t-1})/(\sigma_f^{t-1}+\epsilon),
+  & \text{optimum-free (accumulated response of selection)};\\
+\text{\code{aocc}}:      & \quad r_T = \tfrac1T\!\sum_t \nu(b_t)\ \text{(terminal)},
+  & \text{area over the convergence curve (quality + speed)}.
+\end{align}
+\code{closeness} is a dense, potential-based signal whose episode return equals
+the closeness \emph{gain}; \code{response} rewards improving as much as possible
+each generation; \code{aocc} rewards reaching good fitness \emph{early}.
+Regardless of the training reward, we report \code{norm\_best} and \code{aocc}
+for evaluation, so results are comparable to the PBO studies.
+
+\section{Learning strategy}\label{sec:learn}
+The agent is trained with \textbf{Proximal Policy Optimization} (PPO), a compact
+PyTorch implementation with no external RL dependency (avoiding a
+stable-baselines3 / \code{gymnasium}-version conflict, and keeping RL
+dependencies out of \code{src/pateda}). PPO uses generalised advantage
+estimation (GAE, $\lambda=0.95$), a clipped surrogate objective (clip $0.2$),
+$\gamma=0.99$, entropy bonus $0.02$, value coefficient $0.5$, Adam at $3\times
+10^{-4}$, and gradient clipping.
+
+\paragraph{Domain randomisation and transfer.} Each episode samples a fresh
+instance $(f,n,\text{seed})$ from the training distribution (\S\ref{sec:limits}
+lists it). Held-out \emph{functions} and \emph{dimensions} test generalisation.
+This is what turns descriptors into a transferable representation: the policy
+learns to \emph{read the search state and adapt}, not to optimise one instance.
+
+\paragraph{Parallel training and evaluation (multiple CPUs).} Rollouts are
+collected from $K$ parallel EDA environments (\code{rl\_eda/vecenv.py}): $K$
+worker processes each step their own \code{EDAEnv} (the expensive
+per-generation pateda work), while the main process performs the cheap batched
+policy forward and sends actions. Evaluation submits all (policy $\times$
+instance) rollouts to a single process pool (\code{baselines.evaluate\_many}), so
+it stays fully parallel. Each worker owns a distinct instance sampler, so
+parallelism also broadens domain randomisation.
+
+\subsection{Synchronisation challenges with functions of different dimension}
+\label{sec:sync}
+The vectorised collector is \emph{synchronous}: at each collection step the $K$
+environments are advanced together and the main process waits for all $K$ to
+return before issuing the next batched action. The wall-clock cost of one
+environment step --- a full EDA generation --- is, however, highly
+\emph{heterogeneous}. It grows with the problem dimension $n$ (a generation on
+$n=100$ costs far more than on $n=16$: learning scales roughly quadratically in
+$n$ and sampling linearly) and with the recipe the agent happens to pick
+(learning and sampling a bounded Bayesian network or an MN-FDA model, still more
+one that inserts the most-probable configuration, is orders of magnitude more
+expensive than a univariate UMDA update). When training deliberately mixes
+functions of different dimension --- domain randomisation over
+$n\in\{16,64,100\}$ --- the $K$ environments of a batch therefore finish at very
+different times, and the synchronous step is gated by the slowest one, the
+\textbf{straggler}. Fast workers (small $n$, cheap recipe) sit idle on the pipe
+waiting for a single slow worker (large $n$, structured model), so effective CPU
+utilisation degrades towards $1/K$ in the worst case. We observed exactly this: a
+homogeneous small-$n$ mix kept all $K$ cores near-saturated, whereas adding
+$n=100$ dropped aggregate utilisation sharply, with most workers blocked.
+
+Two further, unrelated inefficiencies were removed first, as they otherwise mask
+or compound the straggler effect. \emph{(i)~Thread oversubscription}: numpy/BLAS
+and torch default to many threads per process, so $K$ worker processes each
+spawning $\sim\!n_{\text{cores}}$ threads thrash the scheduler; every process is
+pinned to a single BLAS/OMP thread and \code{torch.set\_num\_threads(1)}.
+\emph{(ii)~Per-policy evaluation pools}: evaluation used to create a fresh
+process pool for each policy, leaving the cores idle between pools; it now uses
+one pool for all rollouts.
+
+\paragraph{Mitigations (design space; partly future work).}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+\item \textbf{Homogeneous batches} --- give all environments in one collection
+  batch the same dimension (still randomising the dimension \emph{across}
+  batches), so per-step costs match and no worker straggles. This preserves
+  domain randomisation over the run while eliminating within-batch straggling,
+  and is the recommended, lowest-risk next step.
+\item \textbf{Asynchronous collection} --- let each environment advance
+  independently and have the learner consume transitions as they arrive
+  (IMPALA/A3C-style actors), decoupling fast and slow environments at the cost of
+  slightly off-policy data that PPO must correct (importance weighting / V-trace).
+\item \textbf{Cost-aware budgeting} --- cap or penalise the most expensive
+  recipes at large $n$, or collect more generations per environment between
+  synchronisations so fixed overheads amortise.
+\item \textbf{Dimension-stratified worker pools} --- dedicate subsets of workers
+  to size ranges and reweight their contributions, keeping each pool internally
+  balanced.
+\end{itemize}
+
+\begin{algorithm}[h]
+\caption{Vectorised PPO training of the operator-control policy}
+\begin{algorithmic}[1]
+\State initialise policy $\pi_\theta$, value $V_\phi$, obs-normaliser; spawn $K$ EDA envs
+\While{budget not exhausted}
+  \For{$m$ collection iterations} \Comment{$K$ generations run in parallel}
+    \State observe descriptors $s^{1:K}$; update obs-normaliser
+    \State sample $a^{1:K}\sim\pi_\theta(\cdot\mid s^{1:K})$; send to workers
+    \State each worker runs one generation (select$\to$learn$\to$sample$\to$evaluate$\to$replace); returns $s',r,\text{done}$
+    \State on \textbf{done}: log episode return / \code{norm\_best}; worker auto-resets
+  \EndFor
+  \State compute GAE advantages per env; PPO-update $\theta,\phi$ for several epochs on minibatches
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Baselines.} The learned policy is compared against a random
+operator-selection policy, every fixed single recipe (the \emph{best fixed}
+being the strong static-EDA bar), and a per-episode UCB1 multi-armed bandit ---
+classical adaptive operator selection that uses reward feedback but no state and
+no long-term credit. The RL agent must beat the bandit to justify the MDP
+treatment.
+
+\section{Simplifications adopted for the first implementation}\label{sec:simpl}
+The following deliberate choices keep the first version tractable; each is a
+lever that can be relaxed later.
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+\item \textbf{Fixed budget per episode} (a fixed number of generations) and
+  \textbf{fixed population size}; the agent controls neither. This makes the
+  horizon and the evaluation count constant.
+\item \textbf{Optimum assumed known in training.} Training uses the 23
+  known-optimum PBO functions so the closeness/AOCC rewards are well defined; the
+  optimum enters only the reward, never the state, so test-time (unknown optimum)
+  is unaffected.
+\item \textbf{Curated discrete menu} instead of a factored/parameterised action
+  space: a single \code{Discrete} action, no action masking needed, and directly
+  comparable to bandit AOS.
+\item \textbf{Single scalar reward} (not multi-objective); time/cost enters only
+  indirectly via the AOCC reward.
+\item \textbf{Binary/discrete representation} (all PBO functions), cardinality
+  $2$; the descriptors are written for general cardinality but only binary is
+  exercised.
+\item \textbf{Memoryless (feed-forward) policy}: the descriptors carry short-term
+  dynamics (deltas, response, stagnation) but no explicit history/recurrence yet.
+\item \textbf{From-scratch PPO} rather than a heavy RL framework, to avoid new
+  dependencies and version conflicts.
+\end{itemize}
+
+\section{Limitations of the current implementation}\label{sec:limits}
+\begin{itemize}[leftmargin=1.4em,itemsep=1pt]
+\item \textbf{Partial observability.} The 14 descriptors are a lossy summary of
+  the population; a memoryless policy may be sub-Markov. A recurrent policy or a
+  window of past descriptors is the intended fix.
+\item \textbf{Residual size-sensitivity.} At a \emph{fixed} budget, a few
+  descriptors (\code{clone\_rate}, \code{stagnation}, \code{response}) still shift
+  with $n$ because smaller problems converge more within the same number of
+  generations. This is real dynamics, not a scaling bug, but it can blur
+  cross-size transfer; scaling the budget with $n$ would mitigate it.
+\item \textbf{Coarse action space.} The menu is a small, hand-picked subset of
+  the possible (model, sampler, selection, elitism) combinations and omits local
+  search, mutation, and continuous parameters (e.g.\ $\tau$, $\beta$, treewidth
+  $k$). The factored/parameterised action space is future work.
+\item \textbf{Single-instance ceiling.} On one fixed instance the best strategy
+  is usually to always pick the single best recipe, so the agent can at most
+  \emph{match} the best-fixed baseline there; the RL payoff (per-instance and
+  per-stage adaptation) appears only across instances.
+\item \textbf{Environment cost.} Each step is a full EDA generation, so training
+  is compute-heavy; we mitigate with vectorised envs and small $n$, but the
+  larger dimensions of the PBO suite remain expensive.
+\item \textbf{Synchronisation overhead with mixed dimensions.} The synchronous
+  vectorised collector is gated by its slowest environment, so mixing functions
+  of very different $n$ (and recipes of very different cost) leaves fast workers
+  idle --- the straggler problem of \S\ref{sec:sync}. Homogeneous per-batch
+  dimensions or asynchronous collection are the intended remedies; until then,
+  training throughput on a wide $n$-mix is well below the nominal $K\times$.
+\item \textbf{Reward myopia and objective scope.} The scalar reward optimises
+  quality (or quality$+$speed via AOCC) but not an explicit multi-objective
+  trade-off; \code{closeness} is monotone and can under-reward diversity-
+  preserving moves that pay off later.
+\item \textbf{Training distribution.} Training is restricted to the
+  known-optimum PBO functions; the split places $f_{1\text{--}17}$ plus
+  Ising-ring/torus ($f_{19},f_{20}$) and Concatenated-Trap ($f_{24}$) in the
+  training set and holds out Ising-triangular, MIS and N-Queens
+  ($f_{21},f_{22},f_{23}$) for transfer. Functions without a known finite
+  optimum (e.g.\ LABS) are excluded from training.
+\item \textbf{No action masking / no safety on invalid states.} The menu is
+  pre-validated, but the factored extension will need masking for
+  model$\leftrightarrow$sampler compatibility.
+\end{itemize}
+
+\section{Comparison with the grammar-based EDA pipelines}\label{sec:grammar}
+\textsc{pateda} already contains a distinct route to ``choosing an EDA'': the
+\code{pateda.pipelines} module defines a \textbf{context-free grammar} whose
+language is the set of type-consistent EDA pipelines (seeding, selection,
+learning $+$ model operators $+$ sampling, replacement, optional local search and
+mutation, stop), and \code{PipelineMetaOptimizer}, a grammar-guided NSGA-II
+\emph{meta-optimizer} that searches that space. A candidate is a whole
+\code{PipelineSpec}, evaluated by building it and running it at a fixed inner
+budget; it is scored on two conflicting objectives --- best fitness (maximise)
+and running time (minimise) --- and the optimizer returns the Pareto set.
+Grammar-respecting crossover swaps whole slots (including the model block as a
+unit, preserving learner$\leftrightarrow$sampler consistency) and mutation
+re-derives one slot. The grammar's terminal set is far richer than the RL menu:
+27 learners, 6 samplers, 6 selections, 3 replacements, 9 local optimizers, 2
+mutations, and the MODMOD/MODCONV model operators (\code{bn\_to\_factorized},
+\code{prune\_factorized}, \code{tree\_to\_forest}, \code{tree\_to\_malign}).
+
+\begin{table}[h]\centering
+\caption{Grammar-based pipeline meta-optimization vs.\ the RL operator
+controller.}
+\small
+\begin{tabular}{lll}
+\toprule
+Aspect & Grammar meta-optimizer & RL controller (\code{rl\_eda}) \\
+\midrule
+Decision granularity & one \emph{whole pipeline}, fixed for the run & one recipe \emph{per generation} (adaptive) \\
+State awareness      & none (static configuration)                 & conditioned on search descriptors \\
+Mechanism            & \emph{search} the pipeline space (NSGA-II GA) & \emph{learn} a policy (PPO) \\
+Scope of a solution  & per problem (re-optimise each problem)      & one policy, transferable across problems \\
+Objective            & multi-objective (quality vs.\ time), Pareto set & single scalar reward (quality / quality+speed) \\
+Action/config space  & full CFG (learners, samplers, \emph{local search}, mutation, model ops) & curated menu (model, sampler, selection, elitism) \\
+Consistency          & guaranteed by typed grammar blocks          & guaranteed by curating valid recipes \\
+Cost model           & many full inner runs per problem (offline, parallel) & train once; deploy the policy cheaply \\
+Adaptation to stage  & none                                        & central --- can switch model mid-run \\
+Reuse                & pipeline is problem-specific                & policy is zero-shot on new instances \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Discussion.} The two approaches are complementary rather than
+competing. The grammar meta-optimizer answers ``\emph{which single pipeline is
+best (and cheapest) for this problem?}'' by searching a very large, fully
+type-consistent space offline; its answer is a static configuration and it must
+be re-run for each new problem. The RL controller answers ``\emph{given the
+current stage of \emph{any} search, which operator should act next?}'' by
+learning a reusable, state-conditioned policy; its answer adapts within a run and
+transfers zero-shot to new instances, but over a much coarser action space and a
+single objective. Where the meta-optimizer's strength is the breadth and
+guaranteed feasibility of its search space, the RL controller's strength is
+\emph{temporal adaptivity} and \emph{amortisation} across problems.
+
+\paragraph{Synthesis (future work).} The grammar is a natural way to
+\emph{define} the RL action space: sampling type-consistent derivations yields
+exactly the valid recipes the policy should choose among, automatically
+enlarging the menu (and, with the model operators, reaching more
+learner$\leftrightarrow$sampler pairings) far beyond the hand-picked ten. Two
+concrete integrations follow. (i) \emph{Grammar-generated menu / factored
+actions}: use \code{sample\_derivation} + \code{build\_pipeline} to enumerate a
+principled action set, with grammar typing providing the action masking the
+factored space needs. (ii) \emph{Adaptive pipelines}: let the RL policy re-select
+the grammar's \emph{model block} each generation, turning the meta-optimizer's
+static Pareto pipelines into dynamic, stage-aware controllers --- and use the
+meta-optimizer's (quality, time) Pareto front to shape a multi-objective RL
+reward.
+
+\section{Preliminary results}
+On a single fixed instance (Ising-ring $f_{19}$, $n=32$, closeness reward,
+budget $18$, population $120$), PPO learned to select the tree model that suits
+Ising's pairwise structure, \emph{matching} the oracle best fixed recipe and
+beating the adaptive and random baselines.
+
+\begin{table}[h]\centering
+\caption{Phase-5 single-instance sanity ($f_{19}$, $n=32$; 10 held-out seeds).
+Higher \code{norm\_best} is better.}
+\begin{tabular}{lcc}
+\toprule
+Policy & \code{norm\_best} & \code{aocc} \\
+\midrule
+best fixed [TreeEDA] (oracle) & $0.873$ & $0.844$ \\
+\textbf{PPO (greedy)}         & $\mathbf{0.873}$ & $0.809$ \\
+random                        & $0.784$ & $0.748$ \\
+UCB1 bandit                   & $0.745$ & $0.703$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On a single fixed instance the best-fixed recipe is the performance ceiling, so
+matching it while beating random/UCB1 confirms the agent learned to \emph{pick
+the right model from the search state}.
+
+\subsection{Phase 6: multi-instance training and transfer}
+The decisive test trains one policy on the training function set under domain
+randomisation over $n\in\{16,64,100\}$ and evaluates it, unchanged, on the
+held-out (transfer) functions. The policy is a single $128\times128$ MLP; all
+policies are evaluated on the same instances with the parallel harness.
+
+\begin{table}[h]\centering
+\caption{Phase-6 multi-instance results (closeness reward; mean over instances).
+\emph{Train subset}: 6 training functions ($54$ instances); \emph{held-out}:
+$f_{21},f_{22},f_{23}$ ($27$ instances), never seen in training. Higher is
+better; best per column in bold.}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{Train subset} & \multicolumn{2}{c}{Held-out (transfer)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Policy & \code{norm\_best} & \code{aocc} & \code{norm\_best} & \code{aocc}\\
+\midrule
+best fixed [MNFDA-P, $k{=}8$] & $\mathbf{0.956}$ & $0.874$ & $\mathbf{0.957}$ & $0.873$\\
+PPO (greedy)                  & $0.952$ & $\mathbf{0.884}$ & $0.944$ & $0.869$\\
+random                        & $0.944$ & $0.877$ & $0.941$ & $\mathbf{0.882}$\\
+UCB1 bandit                   & $0.943$ & $0.885$ & $0.933$ & $0.869$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Reading (honest).} The learned policy \emph{transfers}: on unseen
+functions it beats both the random policy and the UCB1 bandit (on final quality),
+and it is competitive on speed (AOCC). It does \emph{not}, however, beat the best
+single fixed recipe --- MN-FDA-P at treewidth $8$, the most-probable-configuration
+variant developed in the bounded-treewidth study --- which is a remarkably strong,
+near-universal choice on this PBO subset ($0.956/0.957$). The margins are small
+throughout ($\sim\!0.01$--$0.02$). The interpretation is that on these functions a
+\emph{single} operator is close to optimal almost everywhere, so there is little
+room for per-instance or per-stage \emph{switching} to add value, and an adaptive
+controller can at best approach --- not exceed --- that dominant recipe. This is
+consistent with the Phase-5 single-instance finding.
+
+\paragraph{Implications.} Two conclusions follow. First, the RL machinery works
+end-to-end and generalises zero-shot, but its \emph{advantage} over a strong
+static EDA will only materialise on instance distributions where \emph{no single
+operator dominates} --- e.g.\ a mix spanning problems whose best model genuinely
+differs (unimodal vs.\ deceptive vs.\ strongly interacting), and search regimes
+where the best operator \emph{changes within a run}. Building such a distribution
+(and confirming that best-fixed is beatable on it) is the priority for the next
+experiments. Second, the result independently corroborates the bounded-treewidth
+study: MN-FDA-P is the strongest individual recipe in the menu.
+
+\section{Roadmap}
+Implemented: the environment, size/pop-invariant descriptors, curated action
+menu, scale-free rewards, baselines, and a vectorised PPO agent (Phases 0--5),
+with multi-instance training and held-out transfer evaluation completed
+(Phase 6; the agent transfers and beats the random/bandit baselines but not yet
+the strongest static recipe on this PBO subset). The \textbf{factored multi-head
+action space with autoregressive masking is implemented} (Phase 7, Reading A;
+\S\ref{sec:factored}). Next: continuous component parameters ($\tau$, $\beta$,
+treewidth $k$) and grammar-generated heads; a recurrent policy for partial
+observability; per-component counterfactual credit (Reading B); budget/population
+as further actions; a multi-objective (quality, time) reward informed by the
+meta-optimizer's Pareto front; and scaling to the full PBO suite on the cluster
+(Phases 8--9).
+
+\end{document}

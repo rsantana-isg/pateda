@@ -88,17 +88,32 @@ class LearnMNFDA(LearningMethod):
         correction: str = "fdr_bh",
         max_neighborhood: Optional[int] = 6,
         prior: bool = True,
+        alpha: float = 1.0,
         use_ess: bool = False,
         target_degree: Optional[float] = None,
         limit_table_size: bool = True,
         return_factorized: bool = True,
         random_state: Optional[int] = None,
+        threshold_formula=None,
+        use_permutation_null: bool = False,
     ):
+        # When True, detect edges with an empirical *permutation* null (shuffle each
+        # column -> marginal-matched null MI) instead of the asymptotic chi-square.
+        # Better calibrated when marginals are skewed (near convergence), at the cost
+        # of one extra MI computation per generation. Default off (unchanged).
+        self.use_permutation_null = bool(use_permutation_null)
         self.max_clique_size = int(max_clique_size)
         self.threshold = float(threshold)
         self.correction = correction
+        # Problem P16: optional scale-aware significance formula f(n, N). When set,
+        # it overrides the fixed ``threshold`` in the edge test (the ``correction``
+        # still applies -- pass correction="none" to let the formula be the sole
+        # cutoff). ``None`` keeps the original fixed-threshold behaviour.
+        from pateda.learning.utils.threshold_formula import as_threshold_formula
+        self.threshold_formula = as_threshold_formula(threshold_formula)
         self.max_neighborhood = max_neighborhood
         self.prior = bool(prior)
+        self.alpha = float(alpha)
         self.use_ess = bool(use_ess)
         self.target_degree = target_degree
         self.limit_table_size = bool(limit_table_size)
@@ -122,6 +137,22 @@ class LearnMNFDA(LearningMethod):
         # Step 1: weighted MI matrix.
         mi_matrix = compute_mi_matrix_fast(population, cardinality, weights)
 
+        # Optional empirical permutation null (better calibrated for skewed
+        # marginals near convergence than the asymptotic chi-square).
+        pvals_override = None
+        if self.use_permutation_null:
+            from pateda.learning.utils.mnfda_fast import (
+                permutation_null_mi, permutation_pvalues)
+            mi_null = permutation_null_mi(population, cardinality, weights,
+                                          rng=self._rng)
+            data = np.asarray(population, dtype=int)
+            if weights is None:
+                marg = data.mean(axis=0)
+            else:
+                w = np.asarray(weights, float)
+                marg = (data * w[:, None]).sum(axis=0) / w.sum()
+            pvals_override = permutation_pvalues(mi_matrix, mi_null, marg)
+
         # Step 2: sparse dependency graph.  Under weighted selection, optionally
         # use the effective sample size so concentrated weights do not densify
         # the graph.
@@ -137,7 +168,9 @@ class LearnMNFDA(LearningMethod):
             n_eff = n_samples
         adjacency = corrected_adjacency(
             mi_matrix, n_eff, self.threshold, self.correction,
-            cardinality=cardinality)
+            cardinality=cardinality,
+            alpha_fn=self.threshold_formula, n_vars=n_vars, pop_size=n_samples,
+            pvals_override=pvals_override)
         adjacency = bound_neighborhood(adjacency, mi_matrix, self.max_neighborhood)
 
         # Step 3: per-variable cliques (no maximal-clique enumeration), bounding
@@ -153,7 +186,7 @@ class LearnMNFDA(LearningMethod):
 
         # Step 5: clique probability tables.
         tables = compute_clique_tables_fast(
-            population, structure, cardinality, weights, self.prior)
+            population, structure, cardinality, weights, self.prior, self.alpha)
 
         metadata = {
             "generation": generation,

@@ -1,0 +1,33 @@
+\contentsline {section}{\numberline {1}Quantum circuit design as discrete-EDA search}{3}{section.1}%
+\contentsline {subsection}{\numberline {1.1}The common template}{3}{subsection.1.1}%
+\contentsline {section}{\numberline {2}Relationship to the braid problem}{4}{section.2}%
+\contentsline {subsection}{\numberline {2.1}The same object, generalized on three axes}{4}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}The objective is literally the same quantity}{5}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}It already runs in \texttt {pateda}}{5}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}The one genuinely new ingredient, and honest caveats}{6}{subsection.2.4}%
+\contentsline {section}{\numberline {3}Taxonomy and suitability ranking}{6}{section.3}%
+\contentsline {section}{\numberline {4}Implemented problems}{7}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Problem A --- Unitary compilation / circuit synthesis}{7}{subsection.4.1}%
+\contentsline {paragraph}{Context.}{7}{section*.2}%
+\contentsline {paragraph}{Encoding and objective.}{7}{section*.3}%
+\contentsline {paragraph}{API.}{7}{section*.4}%
+\contentsline {subsection}{\numberline {4.2}Problem B --- Clifford / stabilizer design and state preparation}{8}{subsection.4.2}%
+\contentsline {paragraph}{Context.}{8}{section*.5}%
+\contentsline {paragraph}{Encoding and objective.}{8}{section*.6}%
+\contentsline {paragraph}{API.}{8}{section*.7}%
+\contentsline {subsection}{\numberline {4.3}Problem F --- Circuit reduction / transpilation}{9}{subsection.4.3}%
+\contentsline {paragraph}{Context.}{9}{section*.8}%
+\contentsline {paragraph}{Encoding and objective.}{9}{section*.9}%
+\contentsline {paragraph}{API.}{9}{section*.10}%
+\contentsline {section}{\numberline {5}Partial specification and don't-care variants}{9}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Care specification}{10}{subsection.5.1}%
+\contentsline {paragraph}{Care inputs.}{10}{section*.11}%
+\contentsline {paragraph}{Care mask.}{10}{section*.12}%
+\contentsline {subsection}{\numberline {5.2}Care fidelity}{10}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Problem A --- care objective}{11}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}Problem F --- care-fidelity penalty objective}{11}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}Instance mapping and multi-objective variant}{11}{subsection.5.5}%
+\contentsline {section}{\numberline {6}Gate-set alphabets and physical architectures}{12}{section.6}%
+\contentsline {section}{\numberline {7}Test-instance catalog}{12}{section.7}%
+\contentsline {section}{\numberline {8}Benchmarking against a classical compiler}{13}{section.8}%
+\contentsline {section}{\numberline {9}Outlook}{13}{section.9}%

@@ -1,0 +1,62 @@
+=== Phase 6: multi-instance PPO (train fids=[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 24], dims=[16, 64, 100], K=13, budget=18, pop=120, steps=20000) ===
+  steps=   416  ep_ret(last13)=0.352  norm_best=0.870
+  steps=   832  ep_ret(last39)=0.310  norm_best=0.812
+  steps=  1248  ep_ret(last40)=0.496  norm_best=0.892
+  steps=  1664  ep_ret(last40)=0.517  norm_best=0.882
+  steps=  2080  ep_ret(last40)=0.474  norm_best=0.856
+  steps=  2496  ep_ret(last40)=0.393  norm_best=0.746
+  steps=  2912  ep_ret(last40)=0.420  norm_best=0.735
+  steps=  3328  ep_ret(last40)=0.411  norm_best=0.813
+  steps=  3744  ep_ret(last40)=0.427  norm_best=0.882
+  steps=  4160  ep_ret(last40)=0.439  norm_best=0.898
+  steps=  4576  ep_ret(last40)=0.463  norm_best=0.839
+  steps=  4992  ep_ret(last40)=0.482  norm_best=0.874
+  steps=  5408  ep_ret(last40)=0.507  norm_best=0.868
+  steps=  5824  ep_ret(last40)=0.481  norm_best=0.860
+  steps=  6240  ep_ret(last40)=0.459  norm_best=0.887
+  steps=  6656  ep_ret(last40)=0.464  norm_best=0.883
+  steps=  7072  ep_ret(last40)=0.470  norm_best=0.813
+  steps=  7488  ep_ret(last40)=0.512  norm_best=0.795
+  steps=  7904  ep_ret(last40)=0.510  norm_best=0.814
+  steps=  8320  ep_ret(last40)=0.444  norm_best=0.761
+  steps=  8736  ep_ret(last40)=0.474  norm_best=0.827
+  steps=  9152  ep_ret(last40)=0.442  norm_best=0.847
+  steps=  9568  ep_ret(last40)=0.417  norm_best=0.813
+  steps=  9984  ep_ret(last40)=0.469  norm_best=0.890
+  steps= 10400  ep_ret(last40)=0.448  norm_best=0.895
+  steps= 10816  ep_ret(last40)=0.477  norm_best=0.907
+  steps= 11232  ep_ret(last40)=0.451  norm_best=0.863
+  steps= 11648  ep_ret(last40)=0.470  norm_best=0.818
+  steps= 12064  ep_ret(last40)=0.482  norm_best=0.818
+  steps= 12480  ep_ret(last40)=0.429  norm_best=0.804
+  steps= 12896  ep_ret(last40)=0.448  norm_best=0.825
+  steps= 13312  ep_ret(last40)=0.471  norm_best=0.801
+  steps= 13728  ep_ret(last40)=0.454  norm_best=0.766
+  steps= 14144  ep_ret(last40)=0.475  norm_best=0.815
+  steps= 14560  ep_ret(last40)=0.472  norm_best=0.851
+  steps= 14976  ep_ret(last40)=0.451  norm_best=0.818
+  steps= 15392  ep_ret(last40)=0.452  norm_best=0.778
+  steps= 15808  ep_ret(last40)=0.420  norm_best=0.821
+  steps= 16224  ep_ret(last40)=0.517  norm_best=0.871
+  steps= 16640  ep_ret(last40)=0.525  norm_best=0.852
+  steps= 17056  ep_ret(last40)=0.510  norm_best=0.793
+  steps= 17472  ep_ret(last40)=0.423  norm_best=0.777
+  steps= 17888  ep_ret(last40)=0.431  norm_best=0.817
+  steps= 18304  ep_ret(last40)=0.423  norm_best=0.865
+  steps= 18720  ep_ret(last40)=0.382  norm_best=0.795
+  steps= 19136  ep_ret(last40)=0.392  norm_best=0.782
+  steps= 19552  ep_ret(last40)=0.469  norm_best=0.813
+  steps= 19968  ep_ret(last40)=0.466  norm_best=0.817
+  steps= 20384  ep_ret(last40)=0.494  norm_best=0.825
+
+--- TRAIN subset: mean normalised best over 54 instances ---
+  best_fixed[MNFDAP_k8/BZ]           norm_best=0.956  aocc=0.874
+  PPO(greedy)                        norm_best=0.952  aocc=0.884
+  random                             norm_best=0.944  aocc=0.877
+  ucb1                               norm_best=0.943  aocc=0.885
+
+--- HELD-OUT (transfer): mean normalised best over 27 instances ---
+  best_fixed[MNFDAP_k8/BZ]           norm_best=0.957  aocc=0.873
+  PPO(greedy)                        norm_best=0.944  aocc=0.869
+  random                             norm_best=0.941  aocc=0.882
+  ucb1                               norm_best=0.933  aocc=0.869

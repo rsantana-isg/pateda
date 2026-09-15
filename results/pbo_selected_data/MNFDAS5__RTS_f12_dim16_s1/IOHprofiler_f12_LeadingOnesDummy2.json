@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 12, 
+	"function_name": "LeadingOnesDummy2", 
+	"maximization": true, 
+	"algorithm": {"name": "MNFDAS5__RTS", "info": "pateda pop=200 gen=50 sel=0.5 method=RTS"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f12_LeadingOnesDummy2/IOHprofiler_f12_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 811, "y": 14, "x": [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 205, "y": 14, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 615, "y": 14, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 698, "y": 14, "x": [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 684, "y": 14, "x": [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}}
+		]}
+	]
+}

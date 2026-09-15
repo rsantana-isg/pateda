@@ -1,0 +1,394 @@
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+Data root:   pbo_bnvariants_data_cluster
+Output dir:  results/pbo_bn_variants_analysis
+Selection:   all (per-method subdirs + summary)
+  note: skipped 427 incomplete/invalid run folders (no finalized json), e.g. ['A1_dt__BZ_f10_dim625_s1', 'A1_dt__BZ_f11_dim625_s1', 'A1_dt__BZ_f12_dim625_s1']
+Loaded: 11 algorithms x 3 selection methods, 25 functions, dims=[16, 64, 100, 625], 13774 runs
+  algorithms: ['A1_dt', 'A2_mi', 'A3_fast', 'A4_mdl', 'A5_ndg', 'BOA_mp6', 'EBNA_BIC', 'EBNA_K2', 'EBNA_PC', 'LFDA_mp6', 'SARTRE_mp6']
+  selection : ['FP', 'BZ', 'RTS']
+
+Per-selection-method tables:
+  [FP] final_fitness.csv (4585 runs)
+  [FP] table_final_dim16.tex
+  [FP] table_final_dim64.tex
+  [FP] table_final_dim100.tex
+  [FP] table_final_dim625.tex
+  [FP] kruskal_wallis.csv (100 tests)
+  [BZ] final_fitness.csv (4657 runs)
+  [BZ] table_final_dim16.tex
+  [BZ] table_final_dim64.tex
+  [BZ] table_final_dim100.tex
+  [BZ] table_final_dim625.tex
+  [BZ] kruskal_wallis.csv (100 tests)
+  [RTS] final_fitness.csv (4532 runs)
+  [RTS] table_final_dim16.tex
+  [RTS] table_final_dim64.tex
+  [RTS] table_final_dim100.tex
+  [RTS] table_final_dim625.tex
+  [RTS] kruskal_wallis.csv (100 tests)
+AOCC tables (per method + cross-method summary):
+  [FP] aocc_dim16.csv / table_aocc_dim16.tex
+  [BZ] aocc_dim16.csv / table_aocc_dim16.tex
+  [RTS] aocc_dim16.csv / table_aocc_dim16.tex
+  [summary] aocc_by_method_dim16.csv / .tex
+  [FP] aocc_dim64.csv / table_aocc_dim64.tex
+  [BZ] aocc_dim64.csv / table_aocc_dim64.tex
+  [RTS] aocc_dim64.csv / table_aocc_dim64.tex
+  [summary] aocc_by_method_dim64.csv / .tex
+  [FP] aocc_dim100.csv / table_aocc_dim100.tex
+  [BZ] aocc_dim100.csv / table_aocc_dim100.tex
+  [RTS] aocc_dim100.csv / table_aocc_dim100.tex
+  [summary] aocc_by_method_dim100.csv / .tex
+  [FP] aocc_dim625.csv / table_aocc_dim625.tex
+  [BZ] aocc_dim625.csv / table_aocc_dim625.tex
+  [RTS] aocc_dim625.csv / table_aocc_dim625.tex
+  [summary] aocc_by_method_dim625.csv / .tex
+Cross-method statistics:
+  [summary] kruskal_methods.csv (100 tests)
+Figures:
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f1_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f1_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f1_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f2_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f2_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f2_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f3_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f3_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f3_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f4_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f4_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f4_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f5_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f5_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f5_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f6_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f6_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f6_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f7_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f7_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f7_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f8_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f8_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f8_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f9_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f9_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f9_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f10_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f10_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f10_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f11_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f11_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f11_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f12_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f12_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f12_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f13_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f13_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f13_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f14_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f14_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f14_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f15_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f15_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f15_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f16_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f16_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f16_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f17_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f17_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f17_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f18_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f18_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f18_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f19_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f19_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f19_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f20_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f20_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f20_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f21_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f21_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f21_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f22_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f22_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f22_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f23_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f23_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f23_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f24_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f24_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f24_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f25_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f25_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f25_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f1_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f1_dim64.pdf / .eps
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f1_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f2_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f2_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f2_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f3_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f3_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f3_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f4_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f4_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f4_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f5_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f5_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f5_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f6_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f6_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f6_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f7_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f7_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f7_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f8_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f8_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f8_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f9_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f9_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f9_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f10_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f10_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f10_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f11_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f11_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f11_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f12_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f12_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f12_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f13_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f13_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f13_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f14_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f14_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f14_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f15_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f15_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f15_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f16_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f16_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f16_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f17_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f17_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f17_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f18_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f18_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f18_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f19_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f19_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f19_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f20_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f20_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f20_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f21_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f21_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f21_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f22_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f22_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f22_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f23_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f23_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f23_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f24_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f24_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f24_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f25_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f25_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f25_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f1_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f1_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f1_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f2_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f2_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f2_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f3_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f3_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f3_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f4_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f4_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f4_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f5_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f5_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f5_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f6_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f6_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f6_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f7_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f7_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f7_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f8_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f8_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f8_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f9_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f9_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f9_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f10_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f10_dim100.pdf / .eps
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f10_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f11_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f11_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f11_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f12_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f12_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f12_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f13_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f13_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f13_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f14_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f14_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f14_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f15_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f15_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f15_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f16_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f16_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f16_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f17_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f17_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f17_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f18_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f18_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f18_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f19_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f19_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f19_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f20_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f20_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f20_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f21_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f21_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f21_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f22_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f22_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f22_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f23_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f23_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f23_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f24_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f24_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f24_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f25_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f25_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f25_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f1_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f1_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f1_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f2_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f2_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f2_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f3_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f3_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f3_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f4_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f4_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f4_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f5_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f5_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f5_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f6_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f6_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f6_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f7_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f7_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f7_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f8_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f8_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f8_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f9_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f9_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f9_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f10_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f10_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f10_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f11_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f11_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f11_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f12_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f12_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f12_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f13_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f13_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f13_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f14_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f14_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f14_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f15_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f15_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f15_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f16_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f16_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f16_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f17_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f17_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f17_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f18_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f18_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f18_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f19_dim625.pdf / .eps
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+/usr/local/lib/python3.11/dist-packages/iohinspector/plots/utils.py:135: UserWarning: Data has no positive values, and therefore cannot be log-scaled.
+  ax.set_yscale(self.yscale)
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f19_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f19_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f20_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f20_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f20_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f21_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f21_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f21_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f22_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f22_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f22_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f23_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f23_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f23_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f24_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f24_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f24_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/fixed_budget_f25_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/fixed_budget_f25_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/fixed_budget_f25_dim625.pdf / .eps
+  note: dropped 29 ECDF rows with null algorithm_name (dim=16)
+  figure: results/pbo_bn_variants_analysis/FP/ecdf_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/ecdf_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/ecdf_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/summary/ecdf_methods_dim16.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/ecdf_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/ecdf_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/ecdf_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/summary/ecdf_methods_dim64.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/ecdf_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/ecdf_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/ecdf_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/summary/ecdf_methods_dim100.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/FP/ecdf_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/BZ/ecdf_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/RTS/ecdf_dim625.pdf / .eps
+  figure: results/pbo_bn_variants_analysis/summary/ecdf_methods_dim625.pdf / .eps
+
+Done.  Output in results/pbo_bn_variants_analysis

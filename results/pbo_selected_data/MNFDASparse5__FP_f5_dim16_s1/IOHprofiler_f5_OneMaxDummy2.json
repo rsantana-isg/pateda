@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 5, 
+	"function_name": "OneMaxDummy2", 
+	"maximization": true, 
+	"algorithm": {"name": "MNFDASparse5__FP", "info": "pateda pop=200 gen=50 sel=0.5 method=FP"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f5_OneMaxDummy2/IOHprofiler_f5_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 326, "y": 14, "x": [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 453, "y": 14, "x": [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 280, "y": 14, "x": [1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 401, "y": 14, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 468, "y": 14, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]}}
+		]}
+	]
+}

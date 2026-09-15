@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 24, 
+	"function_name": "ConcatenatedTrap", 
+	"maximization": true, 
+	"algorithm": {"name": "MNFDAS5__FP", "info": "pateda pop=200 gen=50 sel=0.5 method=FP"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f24_ConcatenatedTrap/IOHprofiler_f24_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 1349, "y": 3.6, "x": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1060, "y": 3.8, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 687, "y": 3.6, "x": [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 910, "y": 3.8, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 722, "y": 3.8, "x": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1]}}
+		]}
+	]
+}

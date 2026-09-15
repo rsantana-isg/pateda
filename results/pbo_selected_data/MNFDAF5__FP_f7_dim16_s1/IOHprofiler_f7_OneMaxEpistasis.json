@@ -1,0 +1,20 @@
+{
+	"version": "0.3.22", 
+	"suite": "unknown_suite", 
+	"function_id": 7, 
+	"function_name": "OneMaxEpistasis", 
+	"maximization": true, 
+	"algorithm": {"name": "MNFDAF5__FP", "info": "pateda pop=200 gen=50 sel=0.5 method=FP"},
+	"attributes": ["evaluations", "raw_y"],
+	"scenarios": [
+		{"dimension": 16,
+		"path": "data_f7_OneMaxEpistasis/IOHprofiler_f7_DIM16.dat",
+		"runs": [
+			{"instance": 1, "evals": 10200, "best": {"evals": 1072, "y": 16, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1209, "y": 16, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1536, "y": 16, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 558, "y": 15, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0]}},
+			{"instance": 1, "evals": 10200, "best": {"evals": 1076, "y": 16, "x": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]}}
+		]}
+	]
+}

@@ -173,9 +173,31 @@ def braid_matrix(x: Sequence[int], generators: Sequence[np.ndarray]) -> np.ndarr
     return B
 
 
+def _matrix_norm(M: np.ndarray, norm: str) -> float:
+    """Matrix norm used for the braid error.
+
+    ``"fro"`` -- Frobenius norm ``sqrt(sum |M_ij|^2)`` (McDonald--Katzgraber /
+    SOCO braid convention, the pateda default).
+    ``"op"``  -- operator / spectral norm ``sup_{||psi||=1} ||M psi||`` = largest
+    singular value (Burrello, Mussardo & Wan 2011, Eq. 13 -- the distance in the
+    "Topological quantum gate construction by iterative pseudogroup hashing"
+    paper).
+    """
+    if norm == "fro":
+        return float(np.linalg.norm(M))
+    if norm == "op":
+        return float(np.linalg.norm(M, 2))
+    raise ValueError(f"norm must be 'fro' or 'op', got {norm!r}")
+
+
 def braid_error(x: Sequence[int], generators: Sequence[np.ndarray],
-                target: np.ndarray, phase_invariant: bool = False) -> float:
-    """Frobenius distance ``epsilon = |B - T|`` between braid and target.
+                target: np.ndarray, phase_invariant: bool = False,
+                norm: str = "fro") -> float:
+    """Distance ``epsilon = |B - T|`` between the braid matrix and the target.
+
+    ``norm`` selects the matrix norm: ``"fro"`` (Frobenius, default; the
+    McDonald--Katzgraber / SOCO convention) or ``"op"`` (operator/spectral norm,
+    Eq. 13 of Burrello, Mussardo & Wan 2011).
 
     If ``phase_invariant`` is True the global-phase-agnostic distance
     ``min(|B - T|, |B + T|)`` is used (matching the reference C++ code, which
@@ -183,10 +205,81 @@ def braid_error(x: Sequence[int], generators: Sequence[np.ndarray],
     """
     B = braid_matrix(x, generators)
     T = np.asarray(target, dtype=complex)
-    d = np.linalg.norm(B - T)
+    d = _matrix_norm(B - T, norm)
     if phase_invariant:
-        d = min(d, np.linalg.norm(B + T))
+        d = min(d, _matrix_norm(B + T, norm))
     return float(d)
+
+
+def braid_prefix_errors(x: Sequence[int], generators: Sequence[np.ndarray],
+                        target: np.ndarray, phase_invariant: bool = False,
+                        norm: str = "fro") -> np.ndarray:
+    """Approximation error of *every prefix* of the braid.
+
+    Returns an array ``e`` of length ``len(x)`` where ``e[i-1]`` is the distance
+    ``|B_i - T|`` between the target and the product of the first ``i`` matrices
+    ``B_i = generators[x_0] @ ... @ generators[x_{i-1}]`` (``i = 1, ..., n``).
+    Computed in a single left-to-right sweep, so it costs the same as evaluating
+    the full product once.
+    """
+    x = np.asarray(x).ravel()
+    T = np.asarray(target, dtype=complex)
+    errs = np.empty(len(x), dtype=float)
+    B = None
+    for i in range(len(x)):
+        g = np.asarray(generators[int(x[i])], dtype=complex)
+        B = g if B is None else B @ g
+        d = _matrix_norm(B - T, norm)
+        if phase_invariant:
+            d = min(d, _matrix_norm(B + T, norm))
+        errs[i] = d
+    return errs
+
+
+def braid_min_error(x: Sequence[int], generators: Sequence[np.ndarray],
+                    target: np.ndarray, phase_invariant: bool = False,
+                    norm: str = "fro") -> Tuple[float, int]:
+    """Smallest prefix error and the prefix length that attains it.
+
+    Scans all prefixes ``B_1, ..., B_n`` (see :func:`braid_prefix_errors`) and
+    returns ``(min_error, best_length)`` where ``best_length`` is the *smallest*
+    ``i`` minimising the error (ties broken towards the shorter braid).  This is
+    the a-posteriori truncation: the braid actually used is the prefix
+    ``x[:best_length]``.
+    """
+    errs = braid_prefix_errors(x, generators, target,
+                               phase_invariant=phase_invariant, norm=norm)
+    i = int(np.argmin(errs))          # argmin returns the FIRST minimiser
+    return float(errs[i]), i + 1
+
+
+def best_prefix_length(x: Sequence[int], generators: Sequence[np.ndarray],
+                       target: np.ndarray, phase_invariant: bool = False,
+                       norm: str = "fro") -> int:
+    """A-posteriori function: smallest prefix length ``i`` minimising the error.
+
+    ``x[:best_prefix_length(x, ...)]`` is the sub-braid actually realising the
+    minimum-error approximation of ``target`` along the sequence ``x``.
+    """
+    return braid_min_error(x, generators, target,
+                           phase_invariant=phase_invariant, norm=norm)[1]
+
+
+def braid_min_error_fitness(x: Sequence[int], generators: Sequence[np.ndarray],
+                            target: np.ndarray, phase_invariant: bool = False,
+                            norm: str = "fro") -> float:
+    """Prefix-minimum-error fitness (to be maximised): ``1 / (1 + min_i eps_i)``.
+
+    Unlike the length-penalised :func:`braid_fitness` (``lam > 0``), which always
+    scores the *full* product's error and merely rewards a short effective
+    length, this scores the error of the *best truncation* of the sequence: it
+    keeps the smallest error among all prefix products.  A sequence whose full
+    product is poor but whose length-``i`` prefix is excellent is therefore
+    scored on that excellent prefix.
+    """
+    eps, _ = braid_min_error(x, generators, target,
+                             phase_invariant=phase_invariant, norm=norm)
+    return 1.0 / (1.0 + eps)
 
 
 def effective_length(x: Sequence[int], inverse_index: Optional[np.ndarray]) -> int:
@@ -211,13 +304,16 @@ def effective_length(x: Sequence[int], inverse_index: Optional[np.ndarray]) -> i
 
 def braid_fitness(x: Sequence[int], generators: Sequence[np.ndarray], target: np.ndarray,
                   lam: float = 0.0, inverse_index: Optional[np.ndarray] = None,
-                  use_effective_length: bool = False, phase_invariant: bool = False) -> float:
+                  use_effective_length: bool = False, phase_invariant: bool = False,
+                  norm: str = "fro") -> float:
     """McDonald-Katzgraber fitness (to be maximised).
 
     ``f(x) = (1 - lam) / (1 + epsilon) + lam / l``.  With ``lam = 0`` this is
     ``1 / (1 + epsilon)``, so maximising it minimises the approximation error.
+    ``norm`` chooses the distance: ``"fro"`` (default) or ``"op"`` (Eq. 13 of
+    Burrello et al. 2011).
     """
-    eps = braid_error(x, generators, target, phase_invariant=phase_invariant)
+    eps = braid_error(x, generators, target, phase_invariant=phase_invariant, norm=norm)
     if lam == 0.0:
         return 1.0 / (1.0 + eps)
     if use_effective_length:
@@ -259,18 +355,41 @@ class BraidProblem:
     def matrix(self, x: Sequence[int]) -> np.ndarray:
         return braid_matrix(x, self.generators)
 
-    def error(self, x: Sequence[int], phase_invariant: bool = False) -> float:
-        return braid_error(x, self.generators, self.target, phase_invariant=phase_invariant)
+    def error(self, x: Sequence[int], phase_invariant: bool = False,
+              norm: str = "fro") -> float:
+        return braid_error(x, self.generators, self.target,
+                           phase_invariant=phase_invariant, norm=norm)
 
     def effective_length(self, x: Sequence[int]) -> int:
         return effective_length(x, self.inverse_index)
 
     def fitness(self, x: Sequence[int], lam: float = 0.0,
-                use_effective_length: bool = False, phase_invariant: bool = False) -> float:
+                use_effective_length: bool = False, phase_invariant: bool = False,
+                norm: str = "fro") -> float:
         return braid_fitness(x, self.generators, self.target, lam=lam,
                              inverse_index=self.inverse_index,
                              use_effective_length=use_effective_length,
-                             phase_invariant=phase_invariant)
+                             phase_invariant=phase_invariant, norm=norm)
+
+    def prefix_errors(self, x: Sequence[int], phase_invariant: bool = False,
+                      norm: str = "fro") -> np.ndarray:
+        return braid_prefix_errors(x, self.generators, self.target,
+                                   phase_invariant=phase_invariant, norm=norm)
+
+    def min_error(self, x: Sequence[int], phase_invariant: bool = False,
+                  norm: str = "fro") -> Tuple[float, int]:
+        return braid_min_error(x, self.generators, self.target,
+                               phase_invariant=phase_invariant, norm=norm)
+
+    def best_prefix_length(self, x: Sequence[int], phase_invariant: bool = False,
+                           norm: str = "fro") -> int:
+        return best_prefix_length(x, self.generators, self.target,
+                                  phase_invariant=phase_invariant, norm=norm)
+
+    def min_error_fitness(self, x: Sequence[int], phase_invariant: bool = False,
+                          norm: str = "fro") -> float:
+        return braid_min_error_fitness(x, self.generators, self.target,
+                                       phase_invariant=phase_invariant, norm=norm)
 
 
 def make_fibonacci_braid_problem(target: np.ndarray, n_matrices: int,
@@ -349,11 +468,14 @@ def make_icosahedral_benchmark_problem(target_index: int, n_matrices: int,
 
 def create_braid_objective_function(problem: BraidProblem, lam: float = 0.0,
                                     use_effective_length: bool = False,
-                                    phase_invariant: bool = False) -> Callable[[np.ndarray], np.ndarray]:
+                                    phase_invariant: bool = False,
+                                    norm: str = "fro") -> Callable[[np.ndarray], np.ndarray]:
     """Create a single-objective braid fitness function for EDAs.
 
     The returned callable maximises :func:`braid_fitness`; with ``lam = 0`` this
     is ``1 / (1 + error)``, so the optimum minimises the approximation error.
+    ``norm`` selects the distance (``"fro"`` default, or ``"op"`` for the
+    operator norm of Burrello et al. 2011).
 
     Accepts either a single individual (1-D array -> scalar) or a whole
     population (2-D array -> 1-D array of fitness values).
@@ -363,12 +485,41 @@ def create_braid_objective_function(problem: BraidProblem, lam: float = 0.0,
         if population.ndim == 1:
             return problem.fitness(population, lam=lam,
                                    use_effective_length=use_effective_length,
-                                   phase_invariant=phase_invariant)
+                                   phase_invariant=phase_invariant, norm=norm)
         fitness = np.empty(population.shape[0])
         for i in range(population.shape[0]):
             fitness[i] = problem.fitness(population[i], lam=lam,
                                          use_effective_length=use_effective_length,
-                                         phase_invariant=phase_invariant)
+                                         phase_invariant=phase_invariant, norm=norm)
+        return fitness
+
+    return objective
+
+
+def create_braid_min_error_objective_function(
+        problem: BraidProblem, phase_invariant: bool = False,
+        norm: str = "fro") -> Callable[[np.ndarray], np.ndarray]:
+    """Create the prefix-minimum-error braid objective for EDAs (to be maximised).
+
+    Fitness is ``1 / (1 + min_i eps_i)`` where ``eps_i`` is the error of the
+    product of the first ``i`` matrices: the sequence is scored on its
+    *best-truncation* approximation of the target (see
+    :func:`braid_min_error_fitness`).  This is the recommended default objective;
+    use :func:`best_prefix_length` a posteriori to recover the sub-braid that
+    realises the reported error.
+
+    Accepts a single individual (1-D -> scalar) or a population (2-D -> 1-D).
+    """
+    def objective(population: np.ndarray) -> np.ndarray:
+        population = np.asarray(population)
+        if population.ndim == 1:
+            return problem.min_error_fitness(population,
+                                             phase_invariant=phase_invariant, norm=norm)
+        fitness = np.empty(population.shape[0])
+        for i in range(population.shape[0]):
+            fitness[i] = problem.min_error_fitness(population[i],
+                                                   phase_invariant=phase_invariant,
+                                                   norm=norm)
         return fitness
 
     return objective

@@ -5,6 +5,7 @@ from pateda.stop_conditions.max_generations_or_optimum import MaxGenerationsOrOp
 from pateda.stop_conditions.no_improvement import NoImprovement
 from pateda.stop_conditions.convergence import PopulationConvergence
 from pateda.stop_conditions.composite import CompositeStop
+from pateda.stop_conditions.max_evaluations import MaxEvaluations
 
 __all__ = [
     "MaxGenerations",
@@ -12,4 +13,5 @@ __all__ = [
     "NoImprovement",
     "PopulationConvergence",
     "CompositeStop",
+    "MaxEvaluations",
 ]
