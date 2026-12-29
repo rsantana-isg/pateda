@@ -106,6 +106,10 @@ class LearnTreeModel(LearningMethod):
     - Supports Laplace smoothing to avoid zero probabilities
     """
 
+    #: ``EDA`` passes its own ``rng`` (``rng=`` in ``learn``) so tie-breaking is reproducible
+    accepts_rng = True
+    _rng = None
+
     def __init__(
         self,
         alpha: float = 1.0,
@@ -218,7 +222,7 @@ class LearnTreeModel(LearningMethod):
         tree = np.arange(n_vars)  # Initially each node is its own parent
 
         # Random shuffle to avoid bias when MI values are equal
-        shuffle = np.random.permutation(n_vars)
+        shuffle = (self._rng if getattr(self, "_rng", None) is not None else np.random).permutation(n_vars)
 
         if has_c_ktree():
             mi_c = np.ascontiguousarray(mi_matrix, dtype=np.float64)
@@ -380,6 +384,7 @@ class LearnTreeModel(LearningMethod):
             - structure: Cliques array defining tree edges
             - parameters: List of conditional/marginal probability tables
         """
+        self._rng = params.get("rng")
         alpha = params.get("alpha", self.alpha)
 
         # Customized selection: count-scale weights (N * p) or None for uniform.

@@ -111,6 +111,32 @@ class _EvaluationTracker:
         return result
 
 
+def _track_batch(self, population, evaluator):
+    """Evaluate a whole population through ``evaluator(population)`` (a batch /
+    vectorized objective) while keeping the tracker's invariants: every individual is
+    counted, the best solution is tracked, and a hard budget is never exceeded.
+
+    If the batch would cross the budget, ``None`` is returned and the caller must fall
+    back to per-individual calls (which stop exactly at the budget).
+    """
+    m = int(population.shape[0])
+    if self.budget is not None and self.n_evals + m > self.budget:
+        return None
+    fit = np.asarray(evaluator(population), dtype=np.float64)
+    self.n_evals += m
+    col = fit if fit.ndim == 1 else (fit[:, 0] if fit.shape[1] == 1 else None)
+    if col is not None and m:
+        j = int(np.argmax(col))
+        if self.best_fitness is None or col[j] > self.best_fitness:
+            self.best_fitness = float(col[j])
+            self.best_x = np.array(population[j]).copy()
+            self.best_eval = self.n_evals - m + j + 1
+    return fit
+
+
+_EvaluationTracker.evaluate_batch = _track_batch
+
+
 class MaxEvaluations(StopCondition):
     """Stop after a maximum number of fitness evaluations (an evaluation budget).
 

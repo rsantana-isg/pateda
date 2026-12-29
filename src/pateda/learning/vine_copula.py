@@ -26,7 +26,11 @@ try:
     PYVINECOPULIB_AVAILABLE = True
 except ImportError:
     PYVINECOPULIB_AVAILABLE = False
-    print("Warning: pyvinecopulib not available. Install with: pip install pyvinecopulib")
+    # Optional dependency: the vine learners raise an explicit ImportError when used.  (This
+    # used to ``print`` at import time, which polluted stdout -- e.g. ``pateda-bench example``.)
+    import logging
+    logging.getLogger(__name__).debug(
+        "pyvinecopulib not available. Install with: pip install pyvinecopulib")
 
 
 # Map copula family indices to pyvinecopulib families

@@ -117,6 +117,8 @@ class LearnIntFDA(LearningMethod):
     default "uniform" weighting passes ``p = None`` anyway).
     """
 
+    accepts_rng = True
+
     def __init__(self, mi_threshold: float = 1e-4):
         """
         Initialize Int_FDA learning.
@@ -257,6 +259,7 @@ class LearnIntFDA(LearningMethod):
             and whose ``parameters`` hold the selected population and the index
             tables (no probability tables).
         """
+        self._tree_builder._rng = params.get("rng")
         cardinality = np.asarray(cardinality, dtype=int)
         data = np.asarray(population, dtype=int)
 

@@ -65,6 +65,10 @@ class LearnTreeModelR(LearningMethod):
     where edges only connect interacting variable pairs.
     """
 
+    #: ``EDA`` passes its own ``rng`` (``rng=`` in ``learn``) so tie-breaking is reproducible
+    accepts_rng = True
+    _rng = None
+
     def __init__(
         self,
         interaction_matrix: np.ndarray,
@@ -179,7 +183,7 @@ class LearnTreeModelR(LearningMethod):
             [n_parents, n_new_vars, parent_idx, child_idx]
             For root nodes: [0, 1, child_idx, 0]
         """
-        shuffle = np.random.permutation(n_vars)
+        shuffle = (self._rng if getattr(self, "_rng", None) is not None else np.random).permutation(n_vars)
 
         if getattr(self, "fast_mi", True):
             if has_c_ktree():
@@ -333,6 +337,7 @@ class LearnTreeModelR(LearningMethod):
         Raises:
             ValueError: If interaction_matrix shape does not match n_vars
         """
+        self._rng = params.get("rng")
         if self.interaction_matrix.shape != (n_vars, n_vars):
             raise ValueError(
                 f"interaction_matrix shape {self.interaction_matrix.shape} "

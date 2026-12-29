@@ -234,19 +234,28 @@ class EDA:
             Fitness values for each individual as a 2D array (n_individuals, n_objectives)
             For single-objective problems, n_objectives = 1
         """
+        from pateda.stop_conditions.max_evaluations import _EvaluationTracker
         n_individuals = population.shape[0]
 
-        # Fast path: Check if fitness_func or its underlying instance supports batch evaluation
-        pop_evaluator = getattr(self.fitness_func, "evaluate_population", None)
-        if pop_evaluator is None and hasattr(self.fitness_func, "__self__"):
-            pop_evaluator = getattr(self.fitness_func.__self__, "evaluate_population", None)
+        # Fast path: Check if fitness_func or its underlying instance supports batch evaluation.
+        # ``run`` wraps the objective in an _EvaluationTracker, so look through the wrapper
+        # (otherwise the batch hook is hidden and every individual is evaluated one by one).
+        base = getattr(self.fitness_func, "func", self.fitness_func) \
+            if isinstance(self.fitness_func, _EvaluationTracker) else self.fitness_func
+        pop_evaluator = getattr(base, "evaluate_population", None)
+        if pop_evaluator is None and hasattr(base, "__self__"):
+            pop_evaluator = getattr(base.__self__, "evaluate_population", None)
 
         if pop_evaluator is not None and callable(pop_evaluator):
-            fit = pop_evaluator(population)
-            fit = np.asarray(fit, dtype=np.float64)
-            if fit.ndim == 1:
-                return fit[:, np.newaxis]
-            return fit
+            if isinstance(self.fitness_func, _EvaluationTracker):
+                fit = self.fitness_func.evaluate_batch(population, pop_evaluator)
+            else:
+                fit = pop_evaluator(population)
+            if fit is not None:                       # None: batch would cross the budget
+                fit = np.asarray(fit, dtype=np.float64)
+                if fit.ndim == 1:
+                    return fit[:, np.newaxis]
+                return fit
 
         # Evaluate first individual to determine number of objectives
         first_fitness = self.fitness_func(population[0])
@@ -682,7 +691,11 @@ class EDA:
             if p is not None:
                 learning_params["p"] = p
 
-            # Learning
+            # Learning.  Learners that declare ``accepts_rng`` get the EDA's generator, so
+            # their random tie-breaking is reproducible for a fixed ``random_seed``.
+            if (getattr(self.components.learning, "accepts_rng", False)
+                    and "rng" not in learning_params):
+                learning_params = {**learning_params, "rng": self.rng}
             self.model = self.components.learning.learn(
                 self.generation,
                 self.n_vars,
@@ -781,15 +794,21 @@ class EDA:
     @classmethod
     def from_config(cls, config: Dict[str, Any]) -> "EDA":
         """
-        Create EDA from configuration dictionary
+        Create an EDA from a declarative configuration (schema version 1).
 
-        Args:
-            config: Configuration dictionary with keys:
-                   - pop_size, n_vars, fitness_func, cardinality
-                   - components: dict mapping component types to configs
+        ``config`` is a ``dict`` (e.g. loaded from JSON/YAML with
+        :func:`pateda.config.load_config`) in one of two forms: an ``"algorithm"``
+        (plug-and-play class name + params) or an ``"eda"`` (explicit component
+        pipeline), plus a ``"problem"`` selected by name -- or, in Python, a
+        ``fitness_func`` callable with ``n_vars`` and ``cardinality`` / ``bounds``.
+        The full schema, with examples, is documented in :mod:`pateda.config`.
 
-        Returns:
-            Configured EDA instance
+        The returned EDA keeps the configuration in ``eda.config`` so a run can be
+        reproduced from it; with a fixed ``random_seed`` the trajectory is identical to
+        that of the equivalent hand-built EDA.
+
+        Raises:
+            pateda.config.ConfigError: invalid or unsupported configuration.
         """
-        # TODO: Implement configuration-based initialization
-        raise NotImplementedError("from_config not yet implemented")
+        from pateda.config import build_eda
+        return build_eda(config)
