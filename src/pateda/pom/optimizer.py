@@ -6,7 +6,7 @@ import numpy as np
 
 from .config import POMConfig, format_tag
 from .problems import Problem
-from .store import BudgetExhausted, EvalStore
+from .store import BudgetExhausted, EvalStore, SearchSpaceExhausted
 
 
 class POMOptimizer:
@@ -106,11 +106,25 @@ class POMOptimizer:
         return None
 
     def fresh_random(self) -> np.ndarray:
+        """A random point that has not been evaluated yet.
+
+        Raises :class:`SearchSpaceExhausted` (a ``BudgetExhausted`` subclass, so
+        ``run()`` ends the search cleanly) when every point of the space has been
+        evaluated.  For ``n <= 22`` this is decided exactly; for larger ``n``,
+        1000 consecutive duplicate draws are treated as exhaustion (the space is
+        then astronomically unlikely to have an unseen point left by chance).
+        """
         for _ in range(1000):
             y = self.random_point()
             if not self.store.contains(y):
                 return y
-        return y
+        if self.n <= 22:
+            for code in self.rng.permutation(1 << self.n):
+                y = np.array([(int(code) >> b) & 1 for b in range(self.n)], dtype=int)
+                if not self.store.contains(y):
+                    return y
+        raise SearchSpaceExhausted(
+            f"no unevaluated point found among {self.store.m} evaluated of 2^{self.n}")
 
     # -- reporting ----------------------------------------------------------------
     def edge_quality(self) -> Dict:

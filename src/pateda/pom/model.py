@@ -168,9 +168,27 @@ class POMModel:
             x[v] = sv
         return x
 
+    def band_width(self) -> int:
+        """Width ``w`` of the band of this DAG: every parent of a variable lies within the ``w``
+        positions that precede it in ``order`` (0 for a univariate model)."""
+        pos = {v: p for p, v in enumerate(self.order)}
+        return max((pos[v] - min(pos[u] for u in pa)
+                    for v, pa in enumerate(self.parents) if pa), default=0)
+
     def kmpc(self, k: int) -> np.ndarray:
-        """The ``k`` most probable configurations (pateda ``compute_kmpc``; its factorized
-        engine wants joint clique tables indexed ``[parents..., var]``)."""
+        """The ``k`` most probable configurations, **exact**.
+
+        Band models (Markov-``k`` over a variable sequence, the POM-MK family) are solved by
+        an exact list-Viterbi over the sequence (:func:`pateda.pom.mk.top_configs`, state =
+        values of the last ``w`` variables).  The generic ``compute_kmpc`` factor engine is
+        *not* exact on overlapping band structures (it can miss the true MPC), so it is used
+        only for other DAGs whose band is too wide for the Viterbi state (``w > 14``).
+        """
+        w = self.band_width()
+        if w <= 14:
+            from .mk import top_configs
+            tops = top_configs(self, w, int(k))
+            return np.asarray([x for _, x in tops], dtype=int).reshape(-1, self.n)
         from pateda.inference.kmpc import compute_kmpc
         joint = []
         for r in range(self.fdm.structure.shape[0]):

@@ -24,7 +24,7 @@ import numpy as np
 from .infotools import pair_mi
 from .model import POMModel
 from .optimizer import POMOptimizer
-from .store import PairStat
+from .store import PairStat, canonical_second_difference
 
 
 class P11(POMOptimizer):
@@ -472,7 +472,7 @@ class P11(POMOptimizer):
                     if abs(d) > st.tol:
                         ps1.n_nonzero += 1
                     ps1.max_abs = max(ps1.max_abs, abs(d))
-                    ps1.last_signed = d
+                    ps1.last_signed = canonical_second_difference(b, i, j, d)
                 self._mirror_new()
                 return True
         return False

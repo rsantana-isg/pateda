@@ -17,6 +17,18 @@ class BudgetExhausted(RuntimeError):
     """Raised when a *new* evaluation is requested after the cap was reached."""
 
 
+class SearchSpaceExhausted(BudgetExhausted):
+    """Raised when no unevaluated point is left to propose (every point was evaluated)."""
+
+
+def canonical_second_difference(x, i: int, j: int, d: float) -> float:
+    """Orient the second difference ``d = f(x) + f(x^ij) - f(x^i) - f(x^j)`` so that it does
+    not depend on which of the four corners ``x`` is: the canonical value is
+    ``f(same bits) - f(different bits)`` of the pair ``(i, j)``.  ``d`` is negated when the
+    baseline ``x`` itself has ``x_i != x_j``."""
+    return -d if (int(x[i]) ^ int(x[j])) else d
+
+
 @dataclass
 class PairStat:
     max_abs: float = 0.0
@@ -217,7 +229,7 @@ class EvalStore:
                     if abs(d) > tol:
                         st.n_nonzero += 1
                     st.max_abs = max(st.max_abs, abs(d))
-                    st.last_signed = d
+                    st.last_signed = canonical_second_difference(self.X[idx], i, j, d)
             kb[i] ^= 1
 
     def certify_group(self, group, strength: float = 0.0) -> None:
