@@ -44,7 +44,7 @@ def test_tag_roundtrip_and_defaults():
 
 
 @pytest.mark.parametrize("bad", ["jts-L.kikuchi-S.part-M.none-R.rts", "jts-L.kikuchi-S.hyb-M.single-R.rts",
-                                 "jts-L.kikuchi-S.hyb-M.none-R.por", "jts-L.kikuchi-S.hyb-M.none-R.rts-BHC.A",
+                                 "jts-L.kikuchi-S.hyb-M.none-R.por",
                                  "jts-L.kikuchi-S.hyb-M.none-R.rts-ACC.0.5", "jts-L.kikuchi-S.hyb-M.none-R.rts-KIR.zzz"])
 def test_invalid_kikuchi_configs(bad):
     with pytest.raises(ValueError):

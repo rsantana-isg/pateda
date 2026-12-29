@@ -13,7 +13,8 @@ def sample_gmrf_eda(
     model: Dict[str, Any],
     n_samples: int,
     bounds: Optional[np.ndarray] = None,
-    params: Optional[Dict[str, Any]] = None
+    params: Optional[Dict[str, Any]] = None,
+    rng: Optional[np.random.Generator] = None,
 ) -> np.ndarray:
     """
     Sample from a GMRF-EDA (Gaussian Markov Random Field) model.
@@ -51,6 +52,10 @@ def sample_gmrf_eda(
     var_scaling = 1.0
     if params is not None:
         var_scaling = params.get('var_scaling', 1.0)
+        if rng is None:
+            rng = params.get('rng', None)
+    if rng is None:
+        rng = np.random.default_rng()
 
     # Sample from each clique independently
     for clique, clique_model in zip(cliques, clique_models):
@@ -59,14 +64,14 @@ def sample_gmrf_eda(
 
         if len(clique) == 1:
             # Univariate case
-            population[:, clique[0]] = np.random.normal(
+            population[:, clique[0]] = rng.normal(
                 loc=mean[0],
                 scale=np.sqrt(cov[0, 0]),
                 size=n_samples
             )
         else:
             # Multivariate case
-            clique_samples = np.random.multivariate_normal(
+            clique_samples = rng.multivariate_normal(
                 mean, cov, size=n_samples
             )
             population[:, clique] = clique_samples

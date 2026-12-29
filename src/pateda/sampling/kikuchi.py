@@ -32,7 +32,7 @@ from pateda.core.components import SamplingMethod
 from pateda.core.models import Model, MarkovNetworkModel
 from pateda.learning.utils.conversions import find_acc_card
 
-_TINY = 1e-300
+_TINY = 1e-12
 
 
 def _region_index_tables(model: MarkovNetworkModel, cardinality: np.ndarray):

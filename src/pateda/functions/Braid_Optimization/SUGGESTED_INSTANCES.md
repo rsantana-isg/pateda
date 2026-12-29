@@ -75,6 +75,6 @@ i = problem.best_prefix_length(stats.best_individual, phase_invariant=True)
 # x[:i] is the sub-braid realising the reported error = 1/best_fitness - 1
 ```
 
-See `examples/eda_braid_benchmark.py` (EDA runs, single instance or
+See `examples/10_benchmark_problems/quantum_braid/eda_braid_benchmark.py` (EDA runs, single instance or
 `ALL_ICO/ALL_GATE/ALL_CUBIC/ALL_RAND/ALL_TQ` sweeps) and
-`examples/braid_icosahedral_benchmark.py` (random-search difficulty baseline).
+`examples/10_benchmark_problems/quantum_braid/braid_icosahedral_benchmark.py` (random-search difficulty baseline).

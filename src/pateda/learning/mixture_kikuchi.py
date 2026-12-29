@@ -77,10 +77,9 @@ class LearnMixtureKikuchi(LearningMethod):
                             max_clique_size=self.max_clique_size,
                             laplace=self.laplace)
 
-    def _fit_component(self, data, n_vars, cardinality, sample_weights):
+    def _fit_component(self, data, n_vars, cardinality, sample_weights, alpha: float = 0.5):
         """M-step component fit: learn a Kikuchi approximation from ``data`` weighted
         by ``sample_weights`` (a probability vector over the rows)."""
-        alpha = 0.5
         return self._component_learner(alpha).learn(
             0, n_vars, cardinality, data, None, p=sample_weights)
 
@@ -98,7 +97,13 @@ class LearnMixtureKikuchi(LearningMethod):
 
         # --- initial mixture: one Kikuchi per component, each with a different alpha
         if self.alphas is not None:
-            alphas = list(self.alphas)[:m]
+            user_alphas = list(self.alphas)
+            if len(user_alphas) == 0:
+                raise ValueError("alphas must be non-empty when specified.")
+            if len(user_alphas) < m:
+                # Pad by repeating the last alpha so indexing j in range(m) never crashes
+                user_alphas = user_alphas + [user_alphas[-1]] * (m - len(user_alphas))
+            alphas = user_alphas[:m]
         else:
             alphas = list(np.linspace(0.3, 0.9, m))
         components = [self._component_learner(a).learn(
@@ -129,7 +134,7 @@ class LearnMixtureKikuchi(LearningMethod):
                     continue
                 q_j = gamma[:, j] / Gamma[j]                        # Eq. 9 (sums to 1)
                 new_components.append(
-                    self._fit_component(data, n_vars, cardinality, q_j))
+                    self._fit_component(data, n_vars, cardinality, q_j, alpha=alphas[j]))
             components = new_components
 
             if abs(mean_score - prev_score) < self.tol:

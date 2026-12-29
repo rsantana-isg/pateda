@@ -128,20 +128,15 @@ class TestMaxGenerationsOrOptimum:
 
         assert stop.should_stop(0, pop, fit)
 
-    @pytest.mark.xfail(
-        reason="Bug in MaxGenerationsOrOptimum: abs(best - optimum) < tol fails when best_fitness > optimal_fitness (overshoot)."
-    )
     def test_optimum_overshoot_failure(self):
         """
-        Documented bug: If best_fitness exceeds optimal_fitness (e.g. 10.5 vs 10.0),
-        abs(10.5 - 10.0) = 0.5 > 1e-6, causing should_stop to return False.
+        Verify that if best_fitness exceeds optimal_fitness (e.g. 10.5 vs 10.0),
+        should_stop returns True because best fitness (10.5) >= optimal fitness (10.0).
         """
         stop = MaxGenerationsOrOptimum(max_gen=10, optimal_fitness=10.0)
         pop = np.zeros((5, 5))
         fit = np.array([5.0, 6.0, 7.0, 8.0, 10.5])
 
-        # Expected: should_stop returns True because best fitness (10.5) >= optimal fitness (10.0)
-        # Actual: returns False due to strict equality check with abs() < 1e-6
         assert stop.should_stop(0, pop, fit)
 
     def test_multiobjective_fitness(self):

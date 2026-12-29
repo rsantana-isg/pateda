@@ -26,138 +26,93 @@ def onemax(x):
 
 def test_mnfda():
     """Test MN-FDA with PLS sampling"""
-    print("\n" + "=" * 60)
-    print("Testing MN-FDA with PLS Sampling")
-    print("=" * 60)
+    components = EDAComponents(
+        seeding=RandomInit(),
+        selection=TruncationSelection(ratio=0.5),
+        learning=LearnMNFDA(
+            max_clique_size=3,
+            threshold=0.05,
+            return_factorized=True
+        ),
+        sampling=SampleFDA(n_samples=50),
+        replacement=GenerationalReplacement(),
+        stop_condition=MaxGenerations(10),
+    )
 
-    try:
-        components = EDAComponents(
-            seeding=RandomInit(),
-            selection=TruncationSelection(ratio=0.5),
-            learning=LearnMNFDA(
-                max_clique_size=3,
-                threshold=0.05,
-                return_factorized=True
-            ),
-            sampling=SampleFDA(n_samples=50),
-            replacement=GenerationalReplacement(),
-            stop_condition=MaxGenerations(10),
-        )
+    eda = EDA(
+        pop_size=50,
+        n_vars=20,
+        fitness_func=onemax,
+        cardinality=np.full(20, 2),
+        components=components,
+        random_seed=42,
+    )
 
-        eda = EDA(
-            pop_size=50,
-            n_vars=20,
-            fitness_func=onemax,
-            cardinality=np.full(20, 2),
-            components=components,
-            random_seed=42,
-        )
-
-        stats, _ = eda.run(verbose=False)
-
-        print(f"✓ MN-FDA test passed!")
-        print(f"  Best fitness: {stats.best_fitness_overall:.1f}/20.0")
-        print(f"  Generations: {stats.generation_found + 1}/10")
-
-        return True
-
-    except Exception as e:
-        print(f"✗ MN-FDA test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    stats, _ = eda.run(verbose=False)
+    assert stats.best_fitness_overall > 0
+    assert stats.best_individual is not None
 
 
 def test_mnfdag():
     """Test MN-FDAG with PLS sampling"""
-    print("\n" + "=" * 60)
-    print("Testing MN-FDAG with PLS Sampling")
-    print("=" * 60)
+    components = EDAComponents(
+        seeding=RandomInit(),
+        selection=TruncationSelection(ratio=0.5),
+        learning=LearnMNFDAG(
+            max_clique_size=3,
+            alpha=0.05,
+            return_factorized=True
+        ),
+        sampling=SampleFDA(n_samples=50),
+        replacement=GenerationalReplacement(),
+        stop_condition=MaxGenerations(10),
+    )
 
-    try:
-        components = EDAComponents(
-            seeding=RandomInit(),
-            selection=TruncationSelection(ratio=0.5),
-            learning=LearnMNFDAG(
-                max_clique_size=3,
-                alpha=0.05,
-                return_factorized=True
-            ),
-            sampling=SampleFDA(n_samples=50),
-            replacement=GenerationalReplacement(),
-            stop_condition=MaxGenerations(10),
-        )
+    eda = EDA(
+        pop_size=50,
+        n_vars=20,
+        fitness_func=onemax,
+        cardinality=np.full(20, 2),
+        components=components,
+        random_seed=42,
+    )
 
-        eda = EDA(
-            pop_size=50,
-            n_vars=20,
-            fitness_func=onemax,
-            cardinality=np.full(20, 2),
-            components=components,
-            random_seed=42,
-        )
-
-        stats, _ = eda.run(verbose=False)
-
-        print(f"✓ MN-FDAG test passed!")
-        print(f"  Best fitness: {stats.best_fitness_overall:.1f}/20.0")
-        print(f"  Generations: {stats.generation_found + 1}/10")
-
-        return True
-
-    except Exception as e:
-        print(f"✗ MN-FDAG test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    stats, _ = eda.run(verbose=False)
+    assert stats.best_fitness_overall > 0
+    assert stats.best_individual is not None
 
 
 def test_moa():
     """Test MOA with Gibbs sampling"""
-    print("\n" + "=" * 60)
-    print("Testing MOA with Gibbs Sampling")
-    print("=" * 60)
+    components = EDAComponents(
+        seeding=RandomInit(),
+        selection=TruncationSelection(ratio=0.5),
+        learning=LearnMOA(
+            k_neighbors=5,
+            threshold_factor=1.5,
+        ),
+        sampling=SampleGibbs(
+            n_samples=50,
+            IT=2,  # Fewer iterations for quick test
+            temperature=1.0,
+            random_order=True
+        ),
+        replacement=GenerationalReplacement(),
+        stop_condition=MaxGenerations(10),
+    )
 
-    try:
-        components = EDAComponents(
-            seeding=RandomInit(),
-            selection=TruncationSelection(ratio=0.5),
-            learning=LearnMOA(
-                k_neighbors=5,
-                threshold_factor=1.5,
-            ),
-            sampling=SampleGibbs(
-                n_samples=50,
-                IT=2,  # Fewer iterations for quick test
-                temperature=1.0,
-                random_order=True
-            ),
-            replacement=GenerationalReplacement(),
-            stop_condition=MaxGenerations(10),
-        )
+    eda = EDA(
+        pop_size=50,
+        n_vars=20,
+        fitness_func=onemax,
+        cardinality=np.full(20, 2),
+        components=components,
+        random_seed=42,
+    )
 
-        eda = EDA(
-            pop_size=50,
-            n_vars=20,
-            fitness_func=onemax,
-            cardinality=np.full(20, 2),
-            components=components,
-            random_seed=42,
-        )
-
-        stats, _ = eda.run(verbose=False)
-
-        print(f"✓ MOA test passed!")
-        print(f"  Best fitness: {stats.best_fitness_overall:.1f}/20.0")
-        print(f"  Generations: {stats.generation_found + 1}/10")
-
-        return True
-
-    except Exception as e:
-        print(f"✗ MOA test failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return False
+    stats, _ = eda.run(verbose=False)
+    assert stats.best_fitness_overall > 0
+    assert stats.best_individual is not None
 
 
 if __name__ == "__main__":

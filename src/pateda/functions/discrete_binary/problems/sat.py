@@ -103,6 +103,8 @@ class SATInstance:
 
         return np.array([self._evaluate_single(sol) for sol in solution])
 
+    evaluate_population = evaluate
+
     def _evaluate_single(self, solution: np.ndarray) -> np.ndarray:
         """
         Evaluate a single solution.
@@ -231,10 +233,9 @@ def load_sat_benchmark_instance(
                     f"Expected a 3-literal clause in {instance_file}, got {len(literals)} literals: {line}"
                 )
 
-            clause = []
-            for literal in literals:
-                clause.extend([abs(literal), 1 if literal > 0 else 0])
-            clauses.append(tuple(clause))
+            vs = [abs(literal) for literal in literals]
+            ss = [1 if literal > 0 else 0 for literal in literals]
+            clauses.append((vs[0], vs[1], vs[2], ss[0], ss[1], ss[2]))
 
     instance.add_formula(clauses)
 
@@ -253,7 +254,7 @@ def build_sat_interaction_matrix(sat_instance: SATInstance) -> np.ndarray:
 
     for formula in sat_instance.formulas:
         for clause in formula:
-            variables = [int(clause[0]) - 1, int(clause[2]) - 1, int(clause[4]) - 1]
+            variables = [int(clause[0]) - 1, int(clause[1]) - 1, int(clause[2]) - 1]
             for i, left in enumerate(variables):
                 for right in variables[i + 1:]:
                     interaction_matrix[left, right] = 1

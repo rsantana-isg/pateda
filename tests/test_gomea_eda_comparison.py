@@ -25,6 +25,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from scripts.p3_benchmark_problems import get_p3_problem
+pytest.importorskip("gomea")
 from scripts.run_gomea_solver import run_gomea_solver, build_linkage_model, GOMEABBOProblem
 
 

@@ -4,7 +4,7 @@ Self-contained problem registry for the BN-EDA study.
 Builds the objective, cardinality and true interaction structure for every
 problem in ``eda_cluster_results.csv`` using only the **installed** ``pateda``
 package (``pateda.functions`` / ``pateda.learning``).  It is a vendored copy of
-``examples/run_eda_search.py``'s ``parse_problem`` so that the cluster runner does
+``examples/11_cli_tools/run_eda_search.py``'s ``parse_problem`` so that the cluster runner does
 not depend on the ``examples/`` folder (which is not part of the pip-installed
 pateda wheel).
 

@@ -254,12 +254,29 @@ class GMRFEDA:
         fitness = np.array([self.fitness_func(population[i]) for i in range(len(population))])
         return fitness
 
-    def run(self, verbose: bool = False) -> Tuple[Statistics, Cache]:
+    def run(self, verbose: bool = False, cache_models: bool = False,
+            cache_config=None) -> Tuple[Statistics, Cache]:
+        """Run the GMRF-EDA.
+
+        Parameters
+        ----------
+        verbose : bool
+            Print the best / mean fitness every generation.
+        cache_models : bool
+            Store the learned Gaussian model of every generation in ``cache.models``
+            (used by the knowledge-extraction tools).
+        cache_config : CacheConfig, optional
+            Same switches as the other algorithm classes: ``cache_models`` and
+            ``cache_populations`` / ``cache_fitness`` are honoured.
+        """
         from pateda.learning.gmrf_eda import learn_gmrf_eda
         from pateda.sampling.gmrf_eda import sample_gmrf_eda
 
         stats = Statistics()
         cache = Cache()
+        keep_models = bool(cache_models or (cache_config is not None and cache_config.cache_models))
+        keep_pops = cache_config is not None and cache_config.cache_populations
+        keep_fit = cache_config is not None and cache_config.cache_fitness
         n_select = max(1, int(self.pop_size * self.selection_ratio))
 
         # Initial population
@@ -273,6 +290,10 @@ class GMRFEDA:
 
         for gen in range(self.n_gen):
             stats.update(gen, population, fitness.reshape(-1, 1))
+            if keep_pops:
+                cache.populations.append(population.copy())
+            if keep_fit:
+                cache.fitness_values.append(fitness.reshape(-1, 1).copy())
 
             if verbose:
                 print(f"Gen {gen}: best={stats.best_fitness[-1]:.4f} "
@@ -288,9 +309,11 @@ class GMRFEDA:
                 selected, sel_fit,
                 {'regularization': self.regularization}
             )
+            if keep_models:
+                cache.models.append(model)
 
             # Sampling
-            new_pop = sample_gmrf_eda(model, self.pop_size, bounds=self.bounds)
+            new_pop = sample_gmrf_eda(model, self.pop_size, bounds=self.bounds, rng=self.rng)
             new_fit = self._evaluate(new_pop)
 
             # Elitism
@@ -628,3 +651,8 @@ class RVineEDA(_BaseVineEDA):
         if p is not None:
             params['p'] = p
         return learn_vine_copula_dvine(selected, sel_fit, params)
+
+
+# User-guide aliases (pateda_user_guide_v4)
+GaussianFull = GaussianEDA
+GaussianNetworkEDA = GMRFEDA

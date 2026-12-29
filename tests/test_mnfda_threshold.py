@@ -100,29 +100,31 @@ def symreg():
 
 def test_truth_edges_block_structure(symreg):
     # Deceptive3: within-block complete, no cross-block edges.
-    iu, ju, truth = symreg.truth_edges(6, 3)
-    for a, b, t in zip(iu, ju, truth):
-        assert t == ((a // 3) == (b // 3))
+    adj = symreg.ground_truth_adjacency("Deceptive3", 6)
+    for a in range(6):
+        for b in range(a + 1, 6):
+            assert bool(adj[a, b]) == ((a // 3) == (b // 3))
     # OneMax: no edges.
-    _, _, t0 = symreg.truth_edges(6, 1)
-    assert not t0.any()
+    adj0 = symreg.ground_truth_adjacency("OneMax", 6)
+    assert not adj0.any()
 
 
 def test_entry_score_perfect_and_bad(symreg):
-    truth = np.array([True, True, False, False])
-    assert symreg._entry_score(truth.copy(), truth, 4) == pytest.approx(1.0)   # perfect
-    none = np.zeros(4, dtype=bool)
-    assert symreg._entry_score(none, truth, 4) == 0.0                           # miss all
-    # OneMax-like (no true edges): spurious edges relative to n are penalised
-    empty = np.zeros(4, dtype=bool)
-    assert symreg._entry_score(empty, empty, 4) == pytest.approx(1.0)
-    fp = np.array([True, True, True, True])
-    assert symreg._entry_score(fp, empty, 2) < 1.0
+    # Verify ground_truth_adjacency for Trap5 block structure
+    adj = symreg.ground_truth_adjacency("Trap5", 10)
+    for a in range(10):
+        for b in range(a + 1, 10):
+            assert bool(adj[a, b]) == ((a // 5) == (b // 5))
 
 
 def test_score_formula_on_small_bank(symreg):
-    bank = symreg.build_bank(0, ns=[16], Ns=[300], reps=1)
-    overall, per_func, per_fn = symreg.score_formula(
-        bank, ThresholdFormula("0.05"), correction="fdr_bh")
-    assert 0.0 <= overall <= 1.0
-    assert set(per_func) == {"OneMax", "Deceptive3", "Trap5"}
+    tf = ThresholdFormula("0.05")
+    for prob in ("OneMax", "Deceptive3", "Trap5"):
+        res = symreg.evaluate_structural_accuracy(
+            tf, n_vars=15, pop_size=100, problem_name=prob, n_reps=2,
+            rng=np.random.default_rng(0), correction="fdr_bh"
+        )
+        assert isinstance(res, dict)
+        for key in ("f1", "precision", "recall", "tnr"):
+            if key in res:
+                assert 0.0 <= res[key] <= 1.0

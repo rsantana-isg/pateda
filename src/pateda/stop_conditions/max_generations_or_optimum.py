@@ -26,16 +26,25 @@ class MaxGenerationsOrOptimum(StopCondition):
     The algorithm stops when EITHER condition is met.
     """
 
-    def __init__(self, max_gen: int, optimal_fitness: Optional[float] = None):
+    def __init__(
+        self,
+        max_gen: int,
+        optimal_fitness: Optional[float] = None,
+        minimize: bool = False,
+    ):
         """
         Initialize stopping condition
 
         Args:
             max_gen: Maximum number of generations to run
             optimal_fitness: Optimal fitness value (if known). If None, only max_gen is used.
+            minimize: If True, stop when best (minimum) fitness <= optimal_fitness + tolerance.
+                If False (default, pateda convention), stop when best (maximum) fitness
+                >= optimal_fitness - tolerance.
         """
         self.max_gen = max_gen
         self.optimal_fitness = optimal_fitness
+        self.minimize = minimize
 
     def should_stop(
         self,
@@ -62,19 +71,24 @@ class MaxGenerationsOrOptimum(StopCondition):
 
         # Check optimal fitness if specified
         if self.optimal_fitness is not None:
+            agg_fn = np.min if self.minimize else np.max
             # Handle both single and multi-objective fitness
             if fitness.ndim == 1:
-                best_fitness = np.max(fitness)
+                best_fitness = agg_fn(fitness)
             elif fitness.shape[1] == 1:
-                best_fitness = np.max(fitness[:, 0])
+                best_fitness = agg_fn(fitness[:, 0])
             else:
                 # Multi-objective: use mean fitness (simple aggregation)
                 mean_fitness = np.mean(fitness, axis=1)
-                best_fitness = np.max(mean_fitness)
+                best_fitness = agg_fn(mean_fitness)
 
-            # Check if optimum reached (within tolerance)
-            if abs(best_fitness - self.optimal_fitness) < OPTIMUM_TOLERANCE:
-                return True
+            # Check if optimum reached or exceeded (within tolerance)
+            if self.minimize:
+                if best_fitness <= self.optimal_fitness + OPTIMUM_TOLERANCE:
+                    return True
+            else:
+                if best_fitness >= self.optimal_fitness - OPTIMUM_TOLERANCE:
+                    return True
 
         return False
 

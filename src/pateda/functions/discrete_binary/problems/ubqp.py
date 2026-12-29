@@ -151,6 +151,8 @@ class UBQPInstance:
         else:
             return np.array([self._evaluate_single(sol) for sol in solution])
 
+    evaluate_population = evaluate
+
     def delta_evaluate(self, solution: np.ndarray, k: int, obj_idx: int = 0) -> float:
         """
         Compute fitness change Delta f when flipping bit k (0 <= k < n_vars).

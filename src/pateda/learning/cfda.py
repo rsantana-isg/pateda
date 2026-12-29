@@ -72,13 +72,15 @@ class LearnCFDA(LearningMethod):
                 If None, creates univariate structure (equivalent to CUMDA)
     """
 
-    def __init__(self, cliques: Optional[np.ndarray] = None):
+    def __init__(self, cliques: Optional[np.ndarray] = None, alpha: float = 1.0):
         """
         Initialize CFDA learning
 
         Args:
             cliques: Clique structure matrix. If None, creates univariate structure.
                     Each row: [n_overlap, n_new, overlap_indices..., new_indices...]
+            alpha: Laplace smoothing pseudo-count forwarded to learn_fda_parameters
+                   (default 1.0).
 
         Examples:
             >>> # Univariate (like CUMDA)
@@ -105,6 +107,7 @@ class LearnCFDA(LearningMethod):
             >>> cfda = LearnCFDA(cliques=cliques)
         """
         self.cliques = cliques
+        self.alpha = alpha
 
     def learn(
         self,
@@ -152,9 +155,10 @@ class LearnCFDA(LearningMethod):
 
         # Learn probability tables for each clique using FDA learning
         # (optionally weighted by p for customized selection)
+        alpha = params.get("alpha", self.alpha)
         weights = count_weights_from_p(params.get("p"), population.shape[0])
         tables = learn_fda_parameters(
-            cliques, population, n_vars, cardinality, weights=weights
+            cliques, population, n_vars, cardinality, alpha=alpha, weights=weights
         )
 
         # Create and return model

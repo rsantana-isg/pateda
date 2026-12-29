@@ -100,9 +100,19 @@ def _cliques_of(source: Any, n_vars: int) -> Optional[List[np.ndarray]]:
     cls = type(source).__name__
     if cls not in ("FactorizedModel", "MarkovNetworkModel"):
         return None
-    structure = np.asarray(source.structure)
+    raw_struct = getattr(source, "structure", None)
+    if raw_struct is None:
+        return None
+    try:
+        structure = np.asarray(raw_struct)
+    except Exception:
+        return None
+    if structure.size == 0 or structure.dtype == object:
+        return None
     if structure.ndim == 1:
         structure = structure.reshape(1, -1)
+    if structure.ndim != 2 or structure.shape[1] < 2:
+        return None
     cliques = []
     for row in structure:
         n_nb = int(row[0])

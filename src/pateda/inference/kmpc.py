@@ -144,37 +144,35 @@ def _greedy_conditional_map(
 
             var_pos = cv_list.index(var)
 
-            # Check that all other variables in this clique are fixed
-            fixed_idx = []
-            all_fixed = True
-            for i, v in enumerate(cv_list):
+            # Slice on already-fixed variables; if any other variables in this
+            # clique are still unset, maximize over them (max-marginal) rather
+            # than clamping them to 0, which would severely bias parent choices.
+            slicer = []
+            var_axis_after_slice = None
+            cur_axis = 0
+            for v in cv_list:
                 if v == var:
-                    continue
-                if config[v] < 0:
-                    all_fixed = False
-                    break
-                fixed_idx.append((i, int(config[v])))
+                    slicer.append(slice(None))
+                    var_axis_after_slice = cur_axis
+                    cur_axis += 1
+                elif config[v] >= 0:
+                    slicer.append(int(config[v]))
+                else:
+                    slicer.append(slice(None))
+                    cur_axis += 1
 
-            if not all_fixed:
-                # Use value 0 for unset variables (approximation)
-                fixed_idx = []
-                for i, v in enumerate(cv_list):
-                    if v == var:
-                        continue
-                    val_v = int(config[v]) if config[v] >= 0 else 0
-                    fixed_idx.append((i, val_v))
-
-            n_dims = len(cv_list)
-            for cand_val in range(card_v):
-                idx = [0] * n_dims
-                idx[var_pos] = cand_val
-                for (pos, fv) in fixed_idx:
-                    idx[pos] = fv
-                try:
-                    prob = float(table[tuple(idx)])
-                except (IndexError, TypeError):
-                    prob = 1e-300
-                log_marginal[cand_val] += np.log(max(prob, 1e-300))
+            try:
+                sub = np.asarray(table[tuple(slicer)], dtype=float)
+                if sub.ndim > 1:
+                    reduce_axes = tuple(
+                        ax for ax in range(sub.ndim) if ax != var_axis_after_slice
+                    )
+                    probs_v = np.max(sub, axis=reduce_axes)
+                else:
+                    probs_v = sub
+                log_marginal += np.log(np.maximum(probs_v[:card_v], 1e-300))
+            except (IndexError, TypeError, ValueError):
+                log_marginal += np.log(1e-300)
 
         config[var] = int(np.argmax(log_marginal))
 
@@ -491,6 +489,74 @@ class KMPCBayesianNetwork:
 
         structure = bn_model.structure
         parameters = bn_model.parameters
+
+        # Native pateda BayesianNetworkModel format:
+        #   structure: (n_vars, n_vars) numpy adjacency matrix (structure[p, c] == 1)
+        #   parameters: dict[int, {"parents": list[int], "cpd": np.ndarray}]
+        if (
+            isinstance(parameters, dict)
+            and len(parameters) > 0
+            and isinstance(next(iter(parameters.values())), dict)
+            and "cpd" in next(iter(parameters.values()))
+        ):
+            n_vars = len(cardinality)
+            order = None
+            if hasattr(bn_model, "metadata") and isinstance(bn_model.metadata, dict):
+                order = bn_model.metadata.get("topological_order")
+            if order is None:
+                # Kahn's topological sort from adjacency or parent lists
+                in_deg = [0] * n_vars
+                children: List[List[int]] = [[] for _ in range(n_vars)]
+                for v in range(n_vars):
+                    v_info = parameters.get(v, {})
+                    for p in v_info.get("parents", []):
+                        p_int = int(p)
+                        children[p_int].append(v)
+                        in_deg[v] += 1
+                queue = [v for v in range(n_vars) if in_deg[v] == 0]
+                order = []
+                while queue:
+                    u = queue.pop(0)
+                    order.append(u)
+                    for c in children[u]:
+                        in_deg[c] -= 1
+                        if in_deg[c] == 0:
+                            queue.append(c)
+                if len(order) < n_vars:
+                    seen = set(order)
+                    order.extend(v for v in range(n_vars) if v not in seen)
+
+            for node_idx in order:
+                v_info = parameters.get(node_idx)
+                card_node = int(cardinality[node_idx])
+                if v_info is None:
+                    table = np.ones(card_node, dtype=float) / card_node
+                    clique_vars_list.append(np.array([node_idx], dtype=int))
+                    tables.append(table)
+                    var_order.append(int(node_idx))
+                    continue
+
+                parents = [int(p) for p in v_info.get("parents", [])]
+                cpd = np.asarray(v_info["cpd"], dtype=float)
+                if parents:
+                    parent_cards = [int(cardinality[pi]) for pi in parents]
+                    if cpd.ndim == 1:
+                        cpd = cpd.reshape(-1, card_node)
+                    # cpd rows are Fortran-ordered over parents (stride 1 for parents[0])
+                    # Convert to C-order shape (card(p0), card(p1), ..., card(node_idx))
+                    rev_shape = tuple(reversed(parent_cards)) + (card_node,)
+                    perm = tuple(reversed(range(len(parent_cards)))) + (len(parent_cards),)
+                    table = cpd.reshape(rev_shape).transpose(perm)
+                    all_vars = np.array(parents + [int(node_idx)], dtype=int)
+                else:
+                    table = cpd.ravel()
+                    all_vars = np.array([int(node_idx)], dtype=int)
+
+                clique_vars_list.append(all_vars)
+                tables.append(table)
+                var_order.append(int(node_idx))
+
+            return clique_vars_list, tables, var_order
 
         try:
             # Duck-typed BayesianNetwork API (bayes_nets / networkx-style:

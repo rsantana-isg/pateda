@@ -11,10 +11,10 @@ from pathlib import Path
 
 
 ISING_KNOWN_OPTIMA = {
-    "SG_100_1": 130,
-    "SG_100_2": 136,
-    "SG_100_3": 136,
-    "SG_100_4": 130,
+    "SG_100_1": 136,
+    "SG_100_2": 142,
+    "SG_100_3": 142,
+    "SG_100_4": 138,
 }
 
 
@@ -273,4 +273,5 @@ def create_ising_objective_function(n: int, inst: int, instances_dir: str = None
     def objective_function(solution: np.ndarray) -> float:
         return eval_ising(solution, lattice, inter)
 
+    objective_function.evaluate_population = objective_function
     return objective_function

@@ -136,7 +136,8 @@ class TestIsingEquivalence:
         for inst_name in ["SG_100_1", "SG_100_2"]:
             n_vars, lattice, inter, opt = load_ising_benchmark_instance(inst_name)
             assert n_vars == 100
-            assert opt in (130, 136)
+            # corrected known optima (see tests/test_release_bugfixes.py)
+            assert opt == {"SG_100_1": 136, "SG_100_2": 142}[inst_name]
 
             rng = np.random.default_rng(42)
             pop = rng.integers(0, 2, size=(30, n_vars), dtype=int)

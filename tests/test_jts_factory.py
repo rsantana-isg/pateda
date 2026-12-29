@@ -40,7 +40,7 @@ def test_tag_roundtrip_defaults_and_axes():
     ]
     for c in cfgs:
         assert parse_tag(format_tag(c)) == c, format_tag(c)
-    for L, A, S in itertools.product([k for k in CANONICAL if k not in ("kikuchi", "tri_model")], (0.01, 0.05, 1.0), ("full", "part", "hyb")):  # kikuchi and tri_model: own constraints, see test_jts_kikuchi and test_tri_model_stage1
+    for L, A, S in itertools.product([k for k in CANONICAL if k not in ("kikuchi", "tri_model", "tri_scaffold")], (0.01, 0.05, 1.0), ("full", "part", "hyb")):  # kikuchi, tri_model, tri_scaffold: own constraints, see dedicated tests
         c = JTSConfig(learner=L, g_alpha=A, sampler=S)
         assert parse_tag(format_tag(c)) == c
 

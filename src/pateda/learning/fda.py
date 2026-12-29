@@ -173,6 +173,7 @@ import numpy as np
 from pateda.core.components import LearningMethod
 from pateda.core.models import FactorizedModel
 from pateda.learning.utils.marginal_prob import learn_fda_parameters
+from pateda.learning.utils.table_size import joint_table_size, split_variables_by_table_limit
 from pateda.learning.utils.weights import count_weights_from_p
 
 
@@ -247,7 +248,16 @@ class LearnFDA(LearningMethod):
         """
         # Get or create clique structure
         if self.cliques is not None:
-            cliques = self.cliques
+            raw_cliques = self.cliques
+            # Normalize ragged lists or 1D object arrays into a padded 2D array
+            if isinstance(raw_cliques, np.ndarray) and raw_cliques.ndim == 2 and raw_cliques.dtype != object:
+                cliques = raw_cliques.astype(float, copy=False)
+            else:
+                rows = [list(r) for r in raw_cliques]
+                max_len = max((len(r) for r in rows), default=0)
+                cliques = np.zeros((len(rows), max_len), dtype=float)
+                for idx, r in enumerate(rows):
+                    cliques[idx, : len(r)] = r
         else:
             # Create univariate structure (UMDA)
             # Each variable is independent: [0, 1, var_index]
@@ -256,8 +266,11 @@ class LearnFDA(LearningMethod):
             cliques[:, 1] = 1  # One new variable per clique
             cliques[:, 2] = np.arange(n_vars)  # Variable index
 
-        # Learn probability tables for each clique (optionally weighted by p)
+        # Enforce joint table size limit <= n_samples by splitting oversized cliques
         n_samples = population.shape[0]
+        cliques = self._enforce_table_size_limit(cliques, cardinality, n_samples)
+
+        # Learn probability tables for each clique (optionally weighted by p)
         alpha = params.get("alpha", self.alpha)
         weights = count_weights_from_p(params.get("p"), n_samples)
         tables = learn_fda_parameters(
@@ -272,3 +285,42 @@ class LearnFDA(LearningMethod):
         )
 
         return model
+
+    @staticmethod
+    def _enforce_table_size_limit(
+        cliques: np.ndarray,
+        cardinality: np.ndarray,
+        max_table_size: int,
+    ) -> np.ndarray:
+        """Split any clique row whose joint table size exceeds ``max_table_size``."""
+        new_rows = []
+        changed = False
+        for row in cliques:
+            n_overlap = int(row[0])
+            n_new = int(row[1])
+            overlap_vars = [int(v) for v in row[2 : 2 + n_overlap]]
+            new_vars = [int(v) for v in row[2 + n_overlap : 2 + n_overlap + n_new]]
+            all_vars = overlap_vars + new_vars
+            if joint_table_size(cardinality, all_vars) <= max_table_size:
+                new_rows.append([n_overlap, n_new] + all_vars)
+            else:
+                changed = True
+                # Split new variables into chunks respecting max_table_size
+                for chunk in split_variables_by_table_limit(new_vars, cardinality, max_table_size):
+                    chunk_list = [int(v) for v in chunk]
+                    # Keep as many overlap vars as fit under max_table_size
+                    kept_overlap = []
+                    cur_size = joint_table_size(cardinality, chunk_list)
+                    for ov in overlap_vars:
+                        ov_card = int(cardinality[ov])
+                        if cur_size * ov_card <= max_table_size:
+                            kept_overlap.append(ov)
+                            cur_size *= ov_card
+                    new_rows.append([len(kept_overlap), len(chunk_list)] + kept_overlap + chunk_list)
+        if not changed:
+            return cliques
+        max_len = max((len(r) for r in new_rows), default=3)
+        out = np.zeros((len(new_rows), max_len), dtype=float)
+        for idx, r in enumerate(new_rows):
+            out[idx, : len(r)] = r
+        return out
