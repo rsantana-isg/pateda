@@ -18,7 +18,6 @@
         ],
         "extra_compile_args": [
             "-O3",
-            "-march=native",
             "-fopenmp",
             "-fPIC"
         ],

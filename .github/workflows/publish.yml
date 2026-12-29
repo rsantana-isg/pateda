@@ -1,28 +1,66 @@
 name: Publish pateda to PyPI
 
-# Publishes the `pateda` package to PyPI whenever a version tag is pushed.
-#   git tag v0.1.0 && git push origin v0.1.0
+# Publishes the `pateda` package to PyPI whenever a version tag is pushed
+# (this includes creating a GitHub Release, which creates the tag):
+#   git tag v0.4.0 && git push origin v0.4.0
 #
-# The pateda package lives at the ROOT of this repo (pyproject.toml + src/).
+# Since 0.4.0 this single workflow builds the compiled manylinux wheels, the
+# sdist, and then uploads everything. The `publish` job runs only if every build
+# job succeeded (`needs:`), so a tag can never publish an incomplete release.
+# See .github/workflows/README_publish_change.md for the rationale and risks.
 #
 # Uses PyPI Trusted Publishing (OIDC): no API tokens are stored as secrets.
 # pateda depends on `bayes_nets`, which must already be on PyPI before this runs.
+#
+# Manual dry run (builds and uploads artifacts, never publishes):
+#   Actions -> "Publish pateda to PyPI" -> Run workflow
 
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 jobs:
-  build-and-publish:
-    name: Build and publish to PyPI
+  wheels:
+    name: wheels (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      # Portable manylinux wheels: no -march=native (setup.py), OpenMP runtime
+      # bundled by auditwheel. One wheel per interpreter (cp310-cp312) and
+      # architecture (x86_64, aarch64 — explicitly excludes 32-bit i686).
+      - name: Build wheels
+        uses: pypa/cibuildwheel@v2.21
+        env:
+          CIBW_ARCHS_LINUX: "${{ matrix.arch }}"
+          CIBW_BUILD: "cp310-manylinux* cp311-manylinux* cp312-manylinux*"
+          CIBW_SKIP: "*-musllinux_* *-manylinux_i686"
+          # Smoke test on every built wheel: all 10 extensions must load and the
+          # OpenMP/SLURM thread cap must be honoured. A failure here blocks publishing.
+          CIBW_TEST_COMMAND: >
+            python -c "import pateda, pateda._accelerated as a; s=a.get_acceleration_status(); assert all(s['modules'].values()), s; print(pateda.acceleration_summary())" &&
+            OMP_NUM_THREADS=1 python -c "from pateda._accelerated import c_mutual_info as m; assert m.c_get_num_threads(0)==1" &&
+            SLURM_CPUS_PER_TASK=1 python -c "from pateda._accelerated import c_mutual_info as m; assert m.c_get_num_threads(0)==1"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.arch }}
+          path: wheelhouse/*.whl
+
+  sdist:
+    name: sdist
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/pateda/
-    permissions:
-      id-token: write        # required for Trusted Publishing (OIDC)
-      contents: read
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -32,11 +70,73 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Build sdist and wheel
+      - name: Build sdist
         run: |
           python -m pip install --upgrade pip build twine
-          python -m build
+          python -m build --sdist
           python -m twine check dist/*
+          # the sdist must carry the extension sources, no compiled binaries, and no third-party data
+          tar tzf dist/*.tar.gz | grep -q "_accelerated/c_mutual_info.pyx"
+          ! tar tzf dist/*.tar.gz | grep -q "\.so$"
+          ! tar tzf dist/*.tar.gz | grep -qi "GNBG"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+
+  verify:
+    name: Verify distributions
+    needs: [wheels, sdist]
+    # Runs on both tag pushes AND manual workflow_dispatch dry runs so dry runs
+    # exercise artifact download, wheel count, twine check, and version checks.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download all built distributions
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Check distributions
+        run: |
+          ls -l dist
+          test "$(ls dist/*.whl | wc -l)" -eq 6   # 3 Pythons x 2 architectures
+          test "$(ls dist/*.tar.gz | wc -l)" -eq 1
+          python -m pip install --upgrade twine
+          python -m twine check dist/*
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            tag_ver="${GITHUB_REF#refs/tags/v}"
+            test -f "dist/pateda-${tag_ver}.tar.gz" || {
+              echo "Tag v${tag_ver} does not match built sdist:"
+              ls dist/*.tar.gz
+              exit 1
+            }
+          fi
+
+  publish:
+    name: Publish to PyPI
+    needs: [verify]
+    # never publish from a manual dry run, only from a version tag
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/pateda/
+    permissions:
+      id-token: write        # required for Trusted Publishing (OIDC)
+      contents: read
+    steps:
+      - name: Download all built distributions
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
@@ -49,4 +149,5 @@ jobs:
 #     Repository name   : pateda
 #     Workflow filename : publish.yml
 #     Environment name  : pypi
+# (unchanged: same workflow filename and environment as before)
 # ---------------------------------------------------------------------------

@@ -4,9 +4,10 @@ PATEDA - Python Algorithms for Estimation of Distribution Algorithms
 A Python port of MATEDA-3.0
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __author__ = "Roberto Santana (original MATEDA), Claude (Python port)"
 
+from pateda._accelerated import acceleration_summary
 from pateda.core.eda import EDA
 from pateda.core.components import EDAComponents
 from pateda.core.models import (
@@ -57,6 +58,8 @@ from pateda.algorithms.discrete import (
     BMDA,
     TreeEDA,
     TreeEDAR,
+    TreeEDAM,
+    IntFDA,
     MIMIC,
     PBIL,
     EBNA,
@@ -65,6 +68,7 @@ from pateda.algorithms.discrete import (
     EBNA_PC,
     BOA,
     HBOA,
+    PADA,
     HBOA_Light_A1,
     HBOA_Light_A2,
     HBOA_Light_A3,
@@ -111,8 +115,13 @@ from pateda.algorithms.discrete import (
     AffEDA,
     AffEDASparse,
     MKEDA,
+    MkRgEDA,
     MTED,
     MNFDA,
+    MNFDASparse,
+    MNFDAS,
+    MNFDASSparse,
+    MNFDAF,
     MNFDAR,
     MNFDAP,
     MNFDAG,
@@ -133,8 +142,10 @@ from pateda.algorithms.discrete import (
 from pateda.algorithms.continuous import (
     GaussianUMDA,
     GaussianEDA,
+    GaussianFull,
     MixtureGaussianEDA,
     GMRFEDA,
+    GaussianNetworkEDA,
     VineEDA,
     CVineEDA,
     RVineEDA,
@@ -180,6 +191,8 @@ __all__ = [
     "BMDA",
     "TreeEDA",
     "TreeEDAR",
+    "TreeEDAM",
+    "IntFDA",
     "MIMIC",
     "PBIL",
     "EBNA",
@@ -188,6 +201,7 @@ __all__ = [
     "EBNA_PC",
     "BOA",
     "HBOA",
+    "PADA",
     "HBOA_Light_A1",
     "HBOA_Light_A2",
     "HBOA_Light_A3",
@@ -214,8 +228,13 @@ __all__ = [
     "AffEDA",
     "AffEDASparse",
     "MKEDA",
+    "MkRgEDA",
     "MTED",
     "MNFDA",
+    "MNFDASparse",
+    "MNFDAS",
+    "MNFDASSparse",
+    "MNFDAF",
     "MNFDAR",
     "MNFDAP",
     "MNFDAG",
@@ -234,8 +253,10 @@ __all__ = [
     # Continuous algorithms
     "GaussianUMDA",
     "GaussianEDA",
+    "GaussianFull",
     "MixtureGaussianEDA",
     "GMRFEDA",
+    "GaussianNetworkEDA",
     "VineEDA",
     "CVineEDA",
     "RVineEDA",

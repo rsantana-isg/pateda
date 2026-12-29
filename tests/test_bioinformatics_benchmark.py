@@ -60,6 +60,7 @@ def test_hp3d_objective_matches_eval():
 # --------------------------------------------------------------------------- #
 # Functional model protein
 # --------------------------------------------------------------------------- #
+@pytest.mark.external
 def test_functional_dataset_and_optimum():
     assert functional_hp_count() == 15575
     fi = functional_hp_instance(0)
@@ -68,6 +69,9 @@ def test_functional_dataset_and_optimum():
     assert fi.optimum == 19.0                 # = |field2| for the first record
     prob, opt = load_functional_hp_instance(0)
     assert prob.cardinality == 3 and prob.n_vars == 25 and opt == 19.0
+
+
+@pytest.mark.external
 
 
 def test_functional_energy_weights_all_contacts():
@@ -112,6 +116,7 @@ def test_repair_method_infers_dimension_from_cardinality():
 # --------------------------------------------------------------------------- #
 # RNA design (representation always; fitness requires ViennaRNA)
 # --------------------------------------------------------------------------- #
+@pytest.mark.external
 def test_rna_reduced_representation_no_vienna():
     targets = load_eterna_targets()
     assert len(targets) == 100
@@ -120,6 +125,9 @@ def test_rna_reduced_representation_no_vienna():
     assert set(np.unique(prob.cardinalities)).issubset({4, 6, 16, 64})
     seq = prob.decode(np.zeros(prob.n_variables, dtype=int))
     assert len(seq) == len(targets[0][1]) and set(seq) <= set("ACGU")
+
+
+@pytest.mark.external
 
 
 def test_rna_fitness_and_solve_hairpin():

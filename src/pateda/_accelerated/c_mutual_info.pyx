@@ -14,6 +14,35 @@ import numpy as np
 # Ensure numpy C-API is initialized
 cnp.import_array()
 
+import os as _os
+
+
+def _resolve_num_threads(int requested):
+    """Resolve the OpenMP thread count.
+
+    ``requested > 0`` is honoured verbatim.  With ``requested <= 0`` the
+    smallest of ``OMP_NUM_THREADS`` and ``SLURM_CPUS_PER_TASK`` (when set to a
+    positive integer) is used, so jobs under SLURM never oversubscribe their
+    allocation; otherwise ``omp_get_max_threads()``.
+    """
+    cdef int nt
+    if requested > 0:
+        return requested
+    caps = []
+    for var in ("OMP_NUM_THREADS", "SLURM_CPUS_PER_TASK"):
+        raw = _os.environ.get(var, "").split(",")[0].strip()
+        if raw.isdigit() and int(raw) > 0:
+            caps.append(int(raw))
+    if caps:
+        return min(caps)
+    nt = openmp.omp_get_max_threads()
+    return nt if nt > 0 else 1
+
+
+def c_get_num_threads(int requested=0):
+    """Return the thread count the kernels would use for ``num_threads=requested``."""
+    return _resolve_num_threads(requested)
+
 
 cdef inline double compute_c_pairwise_mi(
     const int64_t[:, ::1] population,
@@ -129,7 +158,7 @@ def c_compute_mutual_information_matrix(
     population : 2D int64 contiguous memoryview of shape (n_samples, n_vars)
     cardinality : 1D int64 contiguous memoryview of shape (n_vars,)
     weights : 1D float64 contiguous memoryview of shape (n_samples,) (normalized)
-    num_threads : int, optional (0 uses default OpenMP threads)
+    num_threads : int, optional (0: min of OMP_NUM_THREADS / SLURM_CPUS_PER_TASK, else all)
 
     Returns
     -------
@@ -146,6 +175,8 @@ def c_compute_mutual_information_matrix(
 
     if n_vars < 2:
         return mi_matrix
+
+    num_threads = _resolve_num_threads(num_threads)
 
     with nogil:
         # Each thread owns row i exclusively for columns j > i (no write conflicts)
@@ -345,8 +376,7 @@ def c_compute_smoothed_mi_matrix(
                     H[i] -= p * log(p)
                     L[i] += log(p)
 
-    if nt <= 0:
-        nt = openmp.omp_get_max_threads()
+    nt = _resolve_num_threads(nt)
 
     with nogil, parallel(num_threads=nt):
         cells = <_Cell*>malloc((m if m > 0 else 1) * sizeof(_Cell))

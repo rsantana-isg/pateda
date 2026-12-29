@@ -1,0 +1,4 @@
+include LICENSE README.md CHANGELOG.md
+recursive-include src/pateda/_accelerated *.pyx *.pxd *.c *.h
+recursive-exclude src/pateda/_accelerated *.so *.pyd
+global-exclude *.py[cod] __pycache__ *.so

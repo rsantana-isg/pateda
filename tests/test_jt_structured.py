@@ -75,6 +75,9 @@ def test_hiff_interaction_matrix():
             assert R[i, j] == expected, f"Mismatch at ({i}, {j})"
 
 
+@pytest.mark.external
+
+
 def test_ising_interaction_matrix():
     prob = create_ising_problem(length=16, seed=0)
     R = prob.interaction_matrix

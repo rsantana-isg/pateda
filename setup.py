@@ -15,15 +15,23 @@ except ImportError:
 extra_compile_args = []
 extra_link_args = []
 
+# ``-march=native`` produces binaries that raise SIGILL on CPUs older than the
+# build machine, so it is strictly opt-in for local source builds:
+#     PATEDA_NATIVE_ARCH=1 pip install -e .
+# Wheels and default builds use portable code generation.
+_native = ["-march=native"] if os.environ.get("PATEDA_NATIVE_ARCH", "0") == "1" else []
+
 if sys.platform.startswith("win"):
     extra_compile_args = ["/O2", "/openmp"]
     extra_link_args = []
 elif sys.platform.startswith("darwin"):
-    extra_compile_args = ["-O3", "-march=native"]
+    # Apple clang has no OpenMP by default; the extensions use prange only
+    # when OpenMP is available at build time.
+    extra_compile_args = ["-O3"] + _native
     extra_link_args = []
 else:
     # Linux (GCC / Clang)
-    extra_compile_args = ["-O3", "-march=native", "-fopenmp", "-fPIC"]
+    extra_compile_args = ["-O3", "-fopenmp", "-fPIC"] + _native
     extra_link_args = ["-fopenmp"]
 
 

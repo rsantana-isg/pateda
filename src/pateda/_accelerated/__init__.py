@@ -90,6 +90,43 @@ CYTHON_AVAILABLE: bool = any(
 )
 
 
+_FALLBACK_WARNED: bool = False
+
+
+def warn_python_fallback(name: str = "") -> None:
+    """Emit a one-time ``UserWarning`` the first time a pure-Python fallback runs.
+
+    Silence with ``PATEDA_SILENCE_C_EXT_WARNING=1``.  Not emitted when the
+    extensions were disabled on purpose (``PATEDA_DISABLE_C_EXT=1`` or
+    :func:`set_cython_acceleration`).
+    """
+    global _FALLBACK_WARNED
+    if _FALLBACK_WARNED or not ACCELERATION_ENABLED:
+        return
+    if os.environ.get("PATEDA_SILENCE_C_EXT_WARNING", "0") == "1":
+        return
+    _FALLBACK_WARNED = True
+    import warnings
+    warnings.warn(
+        "pateda compiled extensions are not available"
+        + (f" ({name})" if name else "")
+        + "; using slower pure-Python fallbacks (10-100x slower on large problems). "
+        "Install a pateda wheel built for your platform or build from source. "
+        "Silence with PATEDA_SILENCE_C_EXT_WARNING=1.",
+        UserWarning,
+        stacklevel=3,
+    )
+
+
+def _avail(module, name: str) -> bool:
+    if not ACCELERATION_ENABLED:
+        return False
+    if module is None:
+        warn_python_fallback(name)
+        return False
+    return True
+
+
 def has_cython() -> bool:
     """Return True if Cython compiled extensions are available and enabled."""
     return CYTHON_AVAILABLE and ACCELERATION_ENABLED
@@ -103,52 +140,52 @@ def set_cython_acceleration(enabled: bool = True) -> None:
 
 def has_c_mutual_info() -> bool:
     """Return True if c_mutual_info is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_mutual_info is not None
+    return _avail(c_mutual_info, "c_mutual_info")
 
 
 def has_c_marginal_prob() -> bool:
     """Return True if c_marginal_prob is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_marginal_prob is not None
+    return _avail(c_marginal_prob, "c_marginal_prob")
 
 
 def has_c_gibbs() -> bool:
     """Return True if c_gibbs is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_gibbs is not None
+    return _avail(c_gibbs, "c_gibbs")
 
 
 def has_c_fda_sampling() -> bool:
     """Return True if c_fda_sampling is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_fda_sampling is not None
+    return _avail(c_fda_sampling, "c_fda_sampling")
 
 
 def has_c_pareto() -> bool:
     """Return True if c_pareto is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_pareto is not None
+    return _avail(c_pareto, "c_pareto")
 
 
 def has_c_tournament() -> bool:
     """Return True if c_tournament is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_tournament is not None
+    return _avail(c_tournament, "c_tournament")
 
 
 def has_c_local_search() -> bool:
     """Return True if c_local_search is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_local_search is not None
+    return _avail(c_local_search, "c_local_search")
 
 
 def has_c_problems() -> bool:
     """Return True if c_problems is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_problems is not None
+    return _avail(c_problems, "c_problems")
 
 
 def has_c_ktree() -> bool:
     """Return True if c_ktree is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_ktree is not None
+    return _avail(c_ktree, "c_ktree")
 
 
 def has_c_variable_interaction() -> bool:
     """Return True if c_variable_interaction is compiled, loaded, and enabled."""
-    return ACCELERATION_ENABLED and c_variable_interaction is not None
+    return _avail(c_variable_interaction, "c_variable_interaction")
 
 
 def get_acceleration_status() -> Dict[str, Any]:
@@ -169,3 +206,17 @@ def get_acceleration_status() -> Dict[str, Any]:
             "c_variable_interaction": c_variable_interaction is not None,
         },
     }
+
+
+def acceleration_summary() -> str:
+    """Human-readable one-block summary of the compiled-extension state."""
+    st = get_acceleration_status()
+    mods = st["modules"]
+    n_ok = sum(mods.values())
+    lines = [
+        f"pateda acceleration: enabled={st['enabled']}  "
+        f"modules loaded={n_ok}/{len(mods)}"
+    ]
+    for name, ok in mods.items():
+        lines.append(f"  {name:<24s} {'compiled' if ok else 'pure-Python fallback'}")
+    return "\n".join(lines)

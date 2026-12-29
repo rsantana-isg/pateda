@@ -105,6 +105,9 @@ def test_linkage_tree_ktree_construction():
     assert len(candidate_parents) == n
 
 
+@pytest.mark.external
+
+
 def test_active_probe_tracker():
     prob = get_p3_problem("Ising", 16)
     tracker = ActiveProbeTracker(prob.eval_fn, n_vars=16, eval_budget=50)

@@ -50,6 +50,7 @@ def test_cython_accelerations_active():
     ("Ising", 16, 0),
     ("MAX3SAT", 20, 0),
 ])
+@pytest.mark.external
 def test_p3_benchmark_problems_evaluation(prob_name, length, seed):
     """Test problem initialization, evaluation shapes, bounds, and optimal solutions."""
     prob = get_p3_problem(prob_name, length=length, seed=seed)
@@ -98,6 +99,9 @@ def test_budget_tracking_evaluator():
     assert tracker.reached_target is True
     assert tracker.best_fitness == 1.0
     assert tracker.evals_to_best == 21
+
+
+@pytest.mark.external
 
 
 def test_external_p3_solver_run():
@@ -202,6 +206,9 @@ def test_weighting_modes():
         weighting="uniform",
     )
     assert res_unif["weighting"] == "uniform"
+
+
+@pytest.mark.external
 
 
 def test_run_p3_eda_comparison_cli(tmp_path):

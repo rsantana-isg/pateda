@@ -1,0 +1,74 @@
+name: Tests
+
+# Compatibility matrix: supported Pythons x NumPy 1.x/2.x x compiled/pure-Python,
+# plus a job that pins the minimum supported bayes_nets.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    name: py${{ matrix.python }} numpy${{ matrix.numpy }} ${{ matrix.ext }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
+        numpy: ["1", "2"]
+        ext: [compiled, pure]
+        exclude:
+          # Keep the matrix compact: 3.12 + numpy 1.x is already covered by the compiled job.
+          - python: "3.12"
+            numpy: "1"
+            ext: pure
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        env:
+          PATEDA_NO_BUILD_EXT: ${{ matrix.ext == 'pure' && '1' || '0' }}
+        run: |
+          python -m pip install --upgrade pip "setuptools>=77.0.3" wheel cython pytest
+          if [ "${{ matrix.numpy }}" = "1" ]; then
+            echo "numpy>=1.21,<2" > /tmp/numpy-constraints.txt
+          else
+            echo "numpy>=2,<3" > /tmp/numpy-constraints.txt
+          fi
+          python -m pip install -c /tmp/numpy-constraints.txt -r /tmp/numpy-constraints.txt
+          python -m pip install --no-build-isolation -c /tmp/numpy-constraints.txt -e .
+      - name: Check NumPy version and acceleration state
+        env:
+          PATEDA_DISABLE_C_EXT: ${{ matrix.ext == 'pure' && '1' || '0' }}
+          PATEDA_SILENCE_C_EXT_WARNING: "1"
+        run: |
+          python -c "import numpy as np; assert np.__version__.startswith('${{ matrix.numpy }}.'), np.__version__; print('numpy', np.__version__)"
+          python -c "import pateda; print(pateda.acceleration_summary())"
+          if [ "${{ matrix.ext }}" = "compiled" ]; then
+            python -c "from pateda._accelerated import get_acceleration_status as g; s=g(); assert all(s['modules'].values()), s"
+          else
+            python -c "from pateda._accelerated import get_acceleration_status as g; s=g(); assert not any(s['modules'].values()), s"
+          fi
+      - name: Test
+        env:
+          PATEDA_DISABLE_C_EXT: ${{ matrix.ext == 'pure' && '1' || '0' }}
+          PATEDA_SILENCE_C_EXT_WARNING: "1"
+        run: python -m pytest tests -q
+
+  min-bayes-nets:
+    name: minimum bayes_nets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          python -m pip install --upgrade pip "setuptools>=77.0.3" wheel cython pytest
+          python -m pip install "bayes_nets==0.2.0"
+          python -m pip install "numpy>=2.0" scipy pandas networkx scikit-learn matplotlib seaborn typing-extensions
+          python -m pip install --no-build-isolation --no-deps -e .
+          python -c "import importlib.metadata as m; assert m.version('bayes_nets') == '0.2.0'"
+      - run: python -m pytest tests/test_bn_edas_bayes_nets.py tests/test_discrete_eda.py -q

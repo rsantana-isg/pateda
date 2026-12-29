@@ -18,7 +18,6 @@
         ],
         "extra_compile_args": [
             "-O3",
-            "-march=native",
             "-fopenmp",
             "-fPIC"
         ],
@@ -31,7 +30,7 @@
         ],
         "name": "pateda._accelerated.c_ktree",
         "sources": [
-            "/home/roberto/Dropbox/Pending_Papers/N33_PATEDA/github/pateda/src/pateda/_accelerated/c_ktree.pyx"
+            "src/pateda/_accelerated/c_ktree.pyx"
         ]
     },
     "module_name": "pateda._accelerated.c_ktree"
@@ -20521,7 +20520,7 @@ PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-PyDoc_STRVAR(__pyx_doc_6pateda_12_accelerated_7c_ktree_c_build_mi_ktree, "\n    Cython acceleration of build_mi_ktree.\n\n    Builds an MI-guided k-tree scaffold: introduces variables high-MI-degree\n    first, and attaches each new variable to the existing k-clique with which\n    it shares the most mutual information.\n\n    Parameters\n    ----------\n    mi : 2D float64 array of pairwise mutual information (n, n)\n    k_in : Treewidth / clique size parameter\n\n    Returns\n    -------\n    ktree : 2D int64 adjacency matrix (n, n)\n    order : 1D int64 array of introduction order\n    candidate_parents : dict mapping int -> list of parent indices\n    ");
+PyDoc_STRVAR(__pyx_doc_6pateda_12_accelerated_7c_ktree_c_build_mi_ktree, "c_build_mi_ktree(const double[:, ::1] mi, int64_t k_in)\n\nCython acceleration of build_mi_ktree.\n\nBuilds an MI-guided k-tree scaffold: introduces variables high-MI-degree\nfirst, and attaches each new variable to the existing k-clique with which\nit shares the most mutual information.\n\nParameters\n----------\nmi : 2D float64 array of pairwise mutual information (n, n)\nk_in : Treewidth / clique size parameter\n\nReturns\n-------\nktree : 2D int64 adjacency matrix (n, n)\norder : 1D int64 array of introduction order\ncandidate_parents : dict mapping int -> list of parent indices");
 static PyMethodDef __pyx_mdef_6pateda_12_accelerated_7c_ktree_1c_build_mi_ktree = {"c_build_mi_ktree", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6pateda_12_accelerated_7c_ktree_1c_build_mi_ktree, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_6pateda_12_accelerated_7c_ktree_c_build_mi_ktree};
 static PyObject *__pyx_pw_6pateda_12_accelerated_7c_ktree_1c_build_mi_ktree(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
@@ -22235,7 +22234,7 @@ PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-PyDoc_STRVAR(__pyx_doc_6pateda_12_accelerated_7c_ktree_2c_create_tree_structure, "\n    Accelerated Prim\047s Chow-Liu maximum spanning tree structure learning.\n\n    Parameters\n    ----------\n    mi_matrix : 2D float64 array of symmetric mutual information values\n    shuffle : 1D int64 array permutation to break ties fairly\n    mi_threshold : Minimum mutual information threshold for edges\n\n    Returns\n    -------\n    cliques : 2D int64 array of shape (n_vars, 4)\n    ");
+PyDoc_STRVAR(__pyx_doc_6pateda_12_accelerated_7c_ktree_2c_create_tree_structure, "c_create_tree_structure(const double[:, ::1] mi_matrix, const int64_t[::1] shuffle, double mi_threshold)\n\nAccelerated Prim\047s Chow-Liu maximum spanning tree structure learning.\n\nParameters\n----------\nmi_matrix : 2D float64 array of symmetric mutual information values\nshuffle : 1D int64 array permutation to break ties fairly\nmi_threshold : Minimum mutual information threshold for edges\n\nReturns\n-------\ncliques : 2D int64 array of shape (n_vars, 4)");
 static PyMethodDef __pyx_mdef_6pateda_12_accelerated_7c_ktree_3c_create_tree_structure = {"c_create_tree_structure", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6pateda_12_accelerated_7c_ktree_3c_create_tree_structure, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_6pateda_12_accelerated_7c_ktree_2c_create_tree_structure};
 static PyObject *__pyx_pw_6pateda_12_accelerated_7c_ktree_3c_create_tree_structure(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL

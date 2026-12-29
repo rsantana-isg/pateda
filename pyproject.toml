@@ -1,5 +1,8 @@
 [build-system]
-requires = ["setuptools>=68", "wheel", "Cython>=3.0.0", "numpy>=1.21"]
+# setuptools>=77.0.3 is required for PEP 639 (license / license-files).
+# Building wheels against numpy>=2.0 produces binaries ABI-compatible with
+# both NumPy 1.x and NumPy 2.x at runtime.
+requires = ["setuptools>=77.0.3", "wheel", "Cython>=3.0.0", "numpy>=2.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -22,12 +25,11 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.21",
     "scipy>=1.7",
@@ -87,11 +89,17 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-v"
+# external: needs third-party binaries/datasets that are not in the repo/wheel
+# slow:     benchmark gates and long-running regression tests
+addopts = "-v -m 'not external and not slow'"
+markers = [
+    "external: requires external binaries or datasets (P3, GOMEA, protein data)",
+    "slow: long-running benchmark gate or regression test",
+]
 
 [tool.ruff]
 line-length = 99
-target-version = "py39"
+target-version = "py310"
 
 [tool.mypy]
 python_version = "3.11"
