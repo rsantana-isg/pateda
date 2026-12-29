@@ -213,7 +213,7 @@ def test_p6_fit_is_scale_invariant_and_variance_sane():
     # posterior variance: unseen/rare corner is more uncertain than the mean of the training rows
     var_train = np.einsum("ij,jk,ik->i", Phi, inv1, Phi).mean()
     far = o._features(np.ones((1, 8)), pairs)
-    var_far = float(far @ inv1 @ far.T)
+    var_far = float((far @ inv1 @ far.T).item())
     assert var_far >= 0 and var_train >= 0
 
 
