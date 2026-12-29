@@ -177,12 +177,12 @@ The internal module tree is:
 The \texttt{examples/} directory contains runnable scripts for all major algorithm families.  For example:
 
 \begin{lstlisting}[language=bash]
-%cd packages/pateda/examples
-python3 examples/umda_onemax.py
-python3 examples/ebna_deceptive.py
-python3 examples/gaussian_umda_sphere.py
-python3 examples/tree_eda_ising.py
-python3 examples/multiobjective_approaches_demo.py
+% run from the repository root (the folder containing examples/)
+python3 examples/01_getting_started/umda_onemax.py
+python3 examples/02_discrete_single_objective/bayesian_networks/ebna_deceptive.py
+python3 examples/01_getting_started/gaussian_umda_sphere.py
+python3 examples/02_discrete_single_objective/trees_and_forests/tree_eda_ising.py
+python3 examples/04_multi_objective/multiobjective_approaches_demo.py
 \end{lstlisting}
 
 %% ============================================================
@@ -440,6 +440,26 @@ variables and collapse diversity. Add-one smoothing keeps every value reachable
 while barely perturbing well-supported estimates; users who want pure
 maximum-likelihood tables can still pass \texttt{alpha=0.0}.
 
+\paragraph{The meaning of \texttt{alpha} depends on the algorithm family.}
+The same name is used for four different quantities; passing the value of one
+family to another is a common source of silently wrong runs.
+\begin{center}
+\small
+\begin{tabular}{lp{8.2cm}}
+\toprule
+\textbf{Family} & \textbf{Meaning of \texttt{alpha}} \\
+\midrule
+UMDA, trees, FDA, EBNA/BOA, CUMDA/CFDA & Laplace (add-$\alpha$) pseudo-count added to every cell of the probability tables (default 1.0) \\
+PBIL & \emph{Learning rate} of the probability-vector update, $P \leftarrow (1-\alpha)P + \alpha\hat P$ (default 0.5). Prefer the new name \texttt{learning\_rate}; \texttt{alpha=1} makes PBIL identical to UMDA \\
+MN-FDAg, MN-FDAg\_r, MN-EDAg & \emph{Significance level} of the $G$-test on pairwise mutual information (default 0.05), not a smoothing constant \\
+Mixtures / Dirichlet-prior learners & Concentration parameter of the Dirichlet prior on the component weights or tables \\
+\bottomrule
+\end{tabular}
+\end{center}
+For trees, the effective pseudo-count of the clique tables is
+$\max(\texttt{alpha}, \texttt{min\_smooth})$ with \texttt{min\_smooth}~$=1.0$ by
+default; for large-$n$ problems use \texttt{alpha=0.01, min\_smooth=0.0}.
+
 \vspace{0.5em}
 
 Table~\ref{tab:discrete_algs} summarizes the discrete algorithm classes. While some important components are pre-defined in these plug-and-play algorithm classes (e.g., truncation selection), other components can be specified fand different classes of plug-and-play algorithms can be easily defined due to the modular design. 
@@ -488,6 +508,11 @@ Table~\ref{tab:discrete_algs} summarizes the discrete algorithm classes. While s
 \texttt{PCBN\_EDA} & PCBN-EDA & BN-EDA with bounded-order constraint-based (PC-Stable) learning \citep{Colombo_and_Maathuis:2014} \\
 \texttt{HSARTRE\_EDA} & HSARTRE-EDA & SARTRE-EDA with decision-graph local structure and niching \citep{Pelikan:2005} \\
 \texttt{HBINOTEARS\_EDA} & HBINOTEARS-EDA & BINOTEARS-EDA with decision-graph local structure and niching; binary only \citep{Pelikan:2005} \\
+\texttt{MNEDA} & MN-EDA & Markov network EDA with Kikuchi approximations, Gibbs sampling \citep{Santana:2005} \\
+\texttt{MixKikuchiEDA} & MixKikuchi-EDA & Mixture of Kikuchi approximations learned with a Kikuchi-EM algorithm \citep{Santana_et_al:2006mk} \\
+\texttt{JTSEDA} & JTS & Junction-tree-structured EDA built by \texttt{build\_jts} from a \texttt{JTSConfig} (scaffold, clique sampler, MPC bridge) \\
+\texttt{ModelLessEDA} & ModelLess-EDA & No probabilistic model: selection, random mutation and local search \\
+\texttt{POMOptimizer} & POM & Probe-Optimize-Model: probes the landscape and fits a model to the probe results (\texttt{pateda.pom}) \\
 \texttt{CUMDA} & CUMDA & Unitation-constrained UMDA \citep{Santana_and_Ochoa:1999b} \\
 \texttt{CFDA} & CFDA & Unitation-constrained FDA \citep{Santana_et_al:2001c} \\
 \bottomrule
@@ -510,7 +535,7 @@ Table~\ref{tab:continuous_algs} summarizes the continuous algorithm classes.
 \midrule
 \texttt{GaussianUMDA} & G-UMDA & Univariate Gaussian marginals \citep{Larranhaga_et_al:1999,Larranhaga_et_al:2000} \\
 \texttt{GaussianFull}  & G-Full & Full multivariate Gaussian \citep{Larranhaga_et_al:2000,Bosman_and_Thierens:2000} \\
-\texttt{GaussianNetworkEDA} & G-Net & Gaussian network (GMRF) EDA \\
+\texttt{GaussianNetworkEDA} & G-Net & Gaussian network (GMRF) EDA; alias \texttt{GMRFEDA} \\
 \texttt{MixtureGaussianEDA} & MGaussian & Mixture of Gaussians \citep{Bosman_and_Thierens:2002} \\
 \bottomrule
 \end{tabular}
@@ -603,9 +628,9 @@ frequency in the selected population (with optional Laplace smoothing $\alpha$).
     Learning: \texttt{LearnUMDA}. Sampling: \texttt{SampleFDA}.
 
   \item[PBIL] \citep{Baluja:1994}.
-    Population-based incremental learning.  Maintains a running estimate of the marginals updated with learning rate $\alpha$:
-    $P^{(t+1)}(x_i) = (1 - \alpha)\,P^{(t)}(x_i) + \alpha\,\hat{P}(x_i)$.
-    With $\alpha = 1$ PBIL reduces to UMDA.
+    Population-based incremental learning.  Maintains a running estimate of the marginals updated with learning rate $\lambda$ (argument \texttt{learning\_rate}; the legacy name \texttt{alpha} is still accepted):
+    $P^{(t+1)}(x_i) = (1 - \lambda)\,P^{(t)}(x_i) + \lambda\,\hat{P}(x_i)$.
+    With $\lambda = 1$ PBIL reduces to UMDA; do \emph{not} pass the Laplace value \texttt{alpha=1.0} used by the other classes.
     Learning: \texttt{LearnPBIL}. Sampling: \texttt{SampleFDA}.
 
   \item[MIMIC] \citep{DeBonet_et_al:1996}.
@@ -637,6 +662,18 @@ Tree-structured models represent pairwise variable dependencies using a maximum-
     Column $i$ of \texttt{PopulValues} lists the indices of the selected vectors ordered by the value of $X_i$, and \texttt{ParentIndices} records, for each value, the boundaries of the corresponding block, so that ``pick a selected vector whose parent equals $v$'' is an $O(1)$ operation.
     Sampling copies genes from donor vectors along the tree: the root is copied from a random selected vector, and each child $X_j$ is copied from a random selected vector whose parent $X_i$ matches the value already assigned.  This reproduces the empirical tree distribution $p(x)=p(x_{root})\prod_i p(x_i\mid x_{pa(i)})$ \emph{exactly}, but needs only $O(N\cdot n + c\cdot n)$ memory instead of the $O(c^2\cdot n)$ of a table-based tree, which is what makes it practical when $c$ is large.
     Learning: \texttt{LearnIntFDA}. Sampling: \texttt{SampleIntFDA}.
+
+    \emph{When to use it.}  A tabular \texttt{TreeEDA} estimates each
+    $P(X_j\mid X_i)$ from $N$ selected vectors, but the table has $c^2$ cells.
+    For $c\ge 100$ almost every cell is empty or has a single observation, the
+    Laplace smoothing then dominates, and the learned tree washes out to
+    (nearly) uniform conditionals; the signal in the data is lost.
+    \texttt{IntFDA} never builds those tables and reuses observed value
+    \emph{pairs}, so it is the model of choice for $c\ge 100$.  Because it can
+    only re-combine values that exist in the selected population, it cannot
+    create new ones: use it together with \texttt{RandomResetMutation}
+    (rate 0.1--0.2) or a \texttt{novelty\_prob} $>0$, otherwise the value pool
+    shrinks every generation and the search stalls.
 
   \item[BMDA] \citep{Pelikan_and_Muhlenbein:1999}
     Bivariate marginal distribution algorithm.  Detects pairwise dependencies with chi-square tests and builds a forest of bivariate conditionals.
@@ -1216,7 +1253,7 @@ local = ScipyLocalSearch(method="L-BFGS-B", max_iter=100, max_fun_evals=200)
 \end{lstlisting}
 
 A worked comparison of several \texttt{scipy} methods inside a Gaussian EDA on
-Rastrigin is provided in \texttt{examples/continuous\_memetic\_eda.py}, where
+Rastrigin is provided in \texttt{examples/05\_components/local\_search/continuous\_memetic\_eda.py}, where
 Powell's method drives the EDA to the global optimum that the plain EDA does not
 reach.
 
@@ -1861,14 +1898,14 @@ structure to \texttt{FDA}:
 import numpy as np
 from pateda import FDA
 
-# Fixed Markov-chain structure for a 10-variable problem
+# Fixed Markov-chain structure for a 10-variable problem.
+# Row format: [n_overlap, n_new, overlap vars..., new vars...] (0-based).
 n = 10
-cliques = np.array([
-    [0, 1, 0],       # factor 1: only X_1
-    [1, 1, 0, 1],    # factor 2: X_1 | X_2
-    [1, 1, 1, 2],    # factor 3: X_2 | X_3
-    # ... etc.
-])
+rows = [[0, 1, 0]]                                  # factor 1: P(X_0)
+rows += [[1, 1, i - 1, i] for i in range(1, n)]     # factor i+1: P(X_i | X_{i-1})
+width = max(len(r) for r in rows)
+# Rows have different lengths, so pad them with -1 to get a rectangular array
+cliques = np.array([r + [-1] * (width - len(r)) for r in rows])
 
 alg = FDA(n_vars=n, cardinality=2,
           fitness_func=my_func,
@@ -1892,14 +1929,19 @@ biologically or physically plausible interactions.
 
 \subsection{Biased Initialization}
 
-\texttt{BiasInit} seeds the initial population with variable-wise biases.
-For example, if domain knowledge indicates that variable $X_5$ is likely to
+\texttt{ProbabilisticInit} seeds the initial population from a per-variable prior
+distribution (\texttt{BiasInit} is the binary special case with a single, global
+probability $p$ of generating a 1, passed as \texttt{seed(..., p=0.8)}).
+For example, if domain knowledge indicates that variable $X_{21}$ is likely to
 take value 1 in good solutions, a higher prior probability can be assigned:
 
 \begin{lstlisting}
-from pateda.seeding.bias_init import BiasInit
+import numpy as np
+from pateda.seeding import ProbabilisticInit
 
-seeder = BiasInit(probs=np.array([0.5]*20 + [0.9]))
+# one probability vector [P(X_i=0), P(X_i=1)] per variable
+probs = [np.array([0.5, 0.5])] * 20 + [np.array([0.1, 0.9])]
+seeder = ProbabilisticInit(probs)
 # Variable 21 is initialized with P(X=1) = 0.9
 \end{lstlisting}
 
