@@ -76,11 +76,15 @@ _PIN_THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"
 def _pin_worker_threads() -> None:
     """Limit a worker process to one BLAS/OpenMP thread, so ``n_jobs`` concurrent
     pipelines do not each spawn ``n_cpus`` threads (oversubscription).  The pateda OpenMP
-    kernels read ``OMP_NUM_THREADS`` on every call; already-initialized BLAS pools are
+    kernels read ``OMP_NUM_THREADS`` once per process (cache reset below); already-initialized BLAS pools are
     capped through ``threadpoolctl`` when it is installed."""
     import os
     for var in _PIN_THREAD_VARS:
         os.environ[var] = "1"
+    # the compiled kernels cache the environment cap per process (a forked worker
+    # inherits the parent's cached value), so drop it after changing the variables
+    from pateda._accelerated._threads import reset_thread_cache
+    reset_thread_cache()
     try:                                           # optional
         from threadpoolctl import threadpool_limits
         threadpool_limits(limits=1)

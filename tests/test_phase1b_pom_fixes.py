@@ -73,7 +73,12 @@ def test_store_last_signed_same_from_any_corner():
 
 
 def test_thread_resolution_respects_slurm_and_omp(monkeypatch):
-    from pateda._accelerated._threads import resolve_num_threads as r
+    from pateda._accelerated._threads import resolve_num_threads, reset_thread_cache
+
+    def r(n):
+        reset_thread_cache()   # the env cap is cached per process
+        return resolve_num_threads(n)
+
     monkeypatch.delenv("OMP_NUM_THREADS", raising=False)
     monkeypatch.delenv("SLURM_CPUS_PER_TASK", raising=False)
     assert r(0) == 0 and r(3) == 3
@@ -83,6 +88,30 @@ def test_thread_resolution_respects_slurm_and_omp(monkeypatch):
     assert r(0) == 1
     monkeypatch.setenv("OMP_NUM_THREADS", "garbage")
     assert r(0) == 2
+    reset_thread_cache()
+
+
+def test_thread_resolution_is_cached_until_reset(monkeypatch):
+    from pateda._accelerated import _threads
+    monkeypatch.setenv("OMP_NUM_THREADS", "3")
+    _threads.reset_thread_cache()
+    assert _threads.resolve_num_threads(0) == 3
+    monkeypatch.setenv("OMP_NUM_THREADS", "1")
+    assert _threads.resolve_num_threads(0) == 3          # cached: env not re-read
+    _threads.reset_thread_cache()
+    assert _threads.resolve_num_threads(0) == 1
+    _threads.reset_thread_cache()
+
+
+def test_worker_pinning_resets_thread_cache(monkeypatch):
+    from pateda._accelerated import _threads
+    from pateda.pipelines.meta_optimizer import _pin_worker_threads
+    monkeypatch.setenv("OMP_NUM_THREADS", "8")
+    _threads.reset_thread_cache()
+    assert _threads.resolve_num_threads(0) == 8
+    _pin_worker_threads()
+    assert _threads.resolve_num_threads(0) == 1
+    _threads.reset_thread_cache()
 
 
 def test_c_marginal_prob_resolves_threads_once(monkeypatch):
