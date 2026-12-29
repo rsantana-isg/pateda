@@ -4,8 +4,9 @@ name: Publish pateda to PyPI
 # (this includes creating a GitHub Release, which creates the tag):
 #   git tag v0.4.0 && git push origin v0.4.0
 #
-# Since 0.4.0 this single workflow builds the compiled manylinux wheels, the
-# sdist, and then uploads everything. The `publish` job runs only if every build
+# Since 0.4.0 this single workflow builds the compiled manylinux wheels, a
+# pure-Python fallback wheel (py3-none-any, for macOS/Windows/old-glibc Linux),
+# the sdist, and then uploads everything. The `publish` job runs only if every build
 # job succeeded (`needs:`), so a tag can never publish an incomplete release.
 # See .github/workflows/README_publish_change.md for the rationale and risks.
 #
@@ -63,6 +64,50 @@ jobs:
           name: wheels-${{ matrix.arch }}
           path: wheelhouse/*.whl
 
+  # Pure-Python fallback wheel (same role as the wheel published up to 0.3.x):
+  # installs everywhere, without the C accelerations. pip always prefers a
+  # compatible compiled wheel (more specific tag), so this one is only used on
+  # platforms with no compiled wheel (macOS, Windows, glibc < 2.28, other
+  # Python versions). It never replaces or conflicts with the compiled wheels.
+  purewheel:
+    name: pure-Python fallback wheel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build pure wheel
+        env:
+          PATEDA_NO_BUILD_EXT: "1"
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build --wheel
+          python -m twine check dist/*.whl
+          # exactly one wheel, platform-independent, with no compiled code
+          test "$(ls dist/*.whl | wc -l)" -eq 1
+          ls dist/*-py3-none-any.whl
+          # (a leading `!` does NOT fail a step under `bash -e`, so test explicitly)
+          if unzip -l dist/*.whl | grep -E "\.(so|pyd)$"; then
+            echo "pure wheel contains compiled files"; exit 1
+          fi
+
+      - name: Smoke test (install into a clean venv, no extensions)
+        run: |
+          python -m venv /tmp/purevenv
+          /tmp/purevenv/bin/pip install dist/*.whl
+          cd /tmp
+          PATEDA_SILENCE_C_EXT_WARNING=1 /tmp/purevenv/bin/python -c "import pateda, pateda._accelerated as a; s=a.get_acceleration_status(); assert not any(s['modules'].values()), s; print(pateda.__version__, 'pure fallback OK')"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-pure
+          path: dist/*.whl
+
   sdist:
     name: sdist
     runs-on: ubuntu-latest
@@ -82,8 +127,13 @@ jobs:
           python -m twine check dist/*
           # the sdist must carry the extension sources, no compiled binaries, and no third-party data
           tar tzf dist/*.tar.gz | grep -q "_accelerated/c_mutual_info.pyx"
-          ! tar tzf dist/*.tar.gz | grep -q "\.so$"
-          ! tar tzf dist/*.tar.gz | grep -qi "GNBG"
+          # (a leading `!` does NOT fail a step under `bash -e`, so test explicitly)
+          if tar tzf dist/*.tar.gz | grep -q "\.so$"; then
+            echo "sdist contains compiled binaries"; exit 1
+          fi
+          if tar tzf dist/*.tar.gz | grep -qi "GNBG"; then
+            echo "sdist contains GNBG data"; exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -92,7 +142,7 @@ jobs:
 
   verify:
     name: Verify distributions
-    needs: [wheels, sdist]
+    needs: [wheels, purewheel, sdist]
     # Runs on both tag pushes AND manual workflow_dispatch dry runs so dry runs
     # exercise artifact download, wheel count, twine check, and version checks.
     runs-on: ubuntu-latest
@@ -111,12 +161,18 @@ jobs:
       - name: Check distributions
         run: |
           ls -l dist
-          test "$(ls dist/*.whl | wc -l)" -eq 6   # 3 Pythons x 2 architectures
+          # 6 compiled wheels (3 Pythons x 2 architectures) + 1 pure fallback wheel
+          test "$(ls dist/*.whl | grep -v -e '-py3-none-any.whl$' | wc -l)" -eq 6
+          test "$(ls dist/*-py3-none-any.whl | wc -l)" -eq 1
+          test "$(ls dist/*.whl | wc -l)" -eq 7
           test "$(ls dist/*.tar.gz | wc -l)" -eq 1
           python -m pip install --upgrade twine
           python -m twine check dist/*
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             tag_ver="${GITHUB_REF#refs/tags/v}"
+            # every distribution must carry the tagged version
+            test "$(ls dist/pateda-${tag_ver}-*.whl | wc -l)" -eq 7 || {
+              echo "Wheels do not all match tag v${tag_ver}:"; ls dist; exit 1; }
             test -f "dist/pateda-${tag_ver}.tar.gz" || {
               echo "Tag v${tag_ver} does not match built sdist:"
               ls dist/*.tar.gz

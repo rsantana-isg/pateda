@@ -80,3 +80,25 @@ Pillow (a matplotlib dependency) from source because the default
 `publish.yml` now sets `CIBW_MANYLINUX_{X86_64,AARCH64}_IMAGE: manylinux_2_28`.
 Consequence: wheels are tagged `manylinux_2_28`, so systems with glibc < 2.28
 (CentOS 7, Ubuntu 18.04) install from the sdist instead.
+
+## Note: pure-Python fallback wheel (added before the 0.4.1 release)
+
+Releases up to 0.3.x shipped a pure-Python wheel that installed on every
+platform. With only compiled Linux wheels plus an sdist, macOS/Windows users and
+Linux systems with glibc < 2.28 would have had to compile from source. The
+workflow now also builds one `py3-none-any` wheel (`PATEDA_NO_BUILD_EXT=1`), in a
+new `purewheel` job.
+
+- pip always prefers a compatible compiled wheel (more specific tag); the pure
+  wheel is used only where no compiled wheel matches. It never conflicts with them.
+- Job order is unchanged: `wheels`, `purewheel`, `sdist` -> `verify` -> `publish`
+  (tag only). `verify` now expects exactly 6 compiled + 1 pure wheel + 1 sdist,
+  and, for a tag push, that all 7 wheels carry the tagged version.
+- The pure wheel is installed in a clean venv and must report all 10
+  extensions as pure-Python fallbacks.
+- Also fixed: `! cmd` lines never fail a step under `bash -e`, so the old
+  "sdist has no .so / no GNBG" checks did not enforce anything. They are now
+  explicit `if ...; then exit 1; fi` tests.
+- Risk: on an unsupported platform pip silently installs the slow pure wheel
+  instead of failing; users see this only through the acceleration warning
+  (silence with `PATEDA_SILENCE_C_EXT_WARNING=1`).
