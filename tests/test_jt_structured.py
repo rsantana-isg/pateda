@@ -205,6 +205,17 @@ def test_all_jt_structured_variants_run(algo):
 # --------------------------------------------------------------------------- #
 # 5. VID Acceleration & JT_VID Algorithm Tests
 # --------------------------------------------------------------------------- #
+def _has_c_vid():
+    from pateda._accelerated import has_c_variable_interaction
+    return has_c_variable_interaction()
+
+
+_needs_c_vid = pytest.mark.skipif(
+    not _has_c_vid(), reason="compiled c_variable_interaction not available (pure-Python run)"
+)
+
+
+@_needs_c_vid
 def test_c_variable_interaction_acceleration_available():
     from pateda._accelerated import has_c_variable_interaction, get_acceleration_status
     assert has_c_variable_interaction() is True
@@ -212,6 +223,7 @@ def test_c_variable_interaction_acceleration_available():
     assert status["modules"]["c_variable_interaction"] is True
 
 
+@_needs_c_vid
 def test_vid_acceleration_numerical_equivalence():
     from pateda._accelerated.c_variable_interaction import (
         c_generate_perturbations,

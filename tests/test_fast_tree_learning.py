@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 
+from pateda._accelerated import has_c_ktree
 from pateda.learning.tree import LearnTreeModel
 from pateda.learning.tree_r import LearnTreeModelR
 from pateda.learning.utils.fast_mi import normalized_mi_matrix, max_spanning_tree_cliques
@@ -121,6 +122,7 @@ def _legacy_cliques(mi, shuffle, thr):
     return cliques[index, :]
 
 
+@pytest.mark.skipif(not has_c_ktree(), reason="compiled c_ktree not available (pure-Python run)")
 @pytest.mark.parametrize("levels", [None, 4])          # 4 levels => many exact ties
 def test_prim_implementations_identical_to_reference(levels):
     from pateda._accelerated import c_ktree

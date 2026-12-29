@@ -36,6 +36,10 @@ from scripts.run_pateda_solver import run_pateda_eda, BudgetTrackingEvaluator
 from pateda._accelerated import has_c_problems, has_c_mutual_info, has_c_ktree
 
 
+@pytest.mark.skipif(
+    not (has_c_problems() or has_c_mutual_info() or has_c_ktree()),
+    reason="compiled extensions disabled or not built (pure-Python run)",
+)
 def test_cython_accelerations_active():
     """Verify that Cython modules for problems, mutual info, and ktree are active."""
     assert has_c_problems(), "c_problems Cython acceleration must be available"

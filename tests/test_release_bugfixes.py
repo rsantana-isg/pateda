@@ -60,11 +60,12 @@ def test_sat_loader_clause_layout_and_interaction_matrix():
 
 def test_ubqp_exposes_evaluate_population():
     inst = UBQPInstance(n_vars=4, n_objectives=1)
-    inst.add_interaction(0, 0, 1, 2.0)
+    inst.add_interaction(0, 1, 2, 2.0)  # variable indices are 1-based
     assert hasattr(inst, "evaluate_population")
     pop = np.ones((3, 4), dtype=int)
     res = inst.evaluate_population(pop)
     assert res.shape == (3, 1)
+    assert np.allclose(res, 2.0)
 
 
 def test_max_generations_or_optimum_overshoot_and_minimize():
