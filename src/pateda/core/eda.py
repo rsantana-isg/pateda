@@ -133,6 +133,15 @@ def _expected_generations(stop_condition, pop_size: int) -> Optional[int]:
     return min(bounds) if bounds else None
 
 
+# Sentinel generation count used by the runtime model-cache probe when the run is
+# unbounded (no generation cap or evaluation budget).  The number of cached models
+# is then limited only by ``max_generations_cached``; feeding this deliberately
+# large value lets ``CacheConfig.effective_generations`` apply that cap, or — when
+# even that is unset — project a cache that grows without bound so the memory limit
+# is still enforced instead of the probe collapsing to a single snapshot.
+_UNBOUNDED_GENERATION_ESTIMATE = 10 ** 9
+
+
 class EDA:
     """
     Main EDA (Estimation of Distribution Algorithm) executor
@@ -212,6 +221,7 @@ class EDA:
         self.population: Optional[np.ndarray] = None
         self.fitness: Optional[np.ndarray] = None
         self.model: Optional[Model] = None
+        self.statistics: Optional[Any] = None
 
     def evaluate_fitness(self, population: np.ndarray) -> np.ndarray:
         """
@@ -225,6 +235,18 @@ class EDA:
             For single-objective problems, n_objectives = 1
         """
         n_individuals = population.shape[0]
+
+        # Fast path: Check if fitness_func or its underlying instance supports batch evaluation
+        pop_evaluator = getattr(self.fitness_func, "evaluate_population", None)
+        if pop_evaluator is None and hasattr(self.fitness_func, "__self__"):
+            pop_evaluator = getattr(self.fitness_func.__self__, "evaluate_population", None)
+
+        if pop_evaluator is not None and callable(pop_evaluator):
+            fit = pop_evaluator(population)
+            fit = np.asarray(fit, dtype=np.float64)
+            if fit.ndim == 1:
+                return fit[:, np.newaxis]
+            return fit
 
         # Evaluate first individual to determine number of objectives
         first_fitness = self.fitness_func(population[0])
@@ -342,6 +364,7 @@ class EDA:
 
         cache = Cache()
         statistics = Statistics()
+        self.statistics = statistics
 
         # Cache degradation bookkeeping (Problem P12).
         n_cached = 0
@@ -391,13 +414,18 @@ class EDA:
                 if verbose:
                     print(f"Generation {self.generation}: Seeding initial population")
 
-                self.population = self.components.seeding.seed(
-                    self.n_vars,
-                    self.pop_size,
-                    self.cardinality,
-                    rng=self.rng,
-                    **self.components.seeding_params,
-                )
+                seed_params = dict(self.components.seeding_params)
+                seed_params.setdefault("fitness_func", self.fitness_func)
+                try:
+                    self.population = self.components.seeding.seed(
+                        self.n_vars,
+                        self.pop_size,
+                        self.cardinality,
+                        rng=self.rng,
+                        **seed_params,
+                    )
+                except BudgetExhausted:
+                    break
 
                 # Repair if needed
                 if self.components.repairing is not None:
@@ -411,7 +439,13 @@ class EDA:
                 # budget was reached mid-population: stop gracefully (the best-so-far
                 # is retained by the tracker and reconciled after the loop).
                 try:
-                    self.fitness = self.evaluate_fitness(self.population)
+                    if hasattr(self.components.seeding, "pop_fitness") and self.components.seeding.pop_fitness is not None:
+                        self.fitness = np.asarray(self.components.seeding.pop_fitness, dtype=np.float64)
+                        if self.fitness.ndim == 1:
+                            self.fitness = self.fitness[:, np.newaxis]
+                        self.components.seeding.pop_fitness = None
+                    else:
+                        self.fitness = self.evaluate_fitness(self.population)
 
                     # Local optimization if requested.  The current model is made
                     # available so structure-aware local searches (e.g. substructural
@@ -460,6 +494,7 @@ class EDA:
                         self.n_vars,
                         self.cardinality,
                         new_pop,
+                        rng=self.rng,
                         **self.components.mutation_params,
                     )
 
@@ -579,13 +614,28 @@ class EDA:
             #    print(f"  Selected {len(selected_pop)} individuals for learning")
 
             # Customized selection: turn the selected fitness into a
+            # Customized selection: turn the selected fitness into a
             # per-individual probability vector p (sum == 1).  With the default
             # "uniform" weighting this is None and the learning methods take
             # their classic unweighted path.
+            current_beta = getattr(self, "weighting_beta", 1.0)
+            if hasattr(current_beta, "update"):
+                beta_val = current_beta.update(
+                    generation=self.generation,
+                    population=self.population,
+                    fitness=self.fitness,
+                    selected_pop=selected_pop,
+                    selected_fitness=selected_fitness,
+                    statistics=statistics,
+                    eda=self,
+                )
+            else:
+                beta_val = float(current_beta)
+
             p = compute_selection_probabilities(
                 selected_fitness,
                 mode=getattr(self, "selection_weighting", "uniform"),
-                beta=getattr(self, "weighting_beta", 1.0),
+                beta=beta_val,
             )
 
             learning_params = dict(self.components.learning_params)
@@ -615,12 +665,18 @@ class EDA:
                     # the limit (prevents runaway growth on high-order models).
                     if _model_probe_active and not _model_probed:
                         _model_probed = True
+                        exp_gen = _expected_generations(
+                            self.components.stop_condition, self.pop_size)
+                        # Unbounded run: projecting from the current generation
+                        # index (~1 at the first probe) collapses the estimate to a
+                        # single snapshot and silently defeats the safeguard, so
+                        # assume the worst case instead (bounded only by
+                        # max_generations_cached, else grows without bound).
+                        if exp_gen is None:
+                            exp_gen = _UNBOUNDED_GENERATION_ESTIMATE
                         _skip_models_runtime = self._probe_model_cache(
                             self.model, cache_config,
-                            cache_config.effective_generations(
-                                _expected_generations(
-                                    self.components.stop_condition, self.pop_size)
-                                or (self.generation + 1)))
+                            cache_config.effective_generations(exp_gen))
                     if not _skip_models_runtime:
                         cache.models.append(self.model)
                 if cache_config.cache_statistics and self.components.statistics is not None:

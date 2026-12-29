@@ -1,3 +1,0 @@
-# problem=Trap_36 algorithm=rpcd seed=1 pop_size=360 n_gen=100
-# best_fitness generation_found total_wall_time total_learn_time mean_sp_pop mean_ll_pop mean_kl_pop mean_f1 final_edges
-32.0 6 72.07414555549622 54.969971656799316 0.9735670830743299 -2.017047529652817 0.33418586973973463 0.031707516339869284 0

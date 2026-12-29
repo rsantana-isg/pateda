@@ -39,7 +39,50 @@ from pateda.inference.model_mpc import (
     factorized_config_logprob,
 )
 
+from pateda.inference.model_logprob import (
+    model_logprob,
+    model_score_info,
+    build_factor_graph,
+)
+
+from pateda.inference.junction_tree import (
+    JunctionTree,
+    MixtureJunctionTree,
+    JunctionTreeIntractable,
+    build_junction_tree,
+    normalized_logprob,
+)
+
+from pateda.inference.clique_moves import (
+    clique_deltas,
+    CliqueDeltas,
+)
+
+from pateda.inference.model_quality import (
+    rank_correlation,
+    rank_discrepancy,
+    rank_percentile,
+    model_rank_correlation,
+    model_quality_report,
+)
+
 __all__ = [
+    # log-probability, clique moves and rank diagnostics of models
+    'model_logprob',
+    'model_score_info',
+    'build_factor_graph',
+    'JunctionTree',
+    'MixtureJunctionTree',
+    'JunctionTreeIntractable',
+    'build_junction_tree',
+    'normalized_logprob',
+    'clique_deltas',
+    'CliqueDeltas',
+    'rank_correlation',
+    'rank_discrepancy',
+    'rank_percentile',
+    'model_rank_correlation',
+    'model_quality_report',
     'compute_map',
     'compute_k_map',
     'compute_map_decimation',

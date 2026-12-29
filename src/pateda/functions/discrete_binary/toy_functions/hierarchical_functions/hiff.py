@@ -24,6 +24,12 @@ References
 
 import numpy as np
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 def _is_power_of_two(n: int) -> bool:
     return n >= 1 and (n & (n - 1)) == 0
@@ -47,6 +53,10 @@ def hiff(vector: np.ndarray) -> float:
     n = len(vector)
     if not _is_power_of_two(n):
         raise ValueError(f"HIFF requires a power-of-two length, got n={n}")
+
+    if has_c_problems():
+        v_c = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_hiff_single(v_c))
 
     x = np.asarray(vector, dtype=int)
     total = 0.0
@@ -72,5 +82,13 @@ def create_hiff_objective_function():
     def objective(population: np.ndarray) -> np.ndarray:
         if population.ndim == 1:
             return np.array([hiff(population)])
-        return np.array([hiff(population[i]) for i in range(population.shape[0])])
+        pop_size = population.shape[0]
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_hiff_population(pop_c, out)
+            return out
+        return np.array([hiff(population[i]) for i in range(pop_size)])
+
+    objective.evaluate_population = objective
     return objective

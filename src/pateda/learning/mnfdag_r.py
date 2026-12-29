@@ -33,18 +33,18 @@ import numpy as np
 
 from pateda.core.components import LearningMethod
 from pateda.core.models import MarkovNetworkModel, FactorizedModel
-from pateda.learning.utils.mutual_information import (
-    compute_pairwise_mi,
-    g_test_statistic,
-)
 from pateda.learning.utils.markov_network import (
     find_maximal_cliques_greedy,
-    order_cliques_for_sampling,
     convert_cliques_to_factorized_structure,
     cliques_to_neighborhoods,
 )
+from pateda.learning.utils.mnfda_fast import (
+    compute_mi_matrix_fast,
+    chi2_adjacency,
+    order_cliques_for_sampling_fast,
+    compute_clique_tables_fast,
+)
 from pateda.learning.utils.probability_tables import (
-    compute_clique_tables,
     compute_moa_tables,
 )
 from pateda.learning.utils.weights import count_weights_from_p
@@ -130,28 +130,18 @@ class LearnMNFDAGR(LearningMethod):
             Adjacency matrix (binary) with self-loops on diagonal
         """
         n_vars = population.shape[1]
-        adjacency = np.zeros((n_vars, n_vars), dtype=int)
-
-        for i in range(n_vars):
-            for j in range(i + 1, n_vars):
-                # Only apply G-test for pairs that interact
-                if self.interaction_matrix[i, j] == 0:
-                    continue
-
-                mi = compute_pairwise_mi(
-                    population, i, j,
-                    int(cardinality[i]), int(cardinality[j])
-                )
-
-                _, p_value = g_test_statistic(
-                    mi, n_samples,
-                    int(cardinality[i]), int(cardinality[j])
-                )
-
-                # Reject null hypothesis (variables are dependent) if p < alpha
-                if p_value < self.alpha:
-                    adjacency[i, j] = 1
-                    adjacency[j, i] = 1
+        # Vectorized G-test over the whole matrix (identical rule to the former
+        # per-pair Python loop: G = 2*N*MI*ln2 vs chi-square with exact
+        # df = (r_i-1)(r_j-1), edge iff p < alpha), then restricted to the
+        # interacting pairs.  The MI matrix uses the C kernel; the old double
+        # loop was the O(n^2)-Python bottleneck of MN-FDAg_r learning.
+        mi_matrix = compute_mi_matrix_fast(population, cardinality)
+        adjacency = chi2_adjacency(
+            mi_matrix, n_samples, cardinality=cardinality, threshold=self.alpha
+        )
+        # Keep only edges permitted by the interaction matrix.
+        mask = np.asarray(self.interaction_matrix) != 0
+        adjacency = (adjacency * mask).astype(int)
 
         # Self-loops
         np.fill_diagonal(adjacency, 1)
@@ -224,10 +214,10 @@ class LearnMNFDAGR(LearningMethod):
         }
 
         if self.return_factorized:
-            clique_order = order_cliques_for_sampling(cliques)
+            clique_order = order_cliques_for_sampling_fast(cliques)
             structure = convert_cliques_to_factorized_structure(cliques, clique_order)
-            tables = compute_clique_tables(
-                population, cliques, structure, cardinality, weights, self.prior
+            tables = compute_clique_tables_fast(
+                population, structure, cardinality, weights, self.prior, 1.0
             )
             return FactorizedModel(
                 structure=structure, parameters=tables, metadata=metadata

@@ -16,6 +16,8 @@ from pateda.learning.utils.conversions import (
     find_acc_card,
     num_convert_card,
 )
+from pateda._accelerated import has_c_marginal_prob
+from pateda.core.dispatch import ensure_contiguous_int64, ensure_contiguous_float64
 
 
 def compute_clique_table(
@@ -45,6 +47,20 @@ def compute_clique_table(
     """
     n_samples = population.shape[0]
     n_clique_vars = len(clique_vars)
+
+    if has_c_marginal_prob() and n_clique_vars > 0:
+        try:
+            from pateda._accelerated import c_marginal_prob
+            pop_c = ensure_contiguous_int64(population)
+            clique_vars_c = ensure_contiguous_int64(np.asarray(clique_vars))
+            card_c = ensure_contiguous_int64(cardinality)
+            has_w = 0 if weights is None else 1
+            w_c = ensure_contiguous_float64(weights) if has_w else np.empty(0, dtype=np.float64)
+            return c_marginal_prob.c_compute_clique_table(
+                pop_c, clique_vars_c, card_c, w_c, has_w, int(prior)
+            )
+        except Exception:
+            pass
 
     # Get cardinalities for clique variables
     clique_cards = cardinality[clique_vars].astype(int)
@@ -121,6 +137,21 @@ def compute_conditional_table(
     n_samples = population.shape[0]
     n_overlap = len(overlap_vars)
     n_new = len(new_vars)
+
+    if has_c_marginal_prob() and n_overlap > 0 and n_new > 0:
+        try:
+            from pateda._accelerated import c_marginal_prob
+            pop_c = ensure_contiguous_int64(population)
+            overlap_c = ensure_contiguous_int64(np.asarray(overlap_vars))
+            new_c = ensure_contiguous_int64(np.asarray(new_vars))
+            card_c = ensure_contiguous_int64(cardinality)
+            has_w = 0 if weights is None else 1
+            w_c = ensure_contiguous_float64(weights) if has_w else np.empty(0, dtype=np.float64)
+            return c_marginal_prob.c_compute_conditional_table(
+                pop_c, overlap_c, new_c, card_c, w_c, has_w, int(prior)
+            )
+        except Exception:
+            pass
 
     # Get cardinalities
     overlap_cards = cardinality[overlap_vars].astype(int)

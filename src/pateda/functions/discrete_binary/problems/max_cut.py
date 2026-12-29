@@ -34,6 +34,12 @@ References
 import numpy as np
 from pateda.functions.graph_utils import read_max_cut_graph
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 class MaxCutInstance:
     """
@@ -43,6 +49,11 @@ class MaxCutInstance:
         self.n_nodes = n_nodes
         self.adj_matrix = adj_matrix
         self.weights = weights
+        rows, cols = np.triu_indices(n_nodes, k=1)
+        mask = (weights[rows, cols] != 0) | (adj_matrix[rows, cols] != 0)
+        self.edge_i = np.ascontiguousarray(rows[mask], dtype=np.int64)
+        self.edge_j = np.ascontiguousarray(cols[mask], dtype=np.int64)
+        self.edge_w = np.ascontiguousarray(weights[rows[mask], cols[mask]], dtype=np.float64)
 
     @classmethod
     def from_file(cls, filepath: str):
@@ -67,6 +78,10 @@ def eval_max_cut(x: np.ndarray, instance: MaxCutInstance) -> float:
 
     if len(x) != instance.n_nodes:
         raise ValueError(f"Solution length ({len(x)}) does not match graph size ({instance.n_nodes})")
+
+    if has_c_problems() and hasattr(instance, "edge_i"):
+        x_c = np.ascontiguousarray(x, dtype=np.int64)
+        return float(c_problems.c_evaluate_max_cut_single(x_c, instance.edge_i, instance.edge_j, instance.edge_w))
 
     # Fast vectorized cut calculation:
     # outer_diff[u, v] is 1 if x[u] != x[v], 0 otherwise
@@ -102,13 +117,19 @@ def create_max_cut_objective_function(instance: MaxCutInstance):
             return np.array([eval_max_cut(population, instance)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        if has_c_problems() and hasattr(instance, "edge_i"):
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_max_cut_population(pop_c, instance.edge_i, instance.edge_j, instance.edge_w, out)
+            return out
 
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
             fitness[i] = eval_max_cut(population[i], instance)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective
 
 

@@ -83,6 +83,12 @@ from typing import Any, Optional, Tuple
 import numpy as np
 
 from pateda.core.components import SelectionMethod
+try:
+    from pateda._accelerated import has_c_tournament, c_tournament
+except ImportError:
+    has_c_tournament = lambda: False
+    c_tournament = None
+
 
 
 class TruncationSelection(SelectionMethod):
@@ -147,8 +153,12 @@ class TruncationSelection(SelectionMethod):
             fitness_for_selection = fitness
 
         # Get indices of top individuals (sorted by fitness, descending)
-        sorted_indices = np.argsort(fitness_for_selection)[::-1]
-        selected_indices = sorted_indices[:n_select]
+        if has_c_tournament():
+            fit_c = np.ascontiguousarray(fitness_for_selection, dtype=np.float64)
+            selected_indices = c_tournament.c_truncation_select(fit_c, int(n_select))
+        else:
+            sorted_indices = np.argsort(fitness_for_selection)[::-1]
+            selected_indices = sorted_indices[:n_select]
 
         # Select individuals
         selected_pop = population[selected_indices]

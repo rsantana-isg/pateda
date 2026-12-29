@@ -60,7 +60,15 @@ import numpy as np
 from pateda.core.components import LearningMethod
 from pateda.core.models import FactorizedModel
 from pateda.learning.utils.marginal_prob import find_marginal_prob
+from pateda.learning.utils.fast_mi import max_spanning_tree_cliques
+from pateda.learning.utils.mutual_information import compute_mutual_information_matrix
 from pateda.learning.utils.weights import count_weights_from_p
+try:
+    from pateda._accelerated import has_c_ktree, c_ktree
+except ImportError:
+    has_c_ktree = lambda: False
+    c_ktree = None
+
 
 
 class LearnTreeModel(LearningMethod):
@@ -102,16 +110,25 @@ class LearnTreeModel(LearningMethod):
         self,
         alpha: float = 1.0,
         mi_threshold: float = 1e-4,
+        fast_mi: bool = True,
     ):
         """
         Initialize Tree Model learning
 
         Args:
-            alpha: Smoothing parameter for Laplace estimation (default: 0.0)
+            alpha: Smoothing parameter for Laplace estimation (default: 1.0)
             mi_threshold: Minimum mutual information threshold for creating edges
+            fast_mi: If True (default) the mutual-information matrix is computed
+                with :func:`pateda.learning.utils.fast_mi.normalized_mi_matrix`
+                (vectorised, no dense bivariate tables, O(m) memory per pair)
+                and the spanning tree with the O(n^2) vectorised Prim routine.
+                Results are numerically equivalent to the reference
+                implementation (``fast_mi=False``), which is kept for testing
+                and is only practical for small n or small cardinalities.
         """
         self.alpha = alpha
         self.mi_threshold = mi_threshold
+        self.fast_mi = fast_mi
 
     def _compute_mutual_information_matrix(
         self,
@@ -197,7 +214,16 @@ class LearnTreeModel(LearningMethod):
         # Random shuffle to avoid bias when MI values are equal
         shuffle = np.random.permutation(n_vars)
 
-        # Find root: node with maximum MI value
+        if has_c_ktree():
+            mi_c = np.ascontiguousarray(mi_matrix, dtype=np.float64)
+            shuff_c = np.ascontiguousarray(shuffle, dtype=np.int64)
+            return c_ktree.c_create_tree_structure(mi_c, shuff_c, float(self.mi_threshold))
+
+        if getattr(self, "fast_mi", True):
+            # portable fallback (no compiled extension): same result, O(n^2)
+            return max_spanning_tree_cliques(mi_matrix, float(self.mi_threshold), shuffle)
+
+        # Reference (slow, O(n^3)) implementation. Find root: node with maximum MI value
         max_pos = np.unravel_index(np.argmax(mi_matrix), mi_matrix.shape)
         root = max_pos[0]
 
@@ -353,15 +379,23 @@ class LearnTreeModel(LearningMethod):
         # Customized selection: count-scale weights (N * p) or None for uniform.
         weights = count_weights_from_p(params.get("p"), population.shape[0])
 
-        # Learn univariate and bivariate marginal probabilities (weighted)
-        univ_prob, biv_prob = find_marginal_prob(
-            population, n_vars, cardinality, alpha=alpha, weights=weights
-        )
+        if self.fast_mi:
+            # No dense bivariate tables: MI straight from (sparse) counts.
+            univ_prob = biv_prob = None
+            mi_matrix = compute_mutual_information_matrix(
+                population, cardinality, weights=weights,
+                alpha=alpha, normalize=True,
+            )
+        else:
+            # Learn univariate and bivariate marginal probabilities (weighted)
+            univ_prob, biv_prob = find_marginal_prob(
+                population, n_vars, cardinality, alpha=alpha, weights=weights
+            )
 
-        # Compute mutual information matrix (from the weighted marginals)
-        mi_matrix = self._compute_mutual_information_matrix(
-            population, n_vars, cardinality, univ_prob, biv_prob
-        )
+            # Compute mutual information matrix (from the weighted marginals)
+            mi_matrix = self._compute_mutual_information_matrix(
+                population, n_vars, cardinality, univ_prob, biv_prob
+            )
 
         # Create tree structure
         cliques = self._create_tree_structure(mi_matrix, n_vars)

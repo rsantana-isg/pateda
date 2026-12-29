@@ -297,6 +297,7 @@ class MutationMethod(ABC):
         n_vars: int,
         cardinality: np.ndarray,
         population: np.ndarray,
+        rng: Optional[np.random.Generator] = None,
         **params: Any,
     ) -> np.ndarray:
         """
@@ -306,6 +307,9 @@ class MutationMethod(ABC):
             n_vars: Number of variables
             cardinality: Variable cardinalities or ranges
             population: Population to mutate
+            rng: Seeded random generator supplied by the EDA driver for
+                reproducibility. Implementations should draw all randomness from
+                it; ``None`` falls back to the global NumPy RNG (non-reproducible).
             **params: Additional method-specific parameters
 
         Returns:

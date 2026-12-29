@@ -9,6 +9,8 @@ FindParetoSet.m and related functions.
 from typing import Tuple
 import numpy as np
 
+from pateda._accelerated import has_c_pareto, c_pareto
+
 
 def pareto_dominates(obj1: np.ndarray, obj2: np.ndarray, maximize: bool = True) -> bool:
     """
@@ -27,6 +29,14 @@ def pareto_dominates(obj1: np.ndarray, obj2: np.ndarray, maximize: bool = True) 
         - obj1[i] >= obj2[i] for all i
         - obj1[j] > obj2[j] for at least one j
     """
+    if has_c_pareto():
+        try:
+            o1 = np.ascontiguousarray(obj1, dtype=np.float64)
+            o2 = np.ascontiguousarray(obj2, dtype=np.float64)
+            return c_pareto.c_pareto_dominates(o1, o2, 1 if maximize else 0)
+        except Exception:
+            pass
+
     if maximize:
         return np.all(obj1 >= obj2) and np.any(obj1 > obj2)
     else:
@@ -55,6 +65,16 @@ def find_pareto_set(
         >>> pareto_idx = find_pareto_set(fitness)
         >>> print(pareto_idx)  # Should show indices of non-dominated solutions
     """
+    if has_c_pareto() and fitness.ndim == 2:
+        try:
+            fit = np.ascontiguousarray(fitness, dtype=np.float64)
+            mask = c_pareto.c_find_pareto_mask(fit, 1 if maximize else 0).astype(bool)
+            if return_mask:
+                return mask
+            return np.where(mask)[0]
+        except Exception:
+            pass
+
     pop_size = fitness.shape[0]
 
     # For single objective, just find the best
@@ -123,6 +143,13 @@ def pareto_ranking(
         >>> fitness = np.array([[1, 2], [2, 1], [0.5, 0.5], [1.5, 1.5]])
         >>> ranks, order = pareto_ranking(fitness)
     """
+    if has_c_pareto() and fitness.ndim == 2:
+        try:
+            fit = np.ascontiguousarray(fitness, dtype=np.float64)
+            return c_pareto.c_pareto_ranking(fit, 1 if maximize else 0)
+        except Exception:
+            pass
+
     pop_size = fitness.shape[0]
     ranks = np.full(pop_size, -1)
     remaining = np.ones(pop_size, dtype=bool)

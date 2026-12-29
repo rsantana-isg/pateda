@@ -36,7 +36,7 @@ def _deceptive3_block(block: np.ndarray) -> float:
         return 0.9
 
 
-def deceptive3(x: np.ndarray) -> float:
+def deceptive3(x: np.ndarray):
     """
     Non-overlapping Deceptive3 function
 
@@ -48,18 +48,27 @@ def deceptive3(x: np.ndarray) -> float:
     The function requires that len(x) is a multiple of 3.
 
     Args:
-        x: Binary vector with length that is a multiple of 3
+        x: Binary vector with length that is a multiple of 3 (or 2D population array)
 
     Returns:
-        Sum of deceptive function values over all blocks
+        Sum of deceptive function values over all blocks (or array of sums)
 
     Raises:
         ValueError: If length of x is not a multiple of 3
     """
+    if x.ndim == 2:
+        return evaluate_deceptive3_population(x)
+
     n_vars = len(x)
 
     if n_vars % 3 != 0:
         raise ValueError(f"Deceptive3 requires vector length to be multiple of 3, got {n_vars}")
+
+    from pateda._accelerated import has_c_problems
+    if has_c_problems():
+        from pateda._accelerated import c_problems
+        x_arr = np.ascontiguousarray(x, dtype=np.int64)
+        return float(c_problems.c_evaluate_deceptive3_single(x_arr))
 
     val = 0.0
 
@@ -69,3 +78,19 @@ def deceptive3(x: np.ndarray) -> float:
         val += _deceptive3_block(block)
 
     return val
+
+
+def evaluate_deceptive3_population(population: np.ndarray) -> np.ndarray:
+    """Evaluate a population on deceptive3, accelerated via Cython when available."""
+    from pateda._accelerated import has_c_problems
+    if has_c_problems():
+        from pateda._accelerated import c_problems
+        pop_c = np.ascontiguousarray(population, dtype=np.int64)
+        out = np.empty(population.shape[0], dtype=np.float64)
+        c_problems.c_evaluate_deceptive3_population(pop_c, out)
+        return out
+    return np.array([deceptive3(ind) for ind in population], dtype=float)
+
+
+deceptive3.evaluate_population = evaluate_deceptive3_population
+

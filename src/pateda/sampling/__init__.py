@@ -2,10 +2,23 @@
 
 from pateda.sampling.fda import SampleFDA
 from pateda.sampling.fda_mpc import SampleFDAWithMPC
+from pateda.sampling.bounded_bn_mpc import SampleBNWithMPC, SampleMPCCliqueGOM
 from pateda.sampling.int_fda import SampleIntFDA
 from pateda.sampling.network_crossover import SampleNetworkCrossover
 from pateda.sampling.regularized_markov import SampleRegularizedMarkov
-from pateda.sampling.partial import SamplePartialFDA
+from pateda.sampling.partial import (
+    SamplePartialFDA,
+    SampleBlockPartial,
+    SamplePartialJT,
+    SampleDifferentCliquePartial,
+    SampleCliquePartial,
+    SampleDifferentCliqueJT,
+    SampleEntropyCliquePartial,
+    SampleInvEntropyCliquePartial,
+    SampleMaxEntropyCliquePartial,
+    SampleMinEntropyCliquePartial,
+    SampleInverseEntropyCliquePartial,
+)
 from pateda.sampling.cumda import SampleCUMDA, SampleCUMDARange
 from pateda.sampling.cfda import (
     SampleCFDA,
@@ -57,7 +70,9 @@ except ImportError:
 __all__ = [
     "SampleFDA", "SampleFDAWithMPC", "SampleIntFDA", "SampleNetworkCrossover",
     "SampleRegularizedMarkov",
-    "SamplePartialFDA", "SampleCUMDA", "SampleCUMDARange",
+    "SamplePartialFDA", "SampleBlockPartial", "SamplePartialJT",
+    "SampleDifferentCliquePartial", "SampleCliquePartial", "SampleDifferentCliqueJT",
+    "SampleCUMDA", "SampleCUMDARange",
     "SampleCFDA", "SampleCFDARange", "SampleCFDAWeighted",
     "SampleBayesianNetwork", "SampleLocalStructureBN", "SampleMarkovChain", "SampleMarkovChainForward",
     "SampleMixtureTrees", "SampleMixtureTreesDirect", "SampleGibbs",

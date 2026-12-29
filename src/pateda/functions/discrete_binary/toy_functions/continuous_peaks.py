@@ -8,6 +8,12 @@ In this variant, sequences of contiguous 0s and 1s can occur anywhere in the str
 
 import numpy as np
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 def max_run(val: int, x: np.ndarray) -> int:
     """Find the length of the longest contiguous run of val in x."""
@@ -41,6 +47,10 @@ def continuous_peaks(x: np.ndarray, t: int, reward: float = 100.0) -> float:
     if x.ndim == 2:
         x = x.flatten()
 
+    if has_c_problems():
+        x_c = np.ascontiguousarray(x, dtype=np.int64)
+        return float(c_problems.c_evaluate_continuous_peaks_single(x_c, int(t), float(reward)))
+
     r0 = max_run(0, x)
     r1 = max_run(1, x)
 
@@ -73,11 +83,17 @@ def create_continuous_peaks_objective_function(t: int, reward: float = 100.0):
             return np.array([continuous_peaks(population, t, reward)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_continuous_peaks_population(pop_c, int(t), float(reward), out)
+            return out
 
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
             fitness[i] = continuous_peaks(population[i], t, reward)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

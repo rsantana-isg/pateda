@@ -9,6 +9,12 @@ The goal is to maximize the sum of these block values.
 
 import numpy as np
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 def plateau(x: np.ndarray) -> float:
     """
@@ -31,6 +37,10 @@ def plateau(x: np.ndarray) -> float:
     n_vars = len(x)
     if n_vars % 3 != 0:
         raise ValueError(f"Plateau function requires vector length to be a multiple of 3, got {n_vars}")
+
+    if has_c_problems():
+        x_c = np.ascontiguousarray(x, dtype=np.int64)
+        return float(c_problems.c_evaluate_plateau_single(x_c))
 
     fitness = 0.0
     for i in range(0, n_vars, 3):
@@ -62,11 +72,17 @@ def create_plateau_objective_function():
             return np.array([plateau(population)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_plateau_population(pop_c, out)
+            return out
 
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
             fitness[i] = plateau(population[i])
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

@@ -8,6 +8,12 @@ Based on Section 3.3 of "Using Optimal Dependency-Trees for Combinatorial Optimi
 import numpy as np
 from pateda.functions.discrete_binary.toy_functions.four_peaks import head, tail
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 def six_peaks(x: np.ndarray, t: int, reward: float = 100.0) -> float:
     """
@@ -30,6 +36,10 @@ def six_peaks(x: np.ndarray, t: int, reward: float = 100.0) -> float:
 
     if len(x) == 0:
         return 0.0
+
+    if has_c_problems():
+        x_c = np.ascontiguousarray(x, dtype=np.int64)
+        return float(c_problems.c_evaluate_six_peaks_single(x_c, int(t), float(reward)))
 
     x0 = int(x[0])
     not_x0 = 1 - x0
@@ -66,11 +76,17 @@ def create_six_peaks_objective_function(t: int, reward: float = 100.0):
             return np.array([six_peaks(population, t, reward)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_six_peaks_population(pop_c, int(t), float(reward), out)
+            return out
 
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
             fitness[i] = six_peaks(population[i], t, reward)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

@@ -8,6 +8,13 @@ import numpy as np
 from typing import List, Tuple, Optional
 from pathlib import Path
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
+
 
 SAT_BENCHMARK_KNOWN_OPTIMA = {
     "uf100-01": 430,
@@ -47,6 +54,22 @@ class SATInstance:
         self.formulas.append(clauses)
         self.n_objectives = len(self.formulas)
 
+    def _prepare_c_arrays(self):
+        if hasattr(self, "_c_formulas") and len(self._c_formulas) == len(self.formulas):
+            return
+        self._c_formulas = []
+        for formula in self.formulas:
+            if not formula:
+                self._c_formulas.append(None)
+                continue
+            v1 = np.ascontiguousarray([c[0] - 1 for c in formula], dtype=np.int64)
+            v2 = np.ascontiguousarray([c[1] - 1 for c in formula], dtype=np.int64)
+            v3 = np.ascontiguousarray([c[2] - 1 for c in formula], dtype=np.int64)
+            n1 = np.ascontiguousarray([c[3] for c in formula], dtype=np.int64)
+            n2 = np.ascontiguousarray([c[4] for c in formula], dtype=np.int64)
+            n3 = np.ascontiguousarray([c[5] for c in formula], dtype=np.int64)
+            self._c_formulas.append((v1, v2, v3, n1, n2, n3))
+
     def evaluate(self, solution: np.ndarray) -> np.ndarray:
         """
         Evaluate a solution on all formulas.
@@ -63,8 +86,22 @@ class SATInstance:
         """
         if solution.ndim == 1:
             return self._evaluate_single(solution)
-        else:
-            return np.array([self._evaluate_single(sol) for sol in solution])
+
+        if has_c_problems():
+            self._prepare_c_arrays()
+            pop_c = np.ascontiguousarray(solution, dtype=np.int64)
+            pop_size = solution.shape[0]
+            out = np.zeros((pop_size, self.n_objectives), dtype=np.float64)
+            col = np.empty(pop_size, dtype=np.float64)
+            for idx, c_f in enumerate(self._c_formulas):
+                if c_f is not None:
+                    c_problems.c_evaluate_sat_population(
+                        pop_c, c_f[0], c_f[1], c_f[2], c_f[3], c_f[4], c_f[5], col
+                    )
+                    out[:, idx] = col
+            return out
+
+        return np.array([self._evaluate_single(sol) for sol in solution])
 
     def _evaluate_single(self, solution: np.ndarray) -> np.ndarray:
         """
@@ -80,6 +117,17 @@ class SATInstance:
         np.ndarray
             Vector of satisfied clause counts for each formula
         """
+        if has_c_problems():
+            self._prepare_c_arrays()
+            sol_c = np.ascontiguousarray(solution, dtype=np.int64)
+            results = np.zeros(self.n_objectives, dtype=np.float64)
+            for obj_idx, c_f in enumerate(self._c_formulas):
+                if c_f is not None:
+                    results[obj_idx] = c_problems.c_evaluate_sat_single(
+                        sol_c, c_f[0], c_f[1], c_f[2], c_f[3], c_f[4], c_f[5]
+                    )
+            return results
+
         results = np.zeros(self.n_objectives)
 
         for obj_idx, formula in enumerate(self.formulas):

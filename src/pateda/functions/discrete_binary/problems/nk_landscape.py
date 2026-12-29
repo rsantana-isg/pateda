@@ -102,6 +102,7 @@ def create_random_nk_tables(
     random_seed: Optional[int] = None,
     weight_dist: str = "uniform",
     weight_scale: float = 1_000_000.0,
+    legacy_rng: bool = True,
 ) -> List[np.ndarray]:
     """
     Create random lookup tables for NK landscape
@@ -114,6 +115,13 @@ def create_random_nk_tables(
             ``"uniform_int"`` -> integers in ``[0, weight_scale)`` (the NK-S1
             convention of the GOMEA suite, with ``weight_scale = 10^6``).
         weight_scale: Upper bound used by ``"uniform_int"``.
+        legacy_rng: When ``True`` (default) draw the tables from the legacy
+            global MT19937 generator (``np.random.seed`` + ``np.random.random``),
+            reproducing the seeded output of releases <= 0.3.0 so that previously
+            saved instances and published benchmark results stay reproducible from
+            the same ``random_seed``. Set ``False`` to use the modern PCG64
+            generator (``np.random.default_rng``); the same seed then yields a
+            *different* landscape.
 
     Returns:
         List of random value tables, one for each factor.
@@ -122,7 +130,24 @@ def create_random_nk_tables(
         Each table assigns a random value to each possible configuration
         of the variables in that factor.
     """
-    rng = np.random.default_rng(random_seed)
+    if legacy_rng:
+        # Legacy MT19937 path (matches releases <= 0.3.0).
+        if random_seed is not None:
+            np.random.seed(random_seed)
+
+        def _draw_uniform(size):
+            return np.random.random(size)
+
+        def _draw_int(size):
+            return np.random.randint(0, int(weight_scale), size=size).astype(float)
+    else:
+        rng = np.random.default_rng(random_seed)
+
+        def _draw_uniform(size):
+            return rng.random(size)
+
+        def _draw_int(size):
+            return rng.integers(0, int(weight_scale), size=size).astype(float)
 
     tables = []
 
@@ -134,15 +159,52 @@ def create_random_nk_tables(
 
         # Generate random values for this factor
         if weight_dist == "uniform_int":
-            table = rng.integers(0, int(weight_scale),
-                                 size=table_size).astype(float)
+            table = _draw_int(table_size)
         elif weight_dist == "uniform":
-            table = rng.random(table_size)
+            table = _draw_uniform(table_size)
         else:
             raise ValueError(f"unknown weight_dist {weight_dist!r}")
         tables.append(table)
 
     return tables
+
+
+from pateda._accelerated import has_c_problems, c_problems
+
+_NK_CACHE = {}
+
+
+def _prepare_nk_c_data(structure: List[np.ndarray], tables: List[np.ndarray], cardinality: np.ndarray):
+    """Build and cache contiguous C arrays for an NK-landscape."""
+    cache_key = (id(structure), id(tables))
+    if cache_key in _NK_CACHE:
+        return _NK_CACHE[cache_key]
+
+    factor_flat = []
+    factor_offsets = []
+    factor_lengths = []
+    for f in structure:
+        factor_offsets.append(len(factor_flat))
+        factor_lengths.append(len(f))
+        factor_flat.extend(f)
+
+    factor_flat = np.array(factor_flat, dtype=np.int64)
+    factor_offsets = np.array(factor_offsets, dtype=np.int64)
+    factor_lengths = np.array(factor_lengths, dtype=np.int64)
+
+    tables_flat = []
+    table_offsets = []
+    for t in tables:
+        table_offsets.append(len(tables_flat))
+        tables_flat.extend(t)
+
+    tables_flat = np.array(tables_flat, dtype=np.float64)
+    table_offsets = np.array(table_offsets, dtype=np.int64)
+    card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
+
+    data = (factor_flat, factor_offsets, factor_lengths, tables_flat, table_offsets, card_arr)
+    _NK_CACHE[cache_key] = data
+    return data
 
 
 def evaluate_nk_landscape(
@@ -166,6 +228,12 @@ def evaluate_nk_landscape(
     if solution.ndim == 2:
         solution = solution.flatten()
 
+    if has_c_problems():
+        ff, fo, fl, tf, to, card = _prepare_nk_c_data(structure, tables, cardinality)
+        sol_arr = np.ascontiguousarray(solution, dtype=np.int64)
+        return float(c_problems.c_evaluate_nk_single(sol_arr, ff, fo, fl, tf, to, card))
+
+    # Reference Python fallback
     total_value = 0.0
 
     for i, (factor, table) in enumerate(zip(structure, tables)):
@@ -204,7 +272,8 @@ class NKLandscape:
         n_vars: int,
         k: int,
         cardinality: Optional[np.ndarray] = None,
-        random_seed: Optional[int] = None
+        random_seed: Optional[int] = None,
+        legacy_rng: bool = True
     ):
         """
         Initialize NK Landscape
@@ -214,6 +283,9 @@ class NKLandscape:
             k: Number of neighbors (epistasis level)
             cardinality: Variable cardinalities (default: all binary)
             random_seed: Random seed for generating tables
+            legacy_rng: Draw the tables from the legacy MT19937 generator
+                (default ``True``) so the same ``random_seed`` reproduces the
+                landscapes of releases <= 0.3.0; set ``False`` for PCG64.
         """
         self.n_vars = n_vars
         self.k = k
@@ -228,7 +300,7 @@ class NKLandscape:
 
         # Generate random tables
         self.tables = create_random_nk_tables(
-            self.structure, self.cardinality, random_seed
+            self.structure, self.cardinality, random_seed, legacy_rng=legacy_rng
         )
 
     def evaluate(self, solution: np.ndarray) -> float:
@@ -255,6 +327,15 @@ class NKLandscape:
         Returns:
             1D array of fitness values
         """
+        if has_c_problems():
+            ff, fo, fl, tf, to, card = _prepare_nk_c_data(self.structure, self.tables, self.cardinality)
+            pop_arr = np.ascontiguousarray(population, dtype=np.int64)
+            if pop_arr.ndim == 1:
+                return np.array([float(c_problems.c_evaluate_nk_single(pop_arr, ff, fo, fl, tf, to, card))])
+            out = np.zeros(pop_arr.shape[0], dtype=np.float64)
+            c_problems.c_evaluate_nk_population(pop_arr, ff, fo, fl, tf, to, card, out)
+            return out
+
         if population.ndim == 1:
             return np.array([self.evaluate(population)])
 
@@ -415,7 +496,8 @@ def nk_chain_optimum(structure: List[np.ndarray], tables: List[np.ndarray],
 
 def generate_nk_s1(n_vars: int, k: int = 5, random_seed: Optional[int] = None,
                    weight_scale: float = 1_000_000.0,
-                   compute_optimum: bool = True):
+                   compute_optimum: bool = True,
+                   legacy_rng: bool = False):
     """Generate an NK-S1 instance (consecutive NK landscape, shift 1).
 
     Matches the GOMEA benchmark definition: ``n_vars - k + 1`` subfunctions of
@@ -428,6 +510,9 @@ def generate_nk_s1(n_vars: int, k: int = 5, random_seed: Optional[int] = None,
         random_seed: Seed for the weight tables.
         weight_scale: Upper bound of the integer weights (default ``10^6``).
         compute_optimum: If True, also return the exact optimum (chain DP).
+        legacy_rng: Use the legacy MT19937 generator for the weight tables. This
+            is a modern benchmark generator so it defaults to ``False`` (PCG64);
+            set ``True`` only to reproduce output drawn from the global RNG.
 
     Returns:
         An :class:`NKLandscape` with ``.topology == "adjacent"``; if
@@ -437,7 +522,8 @@ def generate_nk_s1(n_vars: int, k: int = 5, random_seed: Optional[int] = None,
     structure = create_adjacent_nk_structure(n_vars, k, wrap=False)
     tables = create_random_nk_tables(structure, cardinality, random_seed,
                                      weight_dist="uniform_int",
-                                     weight_scale=weight_scale)
+                                     weight_scale=weight_scale,
+                                     legacy_rng=legacy_rng)
     inst = NKLandscape.__new__(NKLandscape)
     inst.n_vars = n_vars
     inst.k = k

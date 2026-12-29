@@ -12,6 +12,9 @@ from pateda.seeding.gene_invariant_init import (
     compute_exact_allele_counts,
 )
 
+from pateda.seeding.online_univariate_init import OnlineUnivariateInit
+from pateda.seeding.local_search_archive_init import LocalSearchArchiveInit
+
 __all__ = [
     "RandomInit",
     "BiasInit",
@@ -22,4 +25,6 @@ __all__ = [
     "PCInit",
     "ProbabilisticallyCompleteInit",
     "compute_exact_allele_counts",
+    "OnlineUnivariateInit",
+    "LocalSearchArchiveInit",
 ]

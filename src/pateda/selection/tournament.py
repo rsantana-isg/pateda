@@ -115,6 +115,7 @@ from typing import Any, Optional, Tuple
 import numpy as np
 
 from pateda.core.components import SelectionMethod
+from pateda._accelerated import has_c_tournament, c_tournament
 
 
 class TournamentSelection(SelectionMethod):
@@ -198,6 +199,20 @@ class TournamentSelection(SelectionMethod):
             fitness_for_selection = fitness[:, 0]
         else:
             fitness_for_selection = fitness
+
+        # Fast path via compiled Cython extension
+        if has_c_tournament():
+            try:
+                seed = int(rng.integers(0, 2**63 - 1)) if rng is not None else 42
+                fit_arr = np.ascontiguousarray(fitness_for_selection, dtype=np.float64)
+                selected_indices = c_tournament.c_tournament_select(
+                    fit_arr, int(n_select), int(tournament_size), 1 if replacement else 0, seed
+                )
+                selected_pop = population[selected_indices]
+                selected_fitness = fitness[selected_indices]
+                return selected_pop, selected_fitness
+            except Exception:
+                pass
 
         selected_indices = []
 

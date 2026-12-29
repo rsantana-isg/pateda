@@ -30,6 +30,42 @@ from pateda.learning.affinity import LearnAffinityFactorization, _fast_clique_ta
 from pateda.learning.utils.weights import count_weights_from_p
 from pateda.learning.utils.mnfda_fast import compute_mi_matrix_fast
 
+
+def _compute_entropies(population, cardinality, weights=None):
+    """Per-variable Shannon entropy (bits) from a population."""
+    N, n = population.shape
+    card = np.asarray(cardinality, dtype=int)
+    w = np.ones(N, dtype=float) if weights is None else np.asarray(weights, dtype=float)
+    w_sum = w.sum()
+    if w_sum <= 0:
+        return np.zeros(n)
+    H = np.zeros(n)
+    for i in range(n):
+        counts = np.bincount(population[:, i].astype(int), weights=w,
+                             minlength=int(card[i]))[:int(card[i])]
+        p = counts / w_sum
+        mask = p > 0
+        H[i] = -np.sum(p[mask] * np.log2(p[mask]))
+    return H
+
+
+def compute_nmi_matrix(population, cardinality, weights=None):
+    """Normalised mutual information matrix: NMI(i,j) = MI(i,j) / sqrt(H_i·H_j).
+
+    Returns values in [0, 1].  Diagonal is zero (self-information removed).
+    Pairs where either variable has zero entropy get NMI = 0.
+    """
+    mi = compute_mi_matrix_fast(population, cardinality, weights)
+    H = _compute_entropies(population, cardinality, weights)
+    outer_H = np.outer(H, H)
+    with np.errstate(invalid="ignore"):
+        denom = np.sqrt(np.maximum(outer_H, 0.0))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        nmi = np.where(denom > 0, mi / denom, 0.0)
+    np.fill_diagonal(nmi, 0.0)
+    nmi = np.clip(nmi, 0.0, 1.0)
+    return nmi
+
 _LN2 = np.log(2.0)
 
 
@@ -190,5 +226,90 @@ class LearnAffinitySparse(LearnAffinityFactorization):
                 "correction": self.correction,
                 "threshold": self.threshold,
                 "preference": pref,
+            },
+        )
+
+
+class LearnAffinitySparseNMI(LearnAffinitySparse):
+    """AffEDA-sparse with Normalised Mutual Information as similarity.
+
+    Identical to :class:`LearnAffinitySparse` except the similarity matrix fed
+    to affinity propagation is NMI(i,j) = MI(i,j) / sqrt(H(X_i)·H(X_j)) instead
+    of raw MI.  The G-test significance gating still uses the raw MI (the G
+    statistic depends on absolute MI, not normalised), so the same edges are
+    deemed significant; only the *similarity values* seen by AP change.
+
+    NMI rescales all pairwise similarities to [0, 1], removing the effect of
+    variable entropy.  This prevents high-entropy variables from dominating the
+    clustering simply because their raw MI values are larger in absolute terms.
+    """
+
+    def learn(
+        self,
+        generation: int,
+        n_vars: int,
+        cardinality: np.ndarray,
+        population: np.ndarray,
+        fitness: np.ndarray,
+        **params: Any,
+    ) -> FactorizedModel:
+        weights = count_weights_from_p(params.get("p"), population.shape[0])
+        cardinality = np.asarray(cardinality)
+
+        mi_matrix = compute_mi_matrix_fast(population, cardinality, weights)
+        nmi_matrix = compute_nmi_matrix(population, cardinality, weights)
+
+        # G-test gating uses raw MI (the statistic G = 2·N·MI·ln2 is absolute).
+        sig = gtest_fdr_adjacency(mi_matrix, population.shape[0], cardinality,
+                                  self.threshold, self.correction)
+
+        # Build the gated NMI similarity: non-significant pairs get a floor.
+        gated = nmi_matrix.copy()
+        lo, hi = float(nmi_matrix.min()), float(nmi_matrix.max())
+        floor = lo - (hi - lo) - 1e-9
+        off_diag_non_sig = ~sig
+        np.fill_diagonal(off_diag_non_sig, False)
+        gated[off_diag_non_sig] = floor
+
+        sig_vals = nmi_matrix[np.triu(sig, k=1)]
+        if self.preference is not None:
+            pref = self.preference
+        elif sig_vals.size > 0:
+            pref = float(np.median(sig_vals))
+        else:
+            pref = 0.0
+        n_sig = int(np.triu(sig, k=1).sum())
+
+        var_indices = np.arange(n_vars)
+        if self.recursive:
+            cliques_list = self._recursive_factorization(gated, var_indices, pref)
+        else:
+            labels, _ = self._affinity_clustering(gated, pref)
+            cliques_list = []
+            for label in np.unique(labels):
+                cluster_vars = var_indices[labels == label]
+                if len(cluster_vars) <= self.max_clique_size:
+                    cliques_list.append(cluster_vars)
+                else:
+                    for i in range(0, len(cluster_vars), self.max_clique_size):
+                        cliques_list.append(cluster_vars[i:i + self.max_clique_size])
+
+        cliques = self._create_clique_structure(cliques_list, n_vars)
+        tables = _fast_clique_tables(cliques, population, cardinality, weights,
+                                     self.alpha)
+
+        return FactorizedModel(
+            structure=cliques,
+            parameters=tables,
+            metadata={
+                "generation": generation,
+                "model_type": "AffinitySparseNMI",
+                "max_clique_size": self.max_clique_size,
+                "n_cliques": len(cliques_list),
+                "n_significant_edges": n_sig,
+                "correction": self.correction,
+                "threshold": self.threshold,
+                "preference": pref,
+                "similarity": "NMI",
             },
         )

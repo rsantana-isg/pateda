@@ -26,6 +26,7 @@ from pateda.learning.utils.conversions import (
     find_acc_card,
     num_convert_card,
 )
+from pateda._accelerated import has_c_gibbs, c_gibbs
 
 
 class SampleGibbs(SamplingMethod):
@@ -53,6 +54,7 @@ class SampleGibbs(SamplingMethod):
         burnin: int = 0,
         vectorized: bool = False,
         chromatic: bool = False,
+        max_iterations: Optional[int] = None,
     ):
         """
         Initialize Gibbs sampler
@@ -63,6 +65,11 @@ class SampleGibbs(SamplingMethod):
                         If None, compute as: IT * n_vars * ln(n_vars)
             IT: Iteration factor for auto-computing n_iterations (default 4)
                 From paper: r = n * ln(n) * IT with IT=4
+            max_iterations: Optional hard cap on the auto-computed
+                        ``IT * n_vars * ln(n_vars)`` schedule.  The n*ln(n) growth
+                        makes Gibbs the dominant cost at large n; capping it bounds
+                        the per-generation sampling time.  Ignored when
+                        ``n_iterations`` is given explicitly.
             temperature: Temperature for Boltzmann sampling (default 1.0)
                        T > 1.0: more exploration
                        T < 1.0: more exploitation
@@ -96,6 +103,7 @@ class SampleGibbs(SamplingMethod):
         self.burnin = burnin
         self.vectorized = bool(vectorized)
         self.chromatic = bool(chromatic)
+        self.max_iterations = max_iterations
 
     def sample(
         self,
@@ -136,6 +144,10 @@ class SampleGibbs(SamplingMethod):
         if self.n_iterations is None:
             # Auto-compute: IT * n * ln(n)
             n_iters = int(self.IT * n_vars * np.log(n_vars))
+            # Optional hard cap: the n*ln(n) schedule makes Gibbs the dominant
+            # cost at large n; capping bounds per-generation sampling time.
+            if self.max_iterations is not None:
+                n_iters = min(n_iters, int(self.max_iterations))
         else:
             n_iters = self.n_iterations
 
@@ -147,10 +159,60 @@ class SampleGibbs(SamplingMethod):
         tables = model.parameters
         metadata = model.metadata
 
+        # Check if model is MOA layout
+        is_moa = (metadata.get("model_type") == "MOA" or "neighbors" in metadata)
+
+        # Compiled Cython accelerated Gibbs sampling path
+        if has_c_gibbs() and is_moa and not self.vectorized:
+            try:
+                neigh_list = []
+                for v in range(n_vars):
+                    clique = np.asarray(cliques[v], dtype=int)
+                    neigh_list.append(clique[clique != v])
+                total_iters = n_iters + self.burnin
+                if self.chromatic:
+                    order_mode = 2
+                    color_classes = self._greedy_coloring(neigh_list, n_vars)
+                    sweep_orders = None
+                elif self.random_order:
+                    order_mode = 1
+                    color_classes = None
+                    sweep_orders = np.ascontiguousarray(
+                        np.vstack([rng.permutation(n_vars) for _ in range(total_iters)]),
+                        dtype=np.int64,
+                    )
+                else:
+                    order_mode = 0
+                    color_classes = None
+                    sweep_orders = np.ascontiguousarray(
+                        np.tile(np.arange(n_vars, dtype=np.int64), (total_iters, 1)),
+                        dtype=np.int64,
+                    )
+
+                seed = int(rng.integers(0, 2**63 - 1)) if rng is not None else 42
+                card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
+                pop_arr = np.ascontiguousarray(new_pop, dtype=np.int64)
+
+                return c_gibbs.c_gibbs_sample(
+                    pop_arr,
+                    int(n_vars),
+                    int(total_iters),
+                    neigh_list,
+                    list(tables),
+                    card_arr,
+                    float(self.temperature),
+                    int(order_mode),
+                    sweep_orders,
+                    color_classes,
+                    seed,
+                )
+            except Exception:
+                # Gracefully fall through to Python path
+                pass
+
         # Fast path (Problem P8): batch all chains with numpy when requested and the
         # model uses the MOA per-variable-conditional layout. Exact and much faster
         # at large n; otherwise fall through to the per-sample loop below.
-        is_moa = (metadata.get("model_type") == "MOA" or "neighbors" in metadata)
         if (self.vectorized or self.chromatic) and is_moa:
             if self.chromatic:
                 return self._gibbs_sample_chromatic(

@@ -31,15 +31,16 @@ import numpy as np
 
 from pateda.core.components import LearningMethod
 from pateda.core.models import MarkovNetworkModel, FactorizedModel
-from pateda.learning.utils.mutual_information import (
-    compute_g_test_matrix,
-)
 from pateda.learning.utils.markov_network import (
     find_maximal_cliques_greedy,
-    order_cliques_for_sampling,
     convert_cliques_to_factorized_structure,
 )
-from pateda.learning.utils.probability_tables import compute_clique_tables
+from pateda.learning.utils.mnfda_fast import (
+    compute_mi_matrix_fast,
+    chi2_adjacency,
+    order_cliques_for_sampling_fast,
+    compute_clique_tables_fast,
+)
 from pateda.learning.utils.weights import count_weights_from_p
 
 
@@ -112,9 +113,15 @@ class LearnMNFDAG(LearningMethod):
             # Customized selection: count-scale weights (N * p) or None (uniform).
             weights = count_weights_from_p(params.get("p"), population.shape[0])
 
-        # Steps 1-2: MI matrix + G-test dependency graph.
-        g_matrix, adjacency = compute_g_test_matrix(
-            population, cardinality, weights, self.alpha
+        # Steps 1-2: MI matrix + G-test dependency graph (vectorized).  The
+        # G-test edge rule is G = 2*N*MI*ln2 vs chi-square with exact
+        # df = (r_i-1)(r_j-1); ``chi2_adjacency`` computes this over the whole
+        # matrix at once (identical to the reference ``compute_g_test_matrix``,
+        # whose Python pair loop dominated learning at large n).
+        mi_matrix = compute_mi_matrix_fast(population, cardinality, weights)
+        adjacency = chi2_adjacency(
+            mi_matrix, population.shape[0], cardinality=cardinality,
+            threshold=self.alpha,
         )
 
         # Step 3: Find maximal cliques (same clique splitting as MN-FDA).
@@ -122,15 +129,20 @@ class LearnMNFDAG(LearningMethod):
             adjacency, self.max_clique_size, self.max_n_cliques
         )
 
-        # Step 4: Order cliques for sampling.
-        clique_order = order_cliques_for_sampling(cliques)
+        # Step 4: Order cliques for sampling (vectorized, identical ordering to
+        # the reference ``order_cliques_for_sampling``, which was O(n^2)-Python
+        # and dominated learning at large n).
+        clique_order = order_cliques_for_sampling_fast(cliques)
 
         # Step 5: Convert to factorized structure.
         structure = convert_cliques_to_factorized_structure(cliques, clique_order)
 
-        # Step 6: Compute probability tables.
-        tables = compute_clique_tables(
-            population, cliques, structure, cardinality, weights, self.prior
+        # Step 6: Compute probability tables.  Uses the vectorized kernel
+        # (numerically identical to the reference ``compute_clique_tables``, which
+        # dominated ~80% of MN-FDAG learning); ``alpha=1.0`` is the Laplace
+        # add-one prior (``self.alpha`` is the G-test significance, not smoothing).
+        tables = compute_clique_tables_fast(
+            population, structure, cardinality, weights, self.prior, 1.0
         )
 
         metadata = {

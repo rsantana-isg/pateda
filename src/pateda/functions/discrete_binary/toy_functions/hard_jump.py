@@ -23,6 +23,12 @@ References
 from typing import Callable
 import numpy as np
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 def hard_jump(vector: np.ndarray, m: int, delta: float = 0.5) -> float:
     """
@@ -38,6 +44,10 @@ def hard_jump(vector: np.ndarray, m: int, delta: float = 0.5) -> float:
     """
     if vector.ndim == 2:
         vector = vector.flatten()
+
+    if has_c_problems():
+        v_c = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_hard_jump_single(v_c, int(m), float(delta)))
 
     n = len(vector)
     u = int(np.sum(vector))
@@ -71,6 +81,12 @@ def create_hard_jump_objective_function(m: int, delta: float = 0.5) -> Callable:
             return np.array([hard_jump(population, m, delta)])
 
         pop_size = population.shape[0]
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_hard_jump_population(pop_c, int(m), float(delta), out)
+            return out
+
         # Vectorized unitation computation
         u = np.sum(population, axis=1)
         n_vars = population.shape[1]
@@ -81,4 +97,5 @@ def create_hard_jump_objective_function(m: int, delta: float = 0.5) -> Callable:
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

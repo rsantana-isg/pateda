@@ -27,6 +27,12 @@ import numpy as np
 
 from pateda.functions.discrete_binary.toy_functions.trap import trap_partition
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 def leading_traps_n(vector: np.ndarray, k: int = 4) -> float:
     """
@@ -41,6 +47,10 @@ def leading_traps_n(vector: np.ndarray, k: int = 4) -> float:
     """
     if vector.ndim == 2:
         vector = vector.flatten()
+
+    if has_c_problems():
+        v_c = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_leading_traps_single(v_c, int(k)))
 
     n = len(vector)
     val = 0.0
@@ -76,11 +86,17 @@ def create_leading_traps_objective_function(k: int = 4) -> Callable:
             return np.array([leading_traps_n(population, k)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size, dtype=float)
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_leading_traps_population(pop_c, int(k), out)
+            return out
 
+        fitness = np.zeros(pop_size, dtype=float)
         for i in range(pop_size):
             fitness[i] = leading_traps_n(population[i], k)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

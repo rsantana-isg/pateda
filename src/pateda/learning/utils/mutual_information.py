@@ -14,6 +14,10 @@ import numpy as np
 from scipy import stats
 
 
+from pateda._accelerated import has_c_mutual_info
+from pateda.core.dispatch import ensure_contiguous_int64, ensure_contiguous_float64
+
+
 def compute_pairwise_mi(
     population: np.ndarray,
     var_i: int,
@@ -40,25 +44,38 @@ def compute_pairwise_mi(
     """
     n_samples = population.shape[0]
 
-    # Default to uniform weights
+    # Normalize weights
     if weights is None:
-        weights = np.ones(n_samples) / n_samples
+        norm_weights = np.full(n_samples, 1.0 / n_samples, dtype=np.float64)
     else:
-        # Normalize weights
-        weights = weights / np.sum(weights)
+        w = np.asarray(weights, dtype=np.float64)
+        w_sum = np.sum(w)
+        if w_sum > 0:
+            norm_weights = w / w_sum
+        else:
+            norm_weights = np.full(n_samples, 1.0 / n_samples, dtype=np.float64)
 
-    # Compute joint frequencies p(xi, xj)
+    if has_c_mutual_info():
+        try:
+            from pateda._accelerated import c_mutual_info
+            pop_c = ensure_contiguous_int64(population)
+            w_c = ensure_contiguous_float64(norm_weights)
+            return float(c_mutual_info.c_compute_pairwise_mi(
+                pop_c, int(var_i), int(var_j), int(card_i), int(card_j), w_c
+            ))
+        except Exception:
+            pass
+
+    # Fallback reference pure-Python implementation
     joint_freq = np.zeros((card_i, card_j))
     for sample_idx in range(n_samples):
         xi = int(population[sample_idx, var_i])
         xj = int(population[sample_idx, var_j])
-        joint_freq[xi, xj] += weights[sample_idx]
+        joint_freq[xi, xj] += norm_weights[sample_idx]
 
-    # Compute marginal frequencies
     marginal_i = np.sum(joint_freq, axis=1)  # p(xi)
     marginal_j = np.sum(joint_freq, axis=0)  # p(xj)
 
-    # Compute MI
     mi = 0.0
     for xi in range(card_i):
         for xj in range(card_j):
@@ -66,7 +83,6 @@ def compute_pairwise_mi(
             p_i = marginal_i[xi]
             p_j = marginal_j[xj]
 
-            # Avoid log(0)
             if p_joint > 0 and p_i > 0 and p_j > 0:
                 mi += p_joint * np.log2(p_joint / (p_i * p_j))
 
@@ -77,9 +93,43 @@ def compute_mutual_information_matrix(
     population: np.ndarray,
     cardinality: np.ndarray,
     weights: Optional[np.ndarray] = None,
+    interaction_matrix: Optional[np.ndarray] = None,
+    alpha: float = 0.0,
+    normalize: bool = False,
+    sparse: bool = False,
 ) -> np.ndarray:
     """
-    Compute pairwise mutual information matrix for all variable pairs
+    Compute pairwise mutual information matrix for variable pairs.
+
+    **Default behaviour is unchanged** (``alpha=0``, ``normalize=False``): raw,
+    unsmoothed MI in bits with sample weights normalised to sum 1.  This is what
+    MN-FDA, MN-FDAG, MOA, bounded-BN, tri-scaffold, ... rely on to learn
+    structures.
+
+    Optional smoothing/normalisation (used by Tree-EDA and Tree-EDA_r):
+
+    * ``alpha > 0``: Laplace pseudo-count added to every cell of every bivariate
+      table and to the univariate counts (same convention as
+      ``find_marginal_prob(alpha=...)``).  ``weights`` are then interpreted on
+      the **count scale** (``None`` = all ones), so that ``alpha`` keeps its
+      meaning relative to the number of samples.
+    * ``normalize=True``: return symmetric uncertainty ``2*I/(H_i+H_j)`` in
+      [0, 1] (unit free) instead of MI in bits.
+
+    * ``sparse=True``: force the sparse per-pair routine even with ``alpha=0``
+      and ``normalize=False`` (raw MI in bits, identical value).  It never builds a
+      ``card_i x card_j`` table, so cost per pair is O(N log N) whatever the
+      cardinality; use it for high-cardinality integer variables (Int_FDA).  The
+      default path keeps using the original dense routine.
+
+    Whenever one of them is requested the compiled routine
+    ``c_compute_smoothed_mi_matrix`` is used if available (OpenMP; pairs with
+    large ``card_i*card_j`` are processed sparsely, so memory and time do not
+    grow with the cardinality), otherwise a vectorised numpy fallback.
+
+    If interaction_matrix is provided, mutual information is computed only
+    for pairs (i, j) where interaction_matrix[i, j] != 0. All other pairs
+    are set to 0.0.
 
     Uses efficient computation by iterating through all pairs once.
     Result is symmetric: MI[i,j] = MI[j,i]
@@ -88,24 +138,108 @@ def compute_mutual_information_matrix(
         population: Population array (n_samples, n_vars)
         cardinality: Variable cardinalities (n_vars,)
         weights: Sample weights (default: uniform)
+        interaction_matrix: Optional binary interaction matrix (n_vars, n_vars)
 
     Returns:
         MI matrix (n_vars, n_vars) where MI[i,j] = MI(Xi, Xj)
         Diagonal is set to 0
     """
     n_vars = population.shape[1]
-    mi_matrix = np.zeros((n_vars, n_vars))
+    n_samples = population.shape[0]
 
-    # Compute MI for all pairs (upper triangle, then mirror)
+    if alpha != 0.0 or normalize or sparse:
+        return _smoothed_mutual_information_matrix(
+            population, cardinality, weights, interaction_matrix, alpha, normalize
+        )
+
+    # Normalize weights
+    if weights is None:
+        norm_weights = np.full(n_samples, 1.0 / n_samples, dtype=np.float64)
+    else:
+        w = np.asarray(weights, dtype=np.float64)
+        w_sum = np.sum(w)
+        if w_sum > 0:
+            norm_weights = w / w_sum
+        else:
+            norm_weights = np.full(n_samples, 1.0 / n_samples, dtype=np.float64)
+
+    if interaction_matrix is not None:
+        int_mat = np.asarray(interaction_matrix, dtype=int)
+        mi_matrix = np.zeros((n_vars, n_vars), dtype=float)
+        i_idx, j_idx = np.where(np.triu(int_mat, k=1) != 0)
+        for idx in range(len(i_idx)):
+            i = int(i_idx[idx])
+            j = int(j_idx[idx])
+            mi = compute_pairwise_mi(
+                population, i, j, int(cardinality[i]), int(cardinality[j]), norm_weights
+            )
+            mi_matrix[i, j] = mi
+            mi_matrix[j, i] = mi
+        return mi_matrix
+
+    if has_c_mutual_info():
+        try:
+            from pateda._accelerated import c_mutual_info
+            pop_c = ensure_contiguous_int64(population)
+            card_c = ensure_contiguous_int64(cardinality)
+            w_c = ensure_contiguous_float64(norm_weights)
+            return c_mutual_info.c_compute_mutual_information_matrix(pop_c, card_c, w_c)
+        except Exception:
+            pass
+
+    # Fallback reference pure-Python implementation
+    mi_matrix = np.zeros((n_vars, n_vars))
     for i in range(n_vars):
         for j in range(i + 1, n_vars):
             mi = compute_pairwise_mi(
-                population, i, j, int(cardinality[i]), int(cardinality[j]), weights
+                population, i, j, int(cardinality[i]), int(cardinality[j]), norm_weights
             )
             mi_matrix[i, j] = mi
-            mi_matrix[j, i] = mi  # Symmetric
+            mi_matrix[j, i] = mi
 
     return mi_matrix
+
+
+def _smoothed_mutual_information_matrix(
+    population, cardinality, weights, interaction_matrix, alpha, normalize
+) -> np.ndarray:
+    """Smoothed / normalised MI matrix: compiled routine or numpy fallback."""
+    n_samples, n_vars = population.shape
+    w = (
+        np.ones(n_samples, dtype=np.float64)
+        if weights is None
+        else np.asarray(weights, dtype=np.float64)
+    )
+    mask = None
+    if interaction_matrix is not None:
+        mask = np.asarray(interaction_matrix) != 0
+
+    if has_c_mutual_info():
+        try:
+            from pateda._accelerated import c_mutual_info
+            if hasattr(c_mutual_info, "c_compute_smoothed_mi_matrix"):
+                mask_c = (
+                    np.zeros((1, 1), dtype=np.uint8)
+                    if mask is None
+                    else np.ascontiguousarray(mask, dtype=np.uint8)
+                )
+                return c_mutual_info.c_compute_smoothed_mi_matrix(
+                    ensure_contiguous_int64(population),
+                    ensure_contiguous_int64(cardinality),
+                    ensure_contiguous_float64(w),
+                    float(alpha),
+                    bool(normalize),
+                    mask_c,
+                    mask is not None,
+                )
+        except Exception:
+            pass
+
+    from pateda.learning.utils.fast_mi import normalized_mi_matrix
+    return normalized_mi_matrix(
+        np.asarray(population), np.asarray(cardinality), alpha=alpha,
+        weights=None if weights is None else w, pair_mask=mask, normalize=normalize,
+    )
 
 
 def g_test_statistic(

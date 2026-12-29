@@ -1,3 +1,0 @@
-# problem=Trap_36 algorithm=aic seed=1 pop_size=360 n_gen=100
-# best_fitness generation_found total_wall_time total_learn_time mean_sp_pop mean_ll_pop mean_kl_pop mean_f1 final_edges
-36.0 7 25.88281536102295 9.337755680084229 0.9821571017695107 -1.863800912413449 0.4140536272321426 0.03710514648196631 0

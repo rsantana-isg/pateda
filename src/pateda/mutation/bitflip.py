@@ -49,7 +49,7 @@ References:
 - Last MATLAB version: 12/21/2020. Roberto Santana (roberto.santana@ehu.es)
 """
 
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 import numpy as np
 
 from pateda.core.components import MutationMethod
@@ -60,6 +60,7 @@ def bit_flip_mutation(
     cardinality: np.ndarray,
     population: np.ndarray,
     params: Dict[str, Any],
+    rng: Optional[np.random.Generator] = None,
 ) -> np.ndarray:
     """
     Apply bit-flip mutation to a binary population
@@ -70,6 +71,8 @@ def bit_flip_mutation(
         population: Population to mutate (n_individuals, n_vars)
         params: Dictionary with mutation parameters
                - 'mutation_prob': Probability of flipping each bit (required)
+        rng: Seeded random generator for reproducibility. ``None`` falls back to
+             the global NumPy RNG (non-reproducible).
 
     Returns:
         Mutated population (n_individuals, n_vars)
@@ -91,7 +94,8 @@ def bit_flip_mutation(
     n_individuals = population.shape[0]
 
     # Generate mutation mask: True where mutations should occur
-    mutation_mask = np.random.rand(n_individuals, n_vars) < mutation_prob
+    generator = rng if rng is not None else np.random
+    mutation_mask = generator.random((n_individuals, n_vars)) < mutation_prob
 
     # Flip bits where mask is True
     # For binary variables: flip means 1 - value
@@ -123,10 +127,12 @@ class BitFlipMutation(MutationMethod):
         n_vars: int,
         cardinality: np.ndarray,
         population: np.ndarray,
+        rng: Optional[np.random.Generator] = None,
         **params: Any,
     ) -> np.ndarray:
         """Apply bit-flip mutation to population"""
         mutation_prob = params.get("mutation_prob", self.mutation_prob)
         return bit_flip_mutation(
-            n_vars, cardinality, population, {"mutation_prob": mutation_prob}
+            n_vars, cardinality, population, {"mutation_prob": mutation_prob},
+            rng=rng,
         )

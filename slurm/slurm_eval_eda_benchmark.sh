@@ -33,10 +33,13 @@ OUTPUT_FILE="${OUT_DIR}/eval_${1}_tr${2}_${3}_T${5}_s${4}.dat"
 # the runner writes into the intended directory regardless of the working
 # directory; stdout/stderr go to the SLURM logs (see --output/--error above).
 
-echo "Executing: bnd -exec python3 scripts/gen_eval_eda_benchmark.py $1 $2 $3 $4 $5 $OUT_DIR"
-
-# Execute one benchmark combination.
-bnd -exec python3 scripts/gen_eval_eda_benchmark.py "$1" "$2" "$3" "$4" "$5" "$OUT_DIR"
+if command -v bnd &> /dev/null; then
+    echo "Executing: bnd run --cpu python scripts/gen_eval_eda_benchmark.py $1 $2 $3 $4 $5 $OUT_DIR"
+    bnd run --cpu python scripts/gen_eval_eda_benchmark.py "$1" "$2" "$3" "$4" "$5" "$OUT_DIR"
+else
+    echo "Executing: python3 scripts/gen_eval_eda_benchmark.py $1 $2 $3 $4 $5 $OUT_DIR"
+    python3 scripts/gen_eval_eda_benchmark.py "$1" "$2" "$3" "$4" "$5" "$OUT_DIR"
+fi
 
 # Example usage:
 # sbatch slurm/slurm_eval_eda_benchmark.sh Braid_36 0 fi_k2 7 1.0

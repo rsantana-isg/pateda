@@ -9,6 +9,12 @@ Goal: Minimize the number of colors used, subject to the constraint that adjacen
 import numpy as np
 from pateda.functions.graph_utils import read_dimacs_graph
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 class GraphColoringInstance:
     """
@@ -20,6 +26,12 @@ class GraphColoringInstance:
         # Precompute unique undirected edges for fast violation checking
         u, v = np.where(self.adj_matrix)
         self.edges = [(int(ui), int(vi)) for ui, vi in zip(u, v) if ui < vi]
+        if self.edges:
+            self.edge_i = np.ascontiguousarray([e[0] for e in self.edges], dtype=np.int64)
+            self.edge_j = np.ascontiguousarray([e[1] for e in self.edges], dtype=np.int64)
+        else:
+            self.edge_i = np.empty(0, dtype=np.int64)
+            self.edge_j = np.empty(0, dtype=np.int64)
 
     @classmethod
     def from_file(cls, filepath: str):
@@ -50,6 +62,13 @@ def eval_graph_coloring(c: np.ndarray, instance: GraphColoringInstance, penalty:
         # A conflict should be penalized heavily, more than any possible savings in colors
         penalty = float(instance.n_nodes + 1)
 
+    if has_c_problems() and hasattr(instance, "edge_i"):
+        c_arr = np.ascontiguousarray(c, dtype=np.int64)
+        max_c = max(int(instance.n_nodes), int(np.max(c_arr)) + 1) if c_arr.size > 0 else 0
+        return float(c_problems.c_evaluate_graph_coloring_single(
+            c_arr, instance.edge_i, instance.edge_j, instance.n_nodes, max_c, float(penalty)
+        ))
+
     # Number of unique colors used
     unique_colors = len(np.unique(c))
 
@@ -75,16 +94,27 @@ def create_graph_coloring_objective_function(instance: GraphColoringInstance, pe
     Returns:
         Objective function that takes a population array and returns fitness values.
     """
+    pen = float(instance.n_nodes + 1) if penalty is None else float(penalty)
+
     def objective(population: np.ndarray) -> np.ndarray:
         if population.ndim == 1:
-            return np.array([eval_graph_coloring(population, instance, penalty)])
+            return np.array([eval_graph_coloring(population, instance, pen)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        if has_c_problems() and hasattr(instance, "edge_i"):
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            max_c = max(int(instance.n_nodes), int(np.max(pop_c)) + 1) if pop_c.size > 0 else 0
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_graph_coloring_population(
+                pop_c, instance.edge_i, instance.edge_j, instance.n_nodes, max_c, pen, out
+            )
+            return out
 
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
-            fitness[i] = eval_graph_coloring(population[i], instance, penalty)
+            fitness[i] = eval_graph_coloring(population[i], instance, pen)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

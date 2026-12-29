@@ -9,6 +9,12 @@ Goal: Minimize dominating set size subject to the constraint that every node is 
 import numpy as np
 from pateda.functions.graph_utils import read_dimacs_graph
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 class DominatingSetInstance:
     """
@@ -17,6 +23,17 @@ class DominatingSetInstance:
     def __init__(self, n_nodes: int, adj_matrix: np.ndarray):
         self.n_nodes = n_nodes
         self.adj_matrix = adj_matrix
+        offsets = [0]
+        neighbors = []
+        degrees = []
+        for i in range(n_nodes):
+            neigh_i = np.where(adj_matrix[i] != 0)[0]
+            degrees.append(len(neigh_i))
+            neighbors.extend(neigh_i)
+            offsets.append(len(neighbors))
+        self.adj_offsets = np.ascontiguousarray(offsets[:-1], dtype=np.int64)
+        self.adj_degrees = np.ascontiguousarray(degrees, dtype=np.int64)
+        self.adj_neighbors = np.ascontiguousarray(neighbors, dtype=np.int64)
 
     @classmethod
     def from_file(cls, filepath: str):
@@ -46,6 +63,12 @@ def eval_dominating_set(x: np.ndarray, instance: DominatingSetInstance, penalty:
     if penalty is None:
         penalty = float(instance.n_nodes + 1)
 
+    if has_c_problems() and hasattr(instance, "adj_offsets"):
+        x_c = np.ascontiguousarray(x, dtype=np.int64)
+        return float(c_problems.c_evaluate_dominating_set_single(
+            x_c, instance.adj_offsets, instance.adj_degrees, instance.adj_neighbors, instance.n_nodes, float(penalty)
+        ))
+
     set_size = np.sum(x)
 
     # A node is dominated if it is in the dominating set or has an active neighbor
@@ -69,16 +92,26 @@ def create_dominating_set_objective_function(instance: DominatingSetInstance, pe
     Returns:
         Objective function that takes a population array and returns fitness values.
     """
+    pen = float(instance.n_nodes + 1) if penalty is None else float(penalty)
+
     def objective(population: np.ndarray) -> np.ndarray:
         if population.ndim == 1:
-            return np.array([eval_dominating_set(population, instance, penalty)])
+            return np.array([eval_dominating_set(population, instance, pen)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        if has_c_problems() and hasattr(instance, "adj_offsets"):
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_dominating_set_population(
+                pop_c, instance.adj_offsets, instance.adj_degrees, instance.adj_neighbors, instance.n_nodes, pen, out
+            )
+            return out
 
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
-            fitness[i] = eval_dominating_set(population[i], instance, penalty)
+            fitness[i] = eval_dominating_set(population[i], instance, pen)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

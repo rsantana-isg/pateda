@@ -30,7 +30,7 @@ References
 - MATEDA-2.0 User Guide (mutation operators).
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 import numpy as np
 
 from pateda.core.components import MutationMethod
@@ -41,6 +41,7 @@ def random_reset_mutation(
     cardinality: np.ndarray,
     population: np.ndarray,
     params: Dict[str, Any],
+    rng: Optional[np.random.Generator] = None,
 ) -> np.ndarray:
     """
     Apply random-reset mutation to a discrete population.
@@ -52,6 +53,8 @@ def random_reset_mutation(
         population: Population to mutate ``(n_individuals, n_vars)``.
         params: Dictionary with ``"mutation_prob"`` — the per-gene reset
             probability (required).
+        rng: Seeded random generator for reproducibility. ``None`` falls back to
+            the global NumPy RNG (non-reproducible).
 
     Returns:
         A mutated copy of ``population``.
@@ -73,13 +76,15 @@ def random_reset_mutation(
     n_individuals = population.shape[0]
     card = np.broadcast_to(np.asarray(cardinality), (n_vars,))
 
+    generator = rng if rng is not None else np.random
+
     # Positions to reset.
-    mask = np.random.rand(n_individuals, n_vars) < mutation_prob
+    mask = generator.random((n_individuals, n_vars)) < mutation_prob
     rows, cols = np.where(mask)
     if rows.size:
         # Uniform value in [0, cardinality[var]) for each selected position.
         col_card = card[cols]
-        rand_vals = (np.random.rand(rows.size) * col_card).astype(int)
+        rand_vals = (generator.random(rows.size) * col_card).astype(int)
         rand_vals = np.minimum(rand_vals, col_card - 1)  # guard against rand == 1.0
         new_pop[rows, cols] = rand_vals
 
@@ -111,10 +116,12 @@ class RandomResetMutation(MutationMethod):
         n_vars: int,
         cardinality: np.ndarray,
         population: np.ndarray,
+        rng: Optional[np.random.Generator] = None,
         **params: Any,
     ) -> np.ndarray:
         """Apply random-reset mutation (see :func:`random_reset_mutation`)."""
         mutation_prob = params.get("mutation_prob", self.mutation_prob)
         return random_reset_mutation(
-            n_vars, cardinality, population, {"mutation_prob": mutation_prob}
+            n_vars, cardinality, population, {"mutation_prob": mutation_prob},
+            rng=rng,
         )

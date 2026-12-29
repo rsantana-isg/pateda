@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "wheel", "Cython>=3.0.0", "numpy>=1.21"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "pateda"
 dynamic = ["version"]
 description = "Python Algorithms for Estimation of Distribution Algorithms"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Roberto Santana", email = "roberto.santana@ehu.eus" },
 ]
@@ -20,7 +21,6 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
@@ -45,6 +45,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+accelerated = ["Cython>=3.0.0"]
 copula = ["pyvinecopulib>=0.6"]
 dev = [
     "pytest>=7",
@@ -74,6 +75,7 @@ version = { attr = "pateda.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
+"pateda._accelerated" = ["*.pxd", "*.pyx", "*.so", "*.pyd", "*.h"]
 # Benchmark instance files shipped inside the wheel.  ``.clq``/``.col``/``.mis``
 # are graph-instance formats (MaxClique and graph-colouring problems); ``.npz``
 # holds precomputed instance arrays.  Without these, e.g. MaxClique_* problems

@@ -1,6 +1,0 @@
-target,qubits,patch,eda_fidelity,eda_error,eda_gates,eda_2q,eda_cardinality,eda_budget,eda_circuit,qk_fidelity,qk_gates,qk_2q,qk_depth,qk_opt_level
-H,1,[0],1.0,0.0,5,0,7,6,Rz4[0] SXdg[0] Rz2[0] SXdg[0] Rz4[0],0.9999999999999996,3,0,3,0
-T,1,[0],1.0,0.0,1,0,7,6,Rz1[0],1.0,1,0,1,0
-CX,2,"[0, 65]",1.0,0.0,8,2,15,16,"SX[1] CZ[0, 1] SXdg[1] Rz3[1] Rz1[1] Rz2[0] Rz4[1] CZ[0, 1]",0.9999999999999998,7,1,5,2
-QFT2,2,"[0, 65]",0.6249999999999999,0.3750000000000001,18,2,15,20,"SX[1] Rz3[1] SXdg[0] CZ[0, 1] Rz3[1] SXdg[1] Rz3[1] Rz4[0] SX[0] X[1] CZ[0, 1] Rz2[1] Rz2[1] Rz3[0] Rz1[0] Rz1[1] Rz4[1] SXdg[0]",1.0,20,3,13,2
-RANDq2,2,"[0, 65]",0.6403624839230112,0.3596375160769888,23,5,15,24,"SXdg[0] X[1] Rz3[0] Rz4[1] SX[0] CZ[0, 1] CZ[0, 1] CZ[0, 1] Rz4[0] SX[0] SX[1] CZ[0, 1] Rz4[1] Rz3[0] SXdg[1] X[0] SX[0] CZ[0, 1] Rz4[1] SX[1] Rz4[0] SX[0] X[0]",0.9999999999999998,32,3,19,2

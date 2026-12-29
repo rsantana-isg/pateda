@@ -38,10 +38,13 @@ fi
 
 # IMPORTANT: run_bn_eda.py writes $OUTPUT_FILE itself.  Do NOT redirect this
 # command's stdout into the result file -- stdout/stderr go to the SLURM logs.
-echo "Executing: bnd -exec python3 scripts/run_bn_eda.py $1 $2 $3 $OUT_DIR"
-
-# `bnd -exec` provides the container/environment with pateda + bayes_nets.
-bnd -exec python3 scripts/run_bn_eda.py "$1" "$2" "$3" "$OUT_DIR"
+if command -v bnd &> /dev/null; then
+    echo "Executing: bnd run --cpu python scripts/run_bn_eda.py $1 $2 $3 $OUT_DIR"
+    bnd run --cpu python scripts/run_bn_eda.py "$1" "$2" "$3" "$OUT_DIR"
+else
+    echo "Executing: python3 scripts/run_bn_eda.py $1 $2 $3 $OUT_DIR"
+    python3 scripts/run_bn_eda.py "$1" "$2" "$3" "$OUT_DIR"
+fi
 
 # Example usage:
 # sbatch slurm/slurm_bn_eda.sh 1 Ising_100 bic

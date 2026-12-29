@@ -13,6 +13,17 @@ from pateda.learning.bmda import LearnBMDA
 from pateda.learning.ebna import LearnEBNA
 from pateda.learning.boa import LearnBOA
 from pateda.learning.hboa import LearnHBOA
+from pateda.learning.bounded_bn import (
+    build_mi_ktree,
+    build_dynamic_coupling_scaffold,
+    bounded_bn_learn,
+    LearnBoundedBN,
+    screen_candidates_random,
+    screen_candidates_gtest,
+    screen_candidates_minlink,
+    build_screened_scaffold,
+    build_jt_screened_scaffold,
+)
 from pateda.learning.lfda import LearnLFDA
 from pateda.learning.bn_extra import (
     LearnSARTRE,
@@ -45,6 +56,13 @@ from pateda.learning.interaction_learning import (
 from pateda.learning.affinity import (
     LearnAffinityFactorization,
     LearnAffinityFactorizationElim,
+)
+from pateda.learning.overlapping_ap import (
+    run_affinity_propagation,
+    overlapping_ap_fuzzy_softmax,
+    overlapping_ap_margin,
+    overlapping_ap_exemplar_knn,
+    build_candidate_graph,
 )
 from pateda.learning.affinity_sparse import LearnAffinitySparse
 from pateda.learning.pbil import LearnPBIL
@@ -96,6 +114,11 @@ __all__ = [
     "find_matrix_interactions_additive_decomposable",
     "find_matrix_interactions_RNA_design",
     "LearnAffinityFactorization", "LearnAffinityFactorizationElim",
+    "run_affinity_propagation",
+    "overlapping_ap_fuzzy_softmax",
+    "overlapping_ap_margin",
+    "overlapping_ap_exemplar_knn",
+    "build_candidate_graph",
     "LearnAffinitySparse",
     "LearnPBIL", "LearnMIMIC",
     "learn_gaussian_univariate", "learn_gaussian_full",

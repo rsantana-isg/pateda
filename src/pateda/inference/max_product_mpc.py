@@ -35,7 +35,7 @@ into ``p*``, and back-tracking recovers each component independently).  The
 Everything is done in log-space to avoid underflow.
 """
 
-from typing import List, Tuple
+from typing import List, Tuple, Optional, Sequence
 from collections import defaultdict
 import numpy as np
 
@@ -241,6 +241,7 @@ def max_product_mpc_cliques(
     order_method: str = "min_degree",
     max_table_size: int = 1 << 22,
     max_total_entries: int = 1 << 24,
+    elimination_order: Optional[Sequence[int]] = None,
 ) -> Tuple[np.ndarray, float]:
     """Exact MPC from a plain ``(cliques, tables)`` representation.
 
@@ -255,11 +256,12 @@ def max_product_mpc_cliques(
                for c in range(len(cliques))]
     return _eliminate_and_backtrack(
         factors, len(cardinality), cardinality, order_method, max_table_size,
-        max_total_entries)
+        max_total_entries, elimination_order=elimination_order)
 
 
 def _eliminate_and_backtrack(factors, n_vars, cardinality, order_method,
-                             max_table_size, max_total_entries):
+                             max_table_size, max_total_entries,
+                             elimination_order=None):
     """Max-product variable elimination (inward pass) + argmax back-tracking
     (outward pass) — the two-pass junction-tree max-propagation.
 
@@ -270,7 +272,10 @@ def _eliminate_and_backtrack(factors, n_vars, cardinality, order_method,
     per-variable argmax back-tracking tables, which are all retained until the
     backward pass.
     """
-    order = _ORDERINGS[order_method](factors)
+    if elimination_order is not None:
+        order = list(elimination_order)
+    else:
+        order = _ORDERINGS[order_method](factors)
 
     active = list(factors)
     back = {}                                # var -> (remaining_vars, argmax_table)

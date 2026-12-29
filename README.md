@@ -73,6 +73,23 @@ Discrete: OneMax, Deceptive-3, Trap, NK-landscape, SAT, UBQP, Ising, HP-Protein,
 Continuous: Sphere, Rosenbrock, Rastrigin, Ackley, GNBG instances  
 Permutation: TSP, LOP, QAP
 
+### JTS family (junction-tree scaffold EDAs)
+
+One tag fully specifies a configuration (`jts-L.<learner>-A.<g_alpha>-S.<full|part|hyb>-K.<k>-M.<mpc>-R.<repl>-W.<weighting>[-optional]`):
+
+```python
+from pateda import build_jts
+eda = build_jts("jts-L.nmi-S.hyb-RHO.0.5-K.2-M.m3kmpc-R.por-W.prop", n_vars, fitness, pop_size,
+                cap_evals=100 * pop_size, seed=1)   # every evaluation counts against the cap
+eda.run()
+```
+
+Cluster: `python3 slurm/launch_pbo_jts_experiments.py --exp E1a --summary`, runner `scripts/run_pbo_jts.py`
+(positional: `seed n_runs tag fid dim pop cap [instance] [out_root]`). Plan and status: `ROADMAP_New_Algs.md`.
+
+Results report: `python3 scripts/analyze_pbo_jts.py && python3 scripts/analyze_pbo_jts_stats.py && python3 scripts/make_pbo_jts_report.py`
+writes `results/pbo_jts_report/jts_report.pdf` (every number is script-generated from `results/pbo_jts_all/`).
+
 ## Installation
 
 ```bash

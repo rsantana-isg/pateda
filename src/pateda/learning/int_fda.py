@@ -86,6 +86,7 @@ import numpy as np
 from pateda.core.components import LearningMethod
 from pateda.core.models import Model
 from pateda.learning.tree import LearnTreeModel
+from pateda.learning.utils.mutual_information import compute_mutual_information_matrix
 
 
 class LearnIntFDA(LearningMethod):
@@ -135,63 +136,45 @@ class LearnIntFDA(LearningMethod):
     # Mutual information (high-cardinality safe)
     # ------------------------------------------------------------------
     def _mutual_information_matrix(
-        self, population: np.ndarray, n_vars: int
+        self,
+        population: np.ndarray,
+        n_vars: int,
+        cardinality: Optional[np.ndarray] = None,
     ) -> np.ndarray:
         """
-        Compute the pairwise raw mutual-information matrix.
+        Pairwise raw (unsmoothed) mutual information in nats.
 
-        Only observed value-pairs are enumerated, so no ``c × c`` table is ever
-        allocated and the memory cost is ``O(N)`` per variable pair, whatever
-        the cardinality.
+        Delegates to :func:`pateda.learning.utils.mutual_information.
+        compute_mutual_information_matrix` with ``sparse=True``: only the
+        *observed* value pairs of each variable pair are enumerated (compiled and
+        OpenMP-parallel when the extension is available, numpy otherwise), so no
+        ``c x c`` array is allocated and the cost per pair is O(N log N)
+        whatever the cardinality.
+
+        ``alpha=0`` on purpose: the Int_FDA sampler reproduces the *empirical*
+        tree distribution of the selected set exactly, so the structure must be
+        learned from the empirical MI.  A Laplace pseudo-count spread over
+        ``c_i * c_j`` cells (c in the hundreds or thousands) would swamp the
+        N observed pairs and push every MI towards zero, distorting the tree.
 
         Args:
             population: Selected population (N, n_vars).
             n_vars: Number of variables.
+            cardinality: Declared cardinalities (default: ``max value + 1``).
 
         Returns:
-            Symmetric (n_vars, n_vars) matrix of raw mutual information.
+            Symmetric (n_vars, n_vars) matrix of raw mutual information (nats).
         """
-        n_samples = population.shape[0]
-        mi = np.zeros((n_vars, n_vars))
-
-        # Dense per-variable relabelling of values to [0, n_distinct):
-        # inverse[i] maps every row to the rank of its value, counts[i] holds
-        # the marginal counts.  Both are O(N) regardless of cardinality.
-        inverse: List[np.ndarray] = []
-        counts: List[np.ndarray] = []
-        for i in range(n_vars):
-            _, inv, cnt = np.unique(
-                population[:, i], return_inverse=True, return_counts=True
-            )
-            inverse.append(inv.astype(np.int64))
-            counts.append(cnt.astype(np.float64))
-
-        for i in range(n_vars - 1):
-            inv_i = inverse[i]
-            n_i = counts[i]
-            for j in range(i + 1, n_vars):
-                inv_j = inverse[j]
-                n_j = counts[j]
-                k_j = n_j.shape[0]
-
-                # Joint counts over *observed* pairs only.  Encode each pair as
-                # a single integer key so a 1-D np.unique suffices (faster than
-                # np.unique(axis=0)); the key range is < N² which fits int64.
-                key = inv_i * k_j + inv_j
-                uniq_key, joint = np.unique(key, return_counts=True)
-                a = uniq_key // k_j
-                b = uniq_key % k_j
-
-                p_ab = joint / n_samples
-                # I = Σ p(a,b) log( N · n_ab / (n_a · n_b) )
-                mi_ij = float(
-                    np.sum(p_ab * np.log(n_samples * joint / (n_i[a] * n_j[b])))
-                )
-                mi_ij = max(0.0, mi_ij)
-                mi[i, j] = mi_ij
-                mi[j, i] = mi_ij
-
-        return mi
+        data = np.asarray(population)
+        card = (
+            data.max(axis=0).astype(np.int64) + 1
+            if cardinality is None
+            else np.asarray(cardinality, dtype=np.int64)
+        )
+        mi_bits = compute_mutual_information_matrix(
+            data, card, alpha=0.0, normalize=False, sparse=True
+        )
+        return np.maximum(mi_bits * np.log(2.0), 0.0)
 
     # ------------------------------------------------------------------
     # Auxiliary tables
@@ -278,7 +261,7 @@ class LearnIntFDA(LearningMethod):
         data = np.asarray(population, dtype=int)
 
         # 1. Structure: Chow-Liu maximum-weight spanning tree on the raw MI.
-        mi_matrix = self._mutual_information_matrix(data, n_vars)
+        mi_matrix = self._mutual_information_matrix(data, n_vars, cardinality)
         cliques = self._tree_builder._create_tree_structure(mi_matrix, n_vars)
 
         # 2. Auxiliary tables + the selected population itself (the "model").

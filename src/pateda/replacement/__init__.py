@@ -6,6 +6,9 @@ from pateda.replacement.niching import (
     DeterministicCrowdingReplacement,
     RestrictedTournamentReplacement,
     ClusteringReplacement,
+    ParentOffspringReplacement,
+    OneToOneReplacement,
+    CliqueRTRReplacement,
 )
 
 __all__ = [
@@ -15,4 +18,7 @@ __all__ = [
     "DeterministicCrowdingReplacement",
     "RestrictedTournamentReplacement",
     "ClusteringReplacement",
+    "ParentOffspringReplacement",
+    "OneToOneReplacement",
+    "CliqueRTRReplacement",
 ]

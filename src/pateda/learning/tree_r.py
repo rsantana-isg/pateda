@@ -32,6 +32,13 @@ import numpy as np
 from pateda.core.components import LearningMethod
 from pateda.core.models import FactorizedModel
 from pateda.learning.utils.marginal_prob import find_marginal_prob
+from pateda.learning.utils.fast_mi import max_spanning_tree_cliques
+try:
+    from pateda._accelerated import has_c_ktree, c_ktree
+except ImportError:
+    has_c_ktree = lambda: False
+    c_ktree = None
+from pateda.learning.utils.mutual_information import compute_mutual_information_matrix
 from pateda.learning.utils.weights import count_weights_from_p
 
 
@@ -63,6 +70,7 @@ class LearnTreeModelR(LearningMethod):
         interaction_matrix: np.ndarray,
         alpha: float = 1.0,
         mi_threshold: float = 1e-4,
+        fast_mi: bool = True,
     ):
         """
         Initialize Tree-EDA_r
@@ -74,10 +82,16 @@ class LearnTreeModelR(LearningMethod):
                 The matrix should be symmetric; only the upper triangle is used.
             alpha: Smoothing parameter for Laplace estimation (default: 0.0)
             mi_threshold: Minimum mutual information threshold for creating edges
+            fast_mi: If True (default) MI is computed only for the pairs allowed
+                by ``interaction_matrix`` without building the dense bivariate
+                tables, and the tree is built with the O(n^2) vectorised Prim
+                routine (see :mod:`pateda.learning.utils.fast_mi`).  The
+                reference implementation is kept with ``fast_mi=False``.
         """
         self.interaction_matrix = np.asarray(interaction_matrix, dtype=int)
         self.alpha = alpha
         self.mi_threshold = mi_threshold
+        self.fast_mi = fast_mi
 
     def _compute_restricted_mi_matrix(
         self,
@@ -159,14 +173,23 @@ class LearnTreeModelR(LearningMethod):
             [n_parents, n_new_vars, parent_idx, child_idx]
             For root nodes: [0, 1, child_idx, 0]
         """
+        shuffle = np.random.permutation(n_vars)
+
+        if getattr(self, "fast_mi", True):
+            if has_c_ktree():
+                return c_ktree.c_create_tree_structure(
+                    np.ascontiguousarray(mi_matrix, dtype=np.float64),
+                    np.ascontiguousarray(shuffle, dtype=np.int64),
+                    float(self.mi_threshold),
+                )
+            return max_spanning_tree_cliques(mi_matrix, float(self.mi_threshold), shuffle)
+
         cliques = np.zeros((n_vars, 4), dtype=int)
         cliques[:, 1] = 1  # Each clique adds one new variable
 
         tree = np.arange(n_vars)  # Initially each node is its own parent
 
-        shuffle = np.random.permutation(n_vars)
-
-        # Find root: node with maximum MI value (restricted to interacting pairs)
+        # Reference (slow, O(n^3)) implementation. Find root: node with maximum MI value (restricted to interacting pairs)
         max_pos = np.unravel_index(np.argmax(mi_matrix), mi_matrix.shape)
         root = max_pos[0]
 
@@ -316,15 +339,23 @@ class LearnTreeModelR(LearningMethod):
         # Customized selection: count-scale weights (N * p) or None for uniform.
         weights = count_weights_from_p(params.get("p"), population.shape[0])
 
-        # Learn univariate and bivariate marginal probabilities (weighted)
-        univ_prob, biv_prob = find_marginal_prob(
-            population, n_vars, cardinality, alpha=alpha, weights=weights
-        )
+        if self.fast_mi:
+            univ_prob = biv_prob = None
+            mi_matrix = compute_mutual_information_matrix(
+                population, cardinality, weights=weights,
+                interaction_matrix=np.triu(self.interaction_matrix, k=1),
+                alpha=alpha, normalize=True,
+            )
+        else:
+            # Learn univariate and bivariate marginal probabilities (weighted)
+            univ_prob, biv_prob = find_marginal_prob(
+                population, n_vars, cardinality, alpha=alpha, weights=weights
+            )
 
-        # Compute restricted mutual information matrix
-        mi_matrix = self._compute_restricted_mi_matrix(
-            n_vars, cardinality, univ_prob, biv_prob
-        )
+            # Compute restricted mutual information matrix
+            mi_matrix = self._compute_restricted_mi_matrix(
+                n_vars, cardinality, univ_prob, biv_prob
+            )
 
         # Create tree structure (restricted to interacting pairs via MI=0)
         cliques = self._create_tree_structure(mi_matrix, n_vars)

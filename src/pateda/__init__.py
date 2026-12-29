@@ -22,6 +22,8 @@ from pateda.seeding.gene_invariant_init import (
     PCInit,
     ProbabilisticallyCompleteInit,
 )
+from pateda.seeding.online_univariate_init import OnlineUnivariateInit
+from pateda.seeding.local_search_archive_init import LocalSearchArchiveInit
 from pateda.sampling.gene_invariant_sampling import (
     SampleGeneInvariant,
     GeneInvariantSampling,
@@ -81,6 +83,26 @@ from pateda.algorithms.discrete import (
     JT_A5_ndg,
     JT_EBNA_K2_MPC,
     JT_A1_dt_MPC,
+    JT_Scaffold,
+    JT_Scaffold_Direct,
+    JT_Scaffold_Sparse_GTest,
+    JT_Scaffold_AccumBP,
+    JT_Scaffold_AccumBP_GTest,
+    JT_Scaffold_NMI,
+    JT_Scaffold_NMI_GTest,
+    JT_Scaffold_LT,
+    JT_Scaffold_FLT,
+    JT_Scaffold_Active_Probe,
+    JT_Scaffold_Active_Probe_Dyn,
+    JT_Scaffold_AccumBP_Probe,
+    JT_Scaffold_Diag_Clean,
+    JT_Scaffold_Epoch,
+    JT_Scaffold_MPC_Feedback,
+    JT_Scaffold_MPC_Probe,
+    JT_Scaffold_AccumNMI_GTest,
+    JT_Scaffold_MPC_Clique_GOM,
+    JT_Scaffold_MPC_Diagnosed_AccumBP,
+    JT_Scaffold_Omnibus,
     SARTRE_EDA,
     BINOTEARS_EDA,
     PCBN_EDA,
@@ -117,6 +139,9 @@ from pateda.algorithms.continuous import (
     CVineEDA,
     RVineEDA,
 )
+from pateda.algorithms.jts import (
+    JTSConfig, JTSEDA, build_jts, parse_tag as parse_jts_tag, format_tag as format_jts_tag,
+)
 
 __all__ = [
     # Core & Components
@@ -130,6 +155,8 @@ __all__ = [
     "GeneInvariantInit",
     "PCInit",
     "ProbabilisticallyCompleteInit",
+    "OnlineUnivariateInit",
+    "LocalSearchArchiveInit",
     "SampleGeneInvariant",
     "GeneInvariantSampling",
     "SDSSelection",

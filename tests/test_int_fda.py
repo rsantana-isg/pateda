@@ -318,3 +318,29 @@ def test_int_fda_eda_solves_integer_onemax():
     stats, _ = eda.run(verbose=False)
     # Integer OneMax is separable and easy; Int_FDA should reach the optimum.
     assert stats.best_fitness_overall == optimum
+
+
+def test_int_fda_mi_matches_reference_loop_and_golden_tree():
+    """The delegated (compiled/numpy sparse) MI equals the original per-pair loop."""
+    import numpy as np
+    from pateda.learning.int_fda import LearnIntFDA
+    rng = np.random.default_rng(21)
+    n = 25
+    card = rng.integers(2, 300, n)
+    pop = np.stack([rng.integers(0, c, 90) for c in card], 1)
+    pop[:, 1] = pop[:, 0] % card[1]
+    L = LearnIntFDA()
+    new = L._mutual_information_matrix(pop, n, card)
+    # original reference: observed value pairs only, natural log
+    ref = np.zeros((n, n))
+    N = pop.shape[0]
+    for i in range(n - 1):
+        for j in range(i + 1, n):
+            _, ia, na = np.unique(pop[:, i], return_inverse=True, return_counts=True)
+            _, ja, nb = np.unique(pop[:, j], return_inverse=True, return_counts=True)
+            key = ia * len(nb) + ja
+            uk, joint = np.unique(key, return_counts=True)
+            a, b = uk // len(nb), uk % len(nb)
+            v = max(0.0, float(np.sum(joint / N * np.log(N * joint / (na[a] * nb[b])))))
+            ref[i, j] = ref[j, i] = v
+    np.testing.assert_allclose(new, ref, atol=1e-12)

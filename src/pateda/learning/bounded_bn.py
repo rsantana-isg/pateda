@@ -35,6 +35,13 @@ import numpy as np
 
 from pateda.core.components import LearningMethod
 from pateda.core.models import BayesianNetworkModel
+from pateda.learning.jt_screening import (
+    screen_candidates_random,
+    screen_candidates_gtest,
+    screen_candidates_minlink,
+    build_screened_scaffold,
+    build_jt_screened_scaffold,
+)
 
 
 def build_mi_ktree(mi, k):
@@ -48,6 +55,13 @@ def build_mi_ktree(mi, k):
     np.fill_diagonal(mi, 0.0)
     n = mi.shape[0]
     k = max(1, min(int(k), n - 1))
+
+    from pateda._accelerated import has_c_ktree
+    if has_c_ktree():
+        from pateda._accelerated import c_ktree
+        mi_arr = np.ascontiguousarray(mi, dtype=np.float64)
+        return c_ktree.c_build_mi_ktree(mi_arr, int(k))
+
     order = list(np.argsort(mi.sum(axis=1))[::-1].astype(int))   # hubs first
 
     ktree = np.zeros((n, n), dtype=int)
@@ -85,6 +99,119 @@ def build_mi_ktree(mi, k):
     return ktree, np.asarray(order, dtype=int), candidate_parents
 
 
+def build_dynamic_coupling_scaffold(
+    matrix,
+    k,
+    threshold=None,
+    linkage="average",
+    criterion="gtest",
+    n_eff=None,
+    alpha=0.01,
+):
+    """Dynamic coupling scaffold: starts from the variable with highest total
+    coupling degree, and for each subsequent variable decides whether to add it
+    to an existing clique (if coupling >= threshold and size < k) or create a
+    new clique.
+
+    Supports both statistical G-test with multiple-testing Bonferroni correction
+    (adapts dynamically to population size N and dimension n) and fixed NMI thresholding.
+
+    Parameters
+    ----------
+    matrix : 2D float array (n, n)
+        Pairwise mutual information (for G-test) or similarity / NMI matrix with zeros on the diagonal.
+    k : int
+        Maximum clique size parameter (treewidth bound + 1).
+    threshold : float, optional
+        Coupling threshold floor to attach to an existing clique.
+        If None, automatically computed:
+          - for criterion="gtest": Bonferroni-corrected G-test threshold chi2 / (2 * N_eff * ln 2).
+          - for criterion="nmi": default 0.10.
+    linkage : str, default="average"
+        "average": mean coupling with members of the candidate clique.
+        "complete" or "min": min coupling with members of the candidate clique.
+    criterion : str, default="gtest"
+        "gtest": uses G-statistic (likelihood ratio test with multiple-testing correction).
+        "nmi": uses raw threshold on Normalized Mutual Information.
+    n_eff : float, optional
+        Effective sample size (used when criterion="gtest").
+    alpha : float, default=0.01
+        Significance level for the G-test.
+
+    Returns
+    -------
+    ktree : 2D int64 array (n, n)
+        Scaffold adjacency matrix (undirected edges between variables in the same clique).
+    order : 1D int64 array (n,)
+        Topological introduction order.
+    candidate_parents : dict {int: list of int}
+        Mapping from variable index to list of candidate parent indices.
+    """
+    mat = np.asarray(matrix, dtype=float).copy()
+    np.fill_diagonal(mat, 0.0)
+    n = mat.shape[0]
+    k = max(2, min(int(k), n))
+
+    # Compute threshold if not provided
+    if threshold is None or threshold <= 0:
+        if criterion == "gtest":
+            from scipy import stats
+            n_pairs = n * (n - 1) // 2
+            alpha_bonf = float(alpha) / max(1, n_pairs)
+            crit_val = stats.chi2.ppf(1.0 - alpha_bonf, df=1)
+            neff = float(n_eff) if n_eff is not None and n_eff > 0 else 100.0
+            th = crit_val / (2.0 * neff * np.log(2.0))
+        else:
+            th = 0.10
+    else:
+        th = float(threshold)
+
+    # 1. Rank variables by total coupling degree (hubs first)
+    order_indices = list(np.argsort(mat.sum(axis=1))[::-1].astype(int))
+
+    # 2. Track cliques: list of lists of variable indices
+    cliques = []
+    candidate_parents = {int(v): [] for v in range(n)}
+    ktree = np.zeros((n, n), dtype=int)
+
+    # First variable starts the first clique
+    v0 = order_indices[0]
+    cliques.append([v0])
+
+    for u in order_indices[1:]:
+        best_c_idx = -1
+        best_score = -np.inf
+
+        for c_idx, c_members in enumerate(cliques):
+            if len(c_members) >= k:
+                continue  # clique already at maximum capacity
+
+            if linkage == "average":
+                score = float(np.mean(mat[u, c_members]))
+            elif linkage in ("complete", "min"):
+                score = float(np.min(mat[u, c_members]))
+            else:
+                score = float(np.mean(mat[u, c_members]))
+
+            if score > best_score:
+                best_score = score
+                best_c_idx = c_idx
+
+        if best_c_idx >= 0 and best_score >= th:
+            # Attach to best candidate clique
+            target_clique = cliques[best_c_idx]
+            candidate_parents[u] = list(target_clique)
+            for v in target_clique:
+                ktree[u, v] = ktree[v, u] = 1
+            target_clique.append(u)
+        else:
+            # Create a new clique
+            cliques.append([u])
+            candidate_parents[u] = []
+
+    return ktree, np.asarray(order_indices, dtype=int), candidate_parents
+
+
 def treewidth_via_order(adj, order):
     """Treewidth of the MORAL graph witnessed by eliminating in reverse
     introduction order.
@@ -114,7 +241,7 @@ def treewidth_via_order(adj, order):
 
 
 def bounded_bn_learn(data, card, method, k, *, alpha=1.0, max_parents=6,
-                     sample_weights=None, **variant_kwargs):
+                     sample_weights=None, interaction_matrix=None, **variant_kwargs):
     """Learn a treewidth-<=k BN structure for one selected population.
 
     ``method`` is any ``bayes_nets`` DAG-learning method (e.g. "bic", "k2",
@@ -122,23 +249,37 @@ def bounded_bn_learn(data, card, method, k, *, alpha=1.0, max_parents=6,
     carries the per-variant knobs (local_structure, fast_local_scoring,
     max_leaves, split_score, ...).
 
+    If ``interaction_matrix`` is provided, mutual information is computed only
+    for interacting pairs, and candidate edges in the learned BN are restricted
+    to the intersection of the k-tree scaffold and ``interaction_matrix``.
+
     Returns ``(adjacency, cpds, ktree, order)``.
     """
     from bayes_nets.bayesian_network import BayesianNetwork
-    from bayes_nets.polytree_learning import _pairwise_mutual_information
+    from pateda.learning.utils.mutual_information import compute_mutual_information_matrix
     data = np.asarray(data, dtype=int)
     card = np.asarray(card, dtype=int)
     n = data.shape[1]
 
-    mi = np.asarray(_pairwise_mutual_information(data, card, sample_weights),
-                    dtype=float)
+    mi = np.asarray(
+        compute_mutual_information_matrix(
+            data, card, sample_weights, interaction_matrix=interaction_matrix
+        ),
+        dtype=float,
+    )
     ktree, order, _ = build_mi_ktree(mi, k)
+
+    if interaction_matrix is not None:
+        im_mask = (np.asarray(interaction_matrix) != 0).astype(int)
+        eff_im = (ktree != 0).astype(int) & im_mask
+    else:
+        eff_im = ktree
 
     bn = BayesianNetwork(n_vars=n, cardinality=card)
     fit_kwargs = dict(method=method, max_parents=min(int(max_parents), int(k)),
                       alpha=alpha, limit_table_size=False,
                       sample_weights=sample_weights,
-                      interaction_matrix=ktree, permutation=order)
+                      interaction_matrix=eff_im, permutation=order)
     fit_kwargs.update(variant_kwargs)
     bn.fit(data, **fit_kwargs)
     # Guarantee a samplable DAG: constraint-based learners (e.g. stable_pc) can
@@ -202,12 +343,17 @@ class LearnBoundedBN(LearningMethod):
     """
 
     def __init__(self, method="dg", k=8, max_parents=6, alpha=1.0,
-                 local_structure=None, **variant_kwargs):
+                 local_structure=None, interaction_matrix=None, **variant_kwargs):
         self.method = method
         self.k = int(k)
         self.max_parents = int(max_parents)
         self.alpha = float(alpha)
         self.local_structure = local_structure
+        self.interaction_matrix = (
+            np.asarray(interaction_matrix, dtype=int)
+            if interaction_matrix is not None
+            else None
+        )
         self.variant_kwargs = variant_kwargs
 
     def learn(self, generation, n_vars, cardinality, population, fitness,
@@ -219,10 +365,110 @@ class LearnBoundedBN(LearningMethod):
         kw = dict(self.variant_kwargs)
         if self.local_structure is not None:
             kw["local_structure"] = self.local_structure
-        adj, cpds, _, _ = bounded_bn_learn(
+        adj, cpds, ktree, order = bounded_bn_learn(
             data, card, method=self.method, k=self.k, alpha=self.alpha,
-            max_parents=self.max_parents, sample_weights=sw, **kw)
+            max_parents=self.max_parents, sample_weights=sw,
+            interaction_matrix=self.interaction_matrix, **kw)
+        metadata = {
+            "generation": generation,
+            "model_type": "BoundedBN",
+            "method": self.method,
+            "treewidth_bound": self.k,
+            "order": order,
+            "ktree": ktree,
+        }
+        if "pc" not in self.method:
+            metadata["topological_order"] = list(order)
         return BayesianNetworkModel(
             structure=adj, parameters=cpds,
-            metadata={"generation": generation, "model_type": "BoundedBN",
-                      "method": self.method, "treewidth_bound": self.k})
+            metadata=metadata)
+
+
+class LearnScaffoldDirect(LearningMethod):
+    """Learn a BN whose structure IS the k-tree scaffold — no scoring/pruning.
+
+    For each variable in the k-tree introduction order, its parents are exactly
+    the clique members it attached to (those earlier in the order).  CPDs are
+    estimated by MLE with Laplace smoothing.  The treewidth guarantee is the
+    same as :class:`LearnBoundedBN` (<=k by construction).
+
+    If ``interaction_matrix`` is provided, mutual information is computed only
+    for interacting pairs, and parents in the BN are restricted to interacting pairs.
+
+    This bypasses the K2/BIC scoring layer entirely, retaining all MI-guided
+    scaffold edges.  Pair with
+    :class:`~pateda.sampling.bayesian_network.SampleBayesianNetwork`.
+    """
+
+    def __init__(self, k=8, alpha=1.0, interaction_matrix=None,
+                 dynamic_cliques=False, dynamic_threshold=None, dynamic_linkage="average",
+                 dynamic_criterion="gtest", dynamic_alpha=0.01):
+        self.k = int(k)
+        self.alpha = float(alpha)
+        self.dynamic_cliques = bool(dynamic_cliques)
+        self.dynamic_threshold = float(dynamic_threshold) if dynamic_threshold is not None else None
+        self.dynamic_linkage = str(dynamic_linkage)
+        self.dynamic_criterion = str(dynamic_criterion).lower()
+        self.dynamic_alpha = float(dynamic_alpha)
+        self.interaction_matrix = (
+            np.asarray(interaction_matrix, dtype=int)
+            if interaction_matrix is not None
+            else None
+        )
+
+    def learn(self, generation, n_vars, cardinality, population, fitness,
+              **params):
+        from bayes_nets.bayesian_network import BayesianNetwork
+        from pateda.learning.utils.weights import normalize_probabilities
+
+        data = np.asarray(population, dtype=int)
+        card = np.asarray(cardinality, dtype=int)
+        sw = normalize_probabilities(params.get("p"), data.shape[0])
+
+        from pateda.learning.utils.mutual_information import (
+            compute_mutual_information_matrix,
+        )
+        mi = np.asarray(
+            compute_mutual_information_matrix(
+                data, card, sw, interaction_matrix=self.interaction_matrix
+            ),
+            dtype=float,
+        )
+        if self.dynamic_cliques:
+            from pateda.learning.jt_screening import kish_neff
+            n_eff = kish_neff(sw, data.shape[0])   # Kish 1/sum(p^2); sw sums to 1, so sw.sum() was ~1
+            if self.dynamic_criterion == "gtest":
+                ktree, order, candidate_parents = build_dynamic_coupling_scaffold(
+                    mi, self.k, threshold=self.dynamic_threshold, linkage=self.dynamic_linkage,
+                    criterion="gtest", n_eff=n_eff, alpha=self.dynamic_alpha
+                )
+            else:
+                from pateda.learning.scaffold_variants import compute_nmi_matrix
+                nmi, _ = compute_nmi_matrix(data, card, sw, mi_matrix=mi)
+                ktree, order, candidate_parents = build_dynamic_coupling_scaffold(
+                    nmi, self.k, threshold=self.dynamic_threshold, linkage=self.dynamic_linkage,
+                    criterion="nmi"
+                )
+        else:
+            ktree, order, candidate_parents = build_mi_ktree(mi, self.k)
+
+        adj = np.zeros((n_vars, n_vars), dtype=int)
+        for v in range(n_vars):
+            for p in candidate_parents[v]:
+                if self.interaction_matrix is None or self.interaction_matrix[p, v] != 0:
+                    adj[p, v] = 1
+
+        bn = BayesianNetwork(n_vars=n_vars, cardinality=card)
+        bn.set_structure(adj)
+        bn.learn_parameters(data, alpha=self.alpha, sample_weights=sw)
+
+        return BayesianNetworkModel(
+            structure=adj, parameters=bn.cpds,
+            metadata={
+                "generation": generation,
+                "model_type": "ScaffoldDirect",
+                "treewidth_bound": self.k,
+                "order": order,
+                "ktree": ktree,
+                "topological_order": list(order),
+            })

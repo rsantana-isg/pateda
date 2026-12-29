@@ -43,6 +43,12 @@ from pateda.local_optimization.budgeted_search import (
     first_improvement_descent,
     random_neighbor,
 )
+try:
+    from pateda._accelerated import has_c_local_search, c_local_search
+except ImportError:
+    has_c_local_search = lambda: False
+    c_local_search = None
+
 
 
 class DeterministicHillClimber(BudgetedLocalSearch):
@@ -97,6 +103,11 @@ class StochasticHillClimber(BudgetedLocalSearch):
         cardinality: np.ndarray,
         rng: np.random.Generator,
     ) -> Tuple[np.ndarray, float]:
+        if has_c_local_search():
+            card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
+            x_arr = np.ascontiguousarray(x, dtype=np.int64)
+            return c_local_search.c_stochastic_hill_climber(x_arr, fx, evaluator, card_arr, rng)
+
         best_x = x.copy()
         best_f = float(fx)
         while not evaluator.exhausted:

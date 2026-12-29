@@ -35,6 +35,13 @@ Also based on MATEDA-2.0 ``evalfunctrapn.m`` / ``Trapn.m``.
 import numpy as np
 from typing import Union
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
+
 
 def trap_partition(vector: np.ndarray, n_trap: int) -> float:
     """
@@ -81,6 +88,10 @@ def trap_n(vector: np.ndarray, n_trap: int = 5) -> float:
     """
     if vector.ndim == 2:
         vector = vector.flatten()
+
+    if has_c_problems():
+        v_arr = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_trap_n_single(v_arr, int(n_trap)))
 
     n_vars = len(vector)
     val = 0.0
@@ -150,6 +161,10 @@ def step_trap_n(vector: np.ndarray, k: int = 7, s: int = 2) -> float:
     if vector.ndim == 2:
         vector = vector.flatten()
 
+    if has_c_problems():
+        v_arr = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_step_trap_single(v_arr, int(k), int(s)))
+
     n_vars = len(vector)
     val = 0.0
 
@@ -206,13 +221,19 @@ def create_step_trap_objective_function(k: int = 7, s: int = 2):
             return np.array([step_trap_n(population, k, s)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_step_trap_population(pop_c, int(k), int(s), out)
+            return out
 
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
             fitness[i] = step_trap_n(population[i], k, s)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective
 
 
@@ -245,13 +266,19 @@ def create_trap_objective_function(n_trap: int = 5):
             return np.array([trap_n(population, n_trap)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_trap_n_population(pop_c, int(n_trap), out)
+            return out
 
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
             fitness[i] = trap_n(population[i], n_trap)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective
 
 
@@ -294,6 +321,9 @@ def bimodal_trap_n(vector: np.ndarray, k: int = 6) -> float:
         vector = vector.flatten()
     if k % 2 != 0 or k < 4:
         raise ValueError("bimodal trap requires an even block size k >= 4")
+    if has_c_problems():
+        v_arr = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_bimodal_trap_single(v_arr, int(k)))
     n = len(vector)
     return float(sum(bimodal_trap_partition(vector[i:i + k], k)
                      for i in range(0, n, k)))
@@ -309,8 +339,14 @@ def create_bimodal_trap_objective_function(k: int = 6):
     def objective(population: np.ndarray) -> np.ndarray:
         if population.ndim == 1:
             return np.array([bimodal_trap_n(population, k)])
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(population.shape[0], dtype=np.float64)
+            c_problems.c_evaluate_bimodal_trap_population(pop_c, int(k), out)
+            return out
         return np.array([bimodal_trap_n(population[i], k)
                          for i in range(population.shape[0])])
+    objective.evaluate_population = objective
     return objective
 
 
@@ -357,6 +393,9 @@ def asymmetric_trap_n(vector: np.ndarray, k: int = 5) -> float:
         vector = vector.flatten()
     if k < 4:
         raise ValueError("asymmetric trap requires a block size k >= 4")
+    if has_c_problems():
+        v_arr = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_asym_trap_single(v_arr, int(k)))
     n = len(vector)
     return float(sum(asymmetric_trap_partition(vector[i:i + k], k)
                      for i in range(0, n, k)))
@@ -372,6 +411,12 @@ def create_asymmetric_trap_objective_function(k: int = 5):
     def objective(population: np.ndarray) -> np.ndarray:
         if population.ndim == 1:
             return np.array([asymmetric_trap_n(population, k)])
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(population.shape[0], dtype=np.float64)
+            c_problems.c_evaluate_asym_trap_population(pop_c, int(k), out)
+            return out
         return np.array([asymmetric_trap_n(population[i], k)
                          for i in range(population.shape[0])])
+    objective.evaluate_population = objective
     return objective

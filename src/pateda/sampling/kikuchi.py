@@ -125,10 +125,16 @@ class SampleKikuchi(SamplingMethod):
         else:
             n_iters = int(self.n_iterations)
 
-        # Initial state (paper In=0: random).
-        pop = np.empty((m, n_vars), dtype=int)
-        for j in range(n_vars):
-            pop[:, j] = rng.integers(0, int(cardinality[j]), size=m)
+        init_pop = params.get("init_pop")
+        if init_pop is not None:
+            # chains start from the given solutions (e.g. the current population) instead of random ones
+            pop = np.array(init_pop, dtype=int, copy=True)
+            m = pop.shape[0]
+        else:
+            # Initial state (paper In=0: random).
+            pop = np.empty((m, n_vars), dtype=int)
+            for j in range(n_vars):
+                pop[:, j] = rng.integers(0, int(cardinality[j]), size=m)
 
         per_var = _region_index_tables(model, cardinality)
 

@@ -181,6 +181,7 @@ class MOEAD:
         if self.components.mutation is not None:
             child = self.components.mutation.mutate(
                 self.n_vars, self.cardinality, child.reshape(1, -1),
+                rng=self.rng,
                 **self.components.mutation_params,
             )[0]
         return child

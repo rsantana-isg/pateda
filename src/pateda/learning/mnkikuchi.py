@@ -53,6 +53,9 @@ from pateda.learning.utils.mnfda_fast import (
 )
 
 
+GRAPH_LEARNERS = ("chi", "mi", "rand", "gtest", "minlink", "apsoft", "apmargin", "apknn", "ktree",
+                  "sk_rand", "sk_gtest", "sk_minlink")
+
 # --------------------------------------------------------------------------- #
 # Region-based decomposition + counting numbers (paper Algorithm 1, Eq. 4)
 # --------------------------------------------------------------------------- #
@@ -157,12 +160,75 @@ class LearnKikuchi(LearningMethod):
 
     def __init__(self, alpha: float = 0.75, max_neighbors: int = 9,
                  max_clique_size: Optional[int] = None, laplace: float = 1.0,
-                 correction: str = "none"):
+                 correction: str = "none", graph: str = "chi", k: int = 8,
+                 screen_alpha: float = 0.01, screen_r: int = 4, screen_seed: Optional[int] = None,
+                 prior: str = "unit"):
         self.alpha = float(alpha)
         self.max_neighbors = int(max_neighbors)
         self.max_clique_size = max_clique_size
         self.laplace = float(laplace)
+        # prior of the region marginals: "unit" = pseudo-count ``laplace`` in every cell (paper; the prior mass grows
+        # with the table size), "scaled" = Dirichlet prior with ``laplace`` pseudo-counts in total per region
+        # (``laplace / size`` per cell, as for the parent marginals of the BN partial sampler)
+        if prior not in ("unit", "scaled"):
+            raise ValueError("prior must be 'unit' or 'scaled'")
+        self.prior = prior
         self.correction = correction
+        # independence-graph learner (step 1-2 of Alg. 2); "chi" is the paper's (see GRAPH_LEARNERS)
+        if graph not in GRAPH_LEARNERS:
+            raise ValueError(f"graph must be one of {GRAPH_LEARNERS}, got {graph!r}")
+        self.graph = graph
+        self.k = int(k)                        # candidates per variable / k-tree width of the screeners and k-trees
+        self.screen_alpha = float(screen_alpha)
+        self.screen_r = int(screen_r)
+        self._screen_rng = np.random.default_rng(screen_seed)
+        self.last_graph_info = {}
+
+    def _independence_graph(self, mi, data, weights, cardinality):
+        """Symmetric 0/1 adjacency (diagonal 1) of the independence graph, by ``self.graph``.
+
+        chi        paper: chi-square test at level alpha (optionally corrected), then the ``max_neighbors``
+                   highest-MI neighbours per variable
+        mi         no test: the ``max_neighbors`` highest-MI neighbours of every variable (union)
+        rand / gtest / minlink / apsoft / apmargin / apknn
+                   post-selection screeners of the JT-scaffold studies (candidates = top-k MI, k = ``k``),
+                   AND-rule graph
+        ktree      MI-guided k-tree (the scaffold skeleton of the JT pipeline)
+        sk_rand / sk_gtest / sk_minlink
+                   screened k-tree (k-tree grown on the screened graph)
+        """
+        n = mi.shape[0]
+        n_samples = data.shape[0]
+        g = self.graph
+        if g == "chi":
+            adjacency = corrected_adjacency(mi, n_samples, self.alpha, self.correction, cardinality=cardinality)
+            return bound_neighborhood(adjacency, mi, self.max_neighbors)
+        if g == "mi":
+            return bound_neighborhood(np.ones((n, n), dtype=int), mi, self.max_neighbors)
+        mat = np.asarray(mi, dtype=float).copy()
+        np.fill_diagonal(mat, 0.0)
+        if g == "ktree":
+            from pateda.learning.bounded_bn import build_mi_ktree
+            adj = np.asarray(build_mi_ktree(mat, self.k)[0])
+        else:
+            from pateda.learning.jt_screening import (build_screened_scaffold, kish_neff, screened_dependents,
+                                                      build_screened_scaffold_form)
+            neff = kish_neff(weights, n_samples)
+            method = {"rand": "random", "gtest": "gtest", "minlink": "minlink", "apsoft": "ap_softmax",
+                      "apmargin": "ap_margin", "apknn": "ap_knn",
+                      "sk_rand": "random", "sk_gtest": "gtest", "sk_minlink": "minlink"}[g]
+            if g.startswith("sk_"):
+                adj, _, _, info = build_screened_scaffold_form(mat, self.k, method=method, form="ktree", rule="and",
+                                                               r=self.screen_r, neff=neff, alpha=self.screen_alpha,
+                                                               rng=self._screen_rng)
+                self.last_graph_info = info
+            else:
+                dep = screened_dependents(mat, k=self.k, method=method, r=self.screen_r, neff=neff,
+                                          alpha=self.screen_alpha, rng=self._screen_rng)
+                adj = build_screened_scaffold(dep, n=n, rule="and")
+        adj = ((np.asarray(adj) != 0) | (np.asarray(adj).T != 0)).astype(int)
+        np.fill_diagonal(adj, 1)
+        return adj
 
     def learn(self, generation, n_vars, cardinality, population, fitness,
               **params) -> MarkovNetworkModel:
@@ -176,10 +242,8 @@ class LearnKikuchi(LearningMethod):
 
         # Alg. 2 step 1: independence graph via chi-square tests.
         mi = compute_mi_matrix_fast(data, cardinality, weights)
-        adjacency = corrected_adjacency(mi, n_samples, self.alpha, self.correction,
-                                        cardinality=cardinality)
-        # Alg. 2 step 2: refine (cap the neighbourhood -> bounded clique size).
-        adjacency = bound_neighborhood(adjacency, mi, self.max_neighbors)
+        # (+ step 2: refine -- cap the neighbourhood -> bounded clique size)
+        adjacency = self._independence_graph(mi, data, weights, cardinality)
 
         # Alg. 2 step 3: maximal cliques (Bron-Kerbosch, via networkx).
         G = nx.from_numpy_array(np.asarray(adjacency))
@@ -193,7 +257,9 @@ class LearnKikuchi(LearningMethod):
         regions, counts = build_region_decomposition(cliques)
 
         # Alg. 2 step 5: region marginals p(x_R).
-        tables = [_region_marginal(data, R, cardinality, weights, self.laplace)
+        tables = [_region_marginal(data, R, cardinality, weights,
+                                   self.laplace / float(np.prod(cardinality[np.asarray(R, dtype=int)]))
+                                   if self.prior == "scaled" else self.laplace)
                   for R in regions]
 
         regions_of_var = {i: [] for i in range(n_vars)}

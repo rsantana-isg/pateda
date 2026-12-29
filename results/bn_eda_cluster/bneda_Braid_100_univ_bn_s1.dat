@@ -1,3 +1,0 @@
-# problem=Braid_100 algorithm=univ_bn seed=1 pop_size=1000 n_gen=100
-# best_fitness generation_found total_wall_time total_learn_time mean_sp_pop mean_ll_pop mean_kl_pop mean_f1 final_edges
-0.9287553854263 89 122.00777459144592 0.13266563415527344 0.818230006669954 -9.383150817379814 3.219774949802096 0.0 0

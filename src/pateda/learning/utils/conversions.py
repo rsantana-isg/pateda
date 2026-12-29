@@ -8,6 +8,9 @@ of discrete variables, equivalent to MATEDA's utility functions.
 import numpy as np
 from typing import List
 
+from pateda._accelerated import has_c_marginal_prob
+from pateda.core.dispatch import ensure_contiguous_int64
+
 
 def find_acc_card(size: int, card: np.ndarray) -> np.ndarray:
     """
@@ -22,6 +25,14 @@ def find_acc_card(size: int, card: np.ndarray) -> np.ndarray:
     """
     if size == 0:
         return np.array([], dtype=int)
+
+    if has_c_marginal_prob():
+        try:
+            from pateda._accelerated import c_marginal_prob
+            card_c = ensure_contiguous_int64(np.asarray(card))
+            return np.asarray(c_marginal_prob.c_find_acc_card(size, card_c))
+        except Exception:
+            pass
 
     acc_card = np.zeros(size, dtype=int)
     acc_card[0] = 1
@@ -42,6 +53,15 @@ def num_convert_card(values: np.ndarray, size: int, acc_card: np.ndarray) -> int
     Returns:
         Single index representing the combination
     """
+    if has_c_marginal_prob() and size > 0:
+        try:
+            from pateda._accelerated import c_marginal_prob
+            val_c = ensure_contiguous_int64(np.asarray(values))
+            acc_c = ensure_contiguous_int64(np.asarray(acc_card))
+            return int(c_marginal_prob.c_num_convert_card(val_c, size, acc_c))
+        except Exception:
+            pass
+
     return int(np.dot(values, acc_card))
 
 

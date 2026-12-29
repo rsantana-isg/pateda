@@ -13,9 +13,10 @@ References:
       Evolutionary Computation Approach for Graph Matching Problems.
 """
 
-from typing import Any, List, Tuple, Optional
+from typing import Any, Dict, List, Tuple, Optional
 import warnings
 import numpy as np
+from scipy.sparse.csgraph import connected_components as scipy_cc
 from sklearn.cluster import AffinityPropagation
 from sklearn.exceptions import ConvergenceWarning
 
@@ -765,3 +766,325 @@ class LearnAffinityFactorizationElim(LearningMethod):
         )
 
         return model
+
+
+# ---------------------------------------------------------------------------
+# Custom numpy AP (replaces sklearn for speed + access to r/a messages)
+# ---------------------------------------------------------------------------
+
+def _affinity_propagation_numpy(S, preference=None, damping=0.5, max_iter=200,
+                                convergence_iter=15):
+    """Affinity propagation in pure numpy (2-3x faster than sklearn)."""
+    n = S.shape[0]
+    if preference is None:
+        preference = np.median(S)
+    S = S.copy()
+    np.fill_diagonal(S, preference)
+
+    R = np.zeros((n, n), dtype=np.float64)
+    A = np.zeros((n, n), dtype=np.float64)
+
+    prev_exemplars = np.array([], dtype=int)
+    stable_count = 0
+    n_iter = 0
+    converged = False
+
+    for it in range(max_iter):
+        # Responsibility update
+        AS = A + S
+        idx1 = np.argmax(AS, axis=1)
+        max1 = AS[np.arange(n), idx1]
+        AS[np.arange(n), idx1] = -np.inf
+        max2 = np.max(AS, axis=1)
+        Rnew = S - max1[:, None]
+        Rnew[np.arange(n), idx1] = S[np.arange(n), idx1] - max2
+        R = damping * R + (1 - damping) * Rnew
+
+        # Availability update
+        Rp = np.maximum(R, 0)
+        np.fill_diagonal(Rp, np.diag(R))
+        col_sum = Rp.sum(axis=0)
+        Anew = col_sum[None, :] - Rp
+        dA = np.diag(Anew).copy()
+        Anew = np.minimum(Anew, 0)
+        np.fill_diagonal(Anew, dA)
+        A = damping * A + (1 - damping) * Anew
+
+        # Convergence check
+        exemplars = np.where(np.diag(R) + np.diag(A) > 0)[0]
+        n_iter = it + 1
+        if np.array_equal(exemplars, prev_exemplars):
+            stable_count += 1
+            if stable_count >= convergence_iter:
+                converged = True
+                break
+        else:
+            stable_count = 0
+            prev_exemplars = exemplars
+
+    if len(prev_exemplars) == 0:
+        return np.zeros(n, dtype=int), n_iter, False
+    c = S[:, prev_exemplars]
+    labels_raw = np.argmax(c, axis=1)
+    _, labels = np.unique(labels_raw, return_inverse=True)
+    return labels, n_iter, converged
+
+
+# ---------------------------------------------------------------------------
+# LearnAffinityFactorizationOpt  — all paper optimisations + performance
+# ---------------------------------------------------------------------------
+
+class LearnAffinityFactorizationOpt(LearningMethod):
+    """Optimised AffEDA learner with all paper algorithms + performance gains.
+
+    1. Connected-component pre-processing (paper Alg 4)
+    2. Partitioning improvement (paper Alg 3)
+    3. Adaptive delta = floor(log_r(N))
+    4. Damping escalation on AP non-convergence
+    5. Custom numpy AP (~2-3x vs sklearn)
+    6. MI matrix caching across generations
+    """
+
+    def __init__(
+        self,
+        max_clique_size: int = 0,
+        preference: Optional[float] = None,
+        damping: float = 0.5,
+        max_iter: int = 200,
+        convergence_iter: int = 15,
+        alpha: float = 1.0,
+        max_recursion_depth: int = 30,
+        pi_max_iter: int = 3,
+        cc_threshold: float = 1e-12,
+        mi_cache_tol: float = 0.0,
+        use_numpy_ap: bool = True,
+        damping_escalation: bool = True,
+        max_damping_retries: int = 5,
+    ):
+        self.max_clique_size = max_clique_size
+        self.preference = preference
+        self.damping = damping
+        self.max_iter = max_iter
+        self.convergence_iter = convergence_iter
+        self.alpha = alpha
+        self.max_recursion_depth = max_recursion_depth
+        self.pi_max_iter = pi_max_iter
+        self.cc_threshold = cc_threshold
+        self.mi_cache_tol = mi_cache_tol
+        self.use_numpy_ap = use_numpy_ap
+        self.damping_escalation = damping_escalation
+        self.max_damping_retries = max_damping_retries
+        self._cached_mi: Optional[np.ndarray] = None
+        self._cached_pop_hash: Optional[int] = None
+
+    @staticmethod
+    def _connected_components(mi_matrix, threshold):
+        adj = (mi_matrix > threshold).astype(np.int8)
+        np.fill_diagonal(adj, 0)
+        n_comp, labels = scipy_cc(adj, directed=False)
+        return n_comp, labels
+
+    @staticmethod
+    def _is_homogeneous(mi_sub):
+        off = mi_sub[np.triu_indices_from(mi_sub, k=1)]
+        if off.size == 0:
+            return True
+        return np.ptp(off) < 1e-14
+
+    @staticmethod
+    def _partitioning_improvement(mi_matrix, labels, max_iter=3):
+        n = len(labels)
+        labels = labels.copy()
+        for _ in range(max_iter):
+            unique_labels = np.unique(labels)
+            k = len(unique_labels)
+            label_map = {lab: idx for idx, lab in enumerate(unique_labels)}
+            label_idx = np.array([label_map[l] for l in labels])
+            cluster_sums = np.zeros((n, k))
+            cluster_counts = np.zeros(k, dtype=int)
+            for j in range(k):
+                mask = label_idx == j
+                cluster_counts[j] = mask.sum()
+                if cluster_counts[j] > 0:
+                    cluster_sums[:, j] = mi_matrix[:, mask].sum(axis=1)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                avg_sim = cluster_sums / cluster_counts[None, :]
+            avg_sim = np.nan_to_num(avg_sim, nan=-np.inf)
+            new_label_idx = np.argmax(avg_sim, axis=1)
+            new_labels = np.array([unique_labels[idx] for idx in new_label_idx])
+            if np.array_equal(new_labels, labels):
+                break
+            labels = new_labels
+        _, labels = np.unique(labels, return_inverse=True)
+        return labels
+
+    def _run_ap(self, similarity_matrix, preference=None, damping=None):
+        if damping is None:
+            damping = self.damping
+        if preference is None:
+            preference = np.median(similarity_matrix)
+        sim_flat = similarity_matrix[np.triu_indices_from(similarity_matrix, k=1)]
+        if sim_flat.size > 0 and np.ptp(sim_flat) < 1e-14:
+            return np.zeros(similarity_matrix.shape[0], dtype=int), False
+        if self.use_numpy_ap:
+            labels, _, converged = _affinity_propagation_numpy(
+                similarity_matrix, preference=preference, damping=damping,
+                max_iter=self.max_iter, convergence_iter=self.convergence_iter)
+        else:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", ConvergenceWarning)
+                warnings.simplefilter("ignore", UserWarning)
+                ap = AffinityPropagation(
+                    damping=damping, max_iter=self.max_iter,
+                    convergence_iter=self.convergence_iter,
+                    preference=preference, affinity="precomputed",
+                    random_state=None)
+                ap.fit(similarity_matrix)
+                labels = ap.labels_
+                converged = ap.n_iter_ < self.max_iter
+                if np.all(labels == -1) or len(np.unique(labels)) == 0:
+                    labels = np.zeros(similarity_matrix.shape[0], dtype=int)
+                    converged = False
+        return labels, converged
+
+    def _run_ap_with_escalation(self, similarity_matrix, preference=None):
+        damping = self.damping
+        labels, converged = self._run_ap(similarity_matrix, preference, damping)
+        if not self.damping_escalation:
+            return labels, converged
+        retries = 0
+        while not converged and retries < self.max_damping_retries:
+            damping = min(damping + 0.05, 0.95)
+            labels, converged = self._run_ap(similarity_matrix, preference, damping)
+            retries += 1
+        return labels, converged
+
+    def _recursive_factorization_opt(self, mi_matrix, var_indices, preference,
+                                     depth=0, delta=5):
+        n = len(var_indices)
+        if n <= delta:
+            return [var_indices]
+        n_comp, cc_labels = self._connected_components(mi_matrix, self.cc_threshold)
+        cliques = []
+        for comp in range(n_comp):
+            comp_mask = cc_labels == comp
+            comp_vars = var_indices[comp_mask]
+            comp_mi = mi_matrix[np.ix_(comp_mask, comp_mask)]
+            comp_n = len(comp_vars)
+            if comp_n <= 3:
+                cliques.append(comp_vars)
+                continue
+            if self._is_homogeneous(comp_mi):
+                for k in range(0, comp_n, delta):
+                    cliques.append(comp_vars[k:k + delta])
+                continue
+            sub_cliques = self._cluster_component(
+                comp_mi, comp_vars, preference, depth, delta)
+            cliques.extend(sub_cliques)
+        return cliques
+
+    def _cluster_component(self, mi_matrix, var_indices, preference, depth, delta):
+        n = len(var_indices)
+        if n <= delta:
+            return [var_indices]
+        if depth >= self.max_recursion_depth:
+            return [var_indices[k:k + delta] for k in range(0, n, delta)]
+
+        pref = preference if preference is not None else np.median(mi_matrix)
+        add_noise = depth >= self.max_recursion_depth - 1
+        if add_noise:
+            noise = np.random.randn(n, n) * 0.01 * np.mean(np.abs(mi_matrix))
+            mi_input = mi_matrix + (noise + noise.T) / 2
+        else:
+            mi_input = mi_matrix
+        labels, converged = self._run_ap_with_escalation(mi_input, pref)
+
+        if self.pi_max_iter > 0:
+            labels = self._partitioning_improvement(
+                mi_matrix, labels, self.pi_max_iter)
+
+        unique_labels = np.unique(labels)
+        cliques = []
+        for lab in unique_labels:
+            cluster_mask = labels == lab
+            cluster_vars = var_indices[cluster_mask]
+            cluster_size = len(cluster_vars)
+            if cluster_size > delta and depth < self.max_recursion_depth:
+                cluster_mi = mi_matrix[np.ix_(cluster_mask, cluster_mask)]
+                if preference is None:
+                    sub_pref = np.median(cluster_mi)
+                else:
+                    mi_range = np.ptp(cluster_mi)
+                    sub_pref = np.random.rand() * mi_range + np.min(cluster_mi)
+                sub_cliques = self._cluster_component(
+                    cluster_mi, cluster_vars, sub_pref, depth + 1, delta)
+                cliques.extend(sub_cliques)
+            elif cluster_size > delta:
+                for k in range(0, cluster_size, delta):
+                    cliques.append(cluster_vars[k:k + delta])
+            else:
+                cliques.append(cluster_vars)
+        return cliques
+
+    @staticmethod
+    def _compute_adaptive_delta(pop_size, r_max):
+        if r_max < 2:
+            r_max = 2
+        return max(2, int(np.floor(np.log(pop_size) / np.log(r_max))))
+
+    def _get_mi_matrix(self, population, cardinality, weights):
+        if self.mi_cache_tol > 0:
+            pop_hash = hash(population.data.tobytes())
+            if self._cached_mi is not None and pop_hash == self._cached_pop_hash:
+                return self._cached_mi
+        mi = compute_mi_matrix_fast(population, cardinality, weights)
+        if self.mi_cache_tol > 0:
+            if (self._cached_mi is not None
+                    and np.linalg.norm(mi - self._cached_mi) < self.mi_cache_tol):
+                return self._cached_mi
+            self._cached_mi = mi
+            self._cached_pop_hash = pop_hash
+        return mi
+
+    def learn(self, generation, n_vars, cardinality, population, fitness,
+              **params) -> FactorizedModel:
+        weights = count_weights_from_p(params.get("p"), population.shape[0])
+        cardinality = np.asarray(cardinality)
+        mi_matrix = self._get_mi_matrix(population, cardinality, weights)
+
+        if self.max_clique_size <= 0:
+            r_max = int(cardinality.max())
+            delta = self._compute_adaptive_delta(population.shape[0], r_max)
+        else:
+            delta = self.max_clique_size
+
+        pref = self.preference if self.preference is not None else np.median(mi_matrix)
+        var_indices = np.arange(n_vars)
+        cliques_list = self._recursive_factorization_opt(
+            mi_matrix, var_indices, pref, depth=0, delta=delta)
+
+        cliques = self._create_clique_structure(cliques_list, n_vars)
+        tables = _fast_clique_tables(
+            cliques, population, cardinality, weights, self.alpha)
+
+        return FactorizedModel(
+            structure=cliques, parameters=tables,
+            metadata={
+                "generation": generation,
+                "model_type": "AffinityFactorizationOpt",
+                "max_clique_size": delta,
+                "n_cliques": len(cliques_list),
+                "mi_matrix": mi_matrix,
+                "preference": pref,
+            })
+
+    @staticmethod
+    def _create_clique_structure(cliques_list, n_vars):
+        max_clique_size = max(len(c) for c in cliques_list) if cliques_list else 1
+        arr = np.zeros((len(cliques_list), max_clique_size + 2), dtype=int)
+        for i, clique in enumerate(cliques_list):
+            nv = len(clique)
+            arr[i, 0] = 0
+            arr[i, 1] = nv
+            arr[i, 2:2 + nv] = sorted(clique)
+        return arr

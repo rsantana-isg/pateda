@@ -7,6 +7,12 @@ Based on Section 3.1 of "Using Optimal Dependency-Trees for Combinatorial Optimi
 
 import numpy as np
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 def checkerboard(x: np.ndarray, n: int = None) -> float:
     """
@@ -35,6 +41,10 @@ def checkerboard(x: np.ndarray, n: int = None) -> float:
 
     if n * n != n_vars:
         raise ValueError(f"Checkerboard requires vector length to be a perfect square N^2, got {n_vars} (inferred N={n})")
+
+    if has_c_problems():
+        x_c = np.ascontiguousarray(x, dtype=np.int64)
+        return float(c_problems.c_evaluate_checkerboard_single(x_c, int(n)))
 
     grid = x.reshape((n, n))
     fitness = 0.0
@@ -80,11 +90,20 @@ def create_checkerboard_objective_function(n: int = None):
             return np.array([checkerboard(population, n)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        n_vars = population.shape[1]
+        grid_n = n if n is not None else int(np.round(np.sqrt(n_vars)))
 
+        if has_c_problems() and grid_n * grid_n == n_vars:
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_checkerboard_population(pop_c, int(grid_n), out)
+            return out
+
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
-            fitness[i] = checkerboard(population[i], n)
+            fitness[i] = checkerboard(population[i], grid_n)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

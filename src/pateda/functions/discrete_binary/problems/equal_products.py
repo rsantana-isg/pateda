@@ -9,6 +9,12 @@ such that the absolute difference between their products is minimized.
 
 import numpy as np
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 class EqualProductsInstance:
     """
@@ -20,7 +26,7 @@ class EqualProductsInstance:
         Args:
             numbers: 1D array of real numbers to partition.
         """
-        self.numbers = numbers
+        self.numbers = np.ascontiguousarray(numbers, dtype=np.float64)
         self.n_vars = len(numbers)
 
 
@@ -56,6 +62,10 @@ def eval_equal_products(x: np.ndarray, instance: EqualProductsInstance) -> float
 
     if len(x) != instance.n_vars:
         raise ValueError(f"Solution length ({len(x)}) does not match instance variable count ({instance.n_vars})")
+
+    if has_c_problems():
+        x_c = np.ascontiguousarray(x, dtype=np.int64)
+        return float(c_problems.c_evaluate_equal_products_single(x_c, instance.numbers))
 
     prod_selected = 1.0
     prod_not_selected = 1.0
@@ -94,11 +104,17 @@ def create_equal_products_objective_function(instance: EqualProductsInstance):
             return np.array([eval_equal_products(population, instance)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size)
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_equal_products_population(pop_c, instance.numbers, out)
+            return out
 
+        fitness = np.zeros(pop_size)
         for i in range(pop_size):
             fitness[i] = eval_equal_products(population[i], instance)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

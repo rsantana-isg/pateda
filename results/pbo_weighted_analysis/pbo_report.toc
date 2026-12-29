@@ -1,4 +1,0 @@
-\contentsline {section}{\numberline {1}Selection method FP: truncation ($\tau =0.5$) $+$ fitness-proportional weighting $+$ elitist replacement}{2}{section.1}%
-\contentsline {section}{\numberline {2}Selection method BZ: truncation ($\tau =0.5$) $+$ Boltzmann weighting ($\beta =1$) $+$ elitist replacement}{11}{section.2}%
-\contentsline {section}{\numberline {3}Selection method RTS: truncation ($\tau =0.5$) $+$ Boltzmann weighting ($\beta =1$) $+$ restricted-tournament replacement}{20}{section.3}%
-\contentsline {section}{\numberline {4}Overall summary: best algorithms across all functions and dimensions}{29}{section.4}%

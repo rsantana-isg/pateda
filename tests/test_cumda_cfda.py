@@ -483,3 +483,14 @@ class TestCliqueCreationHelpers:
         # First window should have no overlap
         assert cliques[0, 0] == 0
         assert cliques[0, 1] == window_size
+
+
+def test_cfda_structure_options_keep_unitation():
+    import numpy as np
+    from pateda.algorithms.discrete import CFDA
+    from pateda.learning.cfda import create_overlapping_windows_cliques
+    f = lambda x: float(np.sum(x[:10]))
+    n, k = 31, 8
+    for kw in ({}, {"structure": "tree"}, {"cliques": create_overlapping_windows_cliques(n, 3, 2)}):
+        st, _ = CFDA(n, 2, f, n_ones=k, pop_size=40, n_gen=5, random_seed=1, **kw).run()
+        assert int(np.sum(st.best_individual[-1] if np.ndim(st.best_individual) > 1 else st.best_individual)) == k

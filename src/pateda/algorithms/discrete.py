@@ -28,7 +28,7 @@ from pateda.seeding.random_init import RandomInit
 from pateda.seeding.seeding_unitation_constraint import SeedingUnitationConstraint
 from pateda.selection.truncation import TruncationSelection
 from pateda.replacement.elitist import ElitistReplacement
-from pateda.replacement.niching import RestrictedTournamentReplacement
+from pateda.replacement.niching import RestrictedTournamentReplacement, ParentOffspringReplacement
 from pateda.stop_conditions.max_generations import MaxGenerations
 
 from pateda.learning.umda import LearnUMDA
@@ -49,8 +49,8 @@ from pateda.learning.bn_extra import (
     LearnHBINOTEARS,
 )
 from pateda.learning.bounded_bn import LearnBoundedBN
-from pateda.learning.affinity import LearnAffinityFactorization
-from pateda.learning.affinity_sparse import LearnAffinitySparse
+from pateda.learning.affinity import LearnAffinityFactorization, LearnAffinityFactorizationOpt
+from pateda.learning.affinity_sparse import LearnAffinitySparse, LearnAffinitySparseNMI
 from pateda.learning.markov import LearnMarkovChain
 from pateda.learning.mixture_trees import LearnMixtureTrees
 from pateda.learning.mnfda import LearnMNFDA
@@ -75,6 +75,12 @@ from pateda.sampling.fda import SampleFDA
 from pateda.sampling.fda_mpc import SampleFDAWithMPC
 from pateda.sampling.bayesian_network import SampleBayesianNetwork, SampleLocalStructureBN
 from pateda.sampling.bounded_bn_mpc import SampleBNWithMPC
+from pateda.sampling.partial import (
+    SamplePartialJT,
+    SampleDifferentCliquePartial,
+    SampleEntropyCliquePartial,
+    SampleInvEntropyCliquePartial,
+)
 from pateda.sampling.gibbs import SampleGibbs
 from pateda.sampling.kikuchi import SampleKikuchi
 from pateda.sampling.mixture_kikuchi import SampleMixtureKikuchi
@@ -90,7 +96,7 @@ from pateda.algorithms.modelless import (
     get_binary_local_optimizer,
 )
 
-from pateda.core.components import LearningMethod
+from pateda.core.components import LearningMethod, ReplacementMethod
 from pateda.algorithms.base import _BaseEDA
 
 
@@ -108,15 +114,20 @@ def _make_components(
     selection_ratio: float,
     n_gen: int,
     elitism: bool,
+    local_opt=None,
+    local_opt_params=None,
+    seeding=None,
 ) -> EDAComponents:
     """Assemble standard EDA components."""
     components = EDAComponents(
-        seeding=RandomInit(),
+        seeding=seeding or RandomInit(),
         selection=TruncationSelection(ratio=selection_ratio),
         learning=learner,
         sampling=sampler,
         stop_condition=MaxGenerations(n_gen),
         replacement=ElitistReplacement(n_elite=1) if elitism else None,
+        local_opt=local_opt,
+        local_opt_params=local_opt_params or {},
     )
     return components
 
@@ -977,37 +988,173 @@ _JT_TAB_BASES = {
 }
 
 
+# Post-selection screened scaffolds (docs/trap5_jt_screening_study.pdf, Sec. 5.2):
+# base -> (screener, scaffold form).  "graph" = Direct Scaffold Graph, "ktree" = Screened k-Tree.
+_SCREENED_BASES = {
+    "screened_random_graph":  ("random",  "graph"),
+    "screened_gtest_graph":   ("gtest",   "graph"),
+    "screened_minlink_graph": ("minlink", "graph"),
+    "screened_random_ktree":  ("random",  "ktree"),
+    "screened_gtest_ktree":   ("gtest",   "ktree"),
+    "screened_minlink_ktree": ("minlink", "ktree"),
+    "screened_apsoft_graph":  ("ap_softmax", "graph"),
+    "screened_apmargin_graph": ("ap_margin", "graph"),
+    "screened_apknn_graph":   ("ap_knn", "graph"),
+    "screened_apsoft_ktree":  ("ap_softmax", "ktree"),
+    "screened_apmargin_ktree": ("ap_margin", "ktree"),
+    "screened_apknn_ktree":   ("ap_knn", "ktree"),
+}
+
+
 def _make_bounded_bn_eda(base, n_vars, cardinality, fitness_func, pop_size, n_gen,
                          selection_ratio, k, max_parents, alpha, mpc, random_seed,
-                         *, elitism=True, window_size=20):
+                         *, elitism=True, window_size=20, partial_sampling=False,
+                         rtr=None, selection_weighting="uniform", weighting_beta=1.0,
+                         replacement=None, different_cliques=False,
+                         clique_selection="uniform", forbid_current=False,
+                         allow_same_config=None, interaction_matrix=None,
+                         seeding=None,
+                         **extra_kwargs):
     """Assemble a bounded-treewidth ('junction-tree') BN-EDA for ``base``.
 
     The base fixes the correct sampler/replacement (decision-graph bases mirror
     HBOA; tabular bases mirror EBNA); only the learner is swapped for the k-tree
-    :class:`~pateda.learning.bounded_bn.LearnBoundedBN`.
+    :class:`~pateda.learning.bounded_bn.LearnBoundedBN` or
+    :class:`~pateda.learning.scaffold_variants.LearnScaffoldAdaptive`.
     """
     card = _to_cardinality(cardinality, n_vars)
-    is_dg = base in _JT_DG_BASES
-    learn_kw = dict(_JT_DG_BASES[base] if is_dg else _JT_TAB_BASES[base])
-    method = learn_kw.pop("method")
-    local_structure = learn_kw.pop("local_structure", None)
-    learner = LearnBoundedBN(method=method, k=k, max_parents=max_parents,
-                             alpha=alpha, local_structure=local_structure,
-                             **learn_kw)
-    if is_dg:
+    _SCAFFOLD_MODES = {
+        "scaffold_direct", "Scaffold", "scaffold",
+        "scaffold_sparse_gtest", "scaffold_accumbp", "scaffold_accumbp_gtest",
+        "scaffold_nmi", "scaffold_nmi_gtest", "scaffold_lt", "scaffold_flt",
+        "scaffold_probe", "scaffold_probe_dyn", "scaffold_accumbp_probe",
+        "scaffold_diag_clean", "scaffold_epoch", "scaffold_mpc_feedback",
+        "scaffold_mpc_probe",
+        "scaffold_accumnmi_gtest", "scaffold_mpc_clique_gom",
+        "scaffold_mpc_diagnosed_accumbp", "scaffold_omnibus",
+    }
+    dynamic_cliques = extra_kwargs.get("dynamic_cliques", False)
+    dynamic_threshold = extra_kwargs.get("dynamic_threshold", None)
+    dynamic_linkage = extra_kwargs.get("dynamic_linkage", "average")
+    dynamic_criterion = extra_kwargs.get("dynamic_criterion", "gtest")
+    dynamic_alpha = extra_kwargs.get("dynamic_alpha", 0.01)
+
+    if base in ("scaffold_direct", "Scaffold", "scaffold"):
+        from pateda.learning.bounded_bn import LearnScaffoldDirect
+        learner = LearnScaffoldDirect(
+            k=k, alpha=alpha, interaction_matrix=interaction_matrix,
+            dynamic_cliques=dynamic_cliques,
+            dynamic_threshold=dynamic_threshold,
+            dynamic_linkage=dynamic_linkage,
+            dynamic_criterion=dynamic_criterion,
+            dynamic_alpha=dynamic_alpha,
+        )
+        is_dg = False
+    elif base in _SCREENED_BASES:
+        from pateda.learning.scaffold_variants import LearnScaffoldAdaptive
+        screening, form = _SCREENED_BASES[base]
+        learner = LearnScaffoldAdaptive(
+            k=k, alpha=alpha, mode="direct", interaction_matrix=interaction_matrix,
+            screening=screening, screen_form=form,
+            screen_rule=extra_kwargs.get("screen_rule", "and"),
+            screen_r=extra_kwargs.get("screen_r", 4),
+            g_test_alpha=extra_kwargs.get("g_test_alpha", 0.01),
+            screen_seed=random_seed,
+            fit_method=extra_kwargs.get("fit_method"),
+            fit_max_parents=max_parents,
+        )
+        is_dg = False
+    elif base.startswith("scaffold_") or base in _SCAFFOLD_MODES:
+        from pateda.learning.scaffold_variants import LearnScaffoldAdaptive
+        mode = base[len("scaffold_"):] if base.startswith("scaffold_") else base
+        if mode == "mpc_clique_gom":
+            mode = "sparse_gtest_mpc_feedback"
+        probe_budget = extra_kwargs.get("active_probe_budget", 0)
+        if "probe" in mode and probe_budget == 0:
+            if "dyn" in mode:
+                probe_budget = 2 * n_vars
+            elif "accumbp" in mode:
+                probe_budget = n_vars
+            elif "mpc" in mode:
+                probe_budget = 2 * n_vars
+            else:
+                probe_budget = 3 * n_vars
+
+        learner = LearnScaffoldAdaptive(
+            k=k,
+            alpha=alpha,
+            mode=mode,
+            ema_alpha=extra_kwargs.get("ema_alpha", 0.5),
+            g_test_alpha=extra_kwargs.get("g_test_alpha", 0.01),
+            active_probe_budget=probe_budget,
+            epoch_interval=extra_kwargs.get("epoch_interval", 5 if "epoch" in mode else 1),
+            fitness_func=fitness_func,
+            interaction_matrix=interaction_matrix,
+            dynamic_cliques=dynamic_cliques,
+            dynamic_threshold=dynamic_threshold,
+            dynamic_linkage=dynamic_linkage,
+            dynamic_criterion=dynamic_criterion,
+            dynamic_alpha=dynamic_alpha,
+        )
+        is_dg = False
+    else:
+        is_dg = base in _JT_DG_BASES
+        learn_kw = dict(_JT_DG_BASES[base] if is_dg else _JT_TAB_BASES[base])
+        method = learn_kw.pop("method")
+        local_structure = learn_kw.pop("local_structure", None)
+        learner = LearnBoundedBN(method=method, k=k, max_parents=max_parents,
+                                 alpha=alpha, local_structure=local_structure,
+                                 interaction_matrix=interaction_matrix,
+                                 **learn_kw)
+    if allow_same_config is not None:
+        forbid_current = not allow_same_config
+
+    if partial_sampling:
+        k_blocks = 1 if partial_sampling is True else partial_sampling
+        c_sel = str(clique_selection).lower()
+        if c_sel in ("entropy", "max_entropy", "prop_entropy") or str(partial_sampling).lower() == "entropy":
+            sampler = SampleEntropyCliquePartial(n_samples=pop_size, k=k_blocks, forbid_current=forbid_current)
+        elif c_sel in ("inv_entropy", "inverse_entropy", "min_entropy", "inverse") or str(partial_sampling).lower() in ("inv_entropy", "inverse_entropy"):
+            sampler = SampleInvEntropyCliquePartial(n_samples=pop_size, k=k_blocks, forbid_current=forbid_current)
+        elif different_cliques or str(partial_sampling).lower() in ("diff", "different") or c_sel != "uniform":
+            sampler = SampleDifferentCliquePartial(n_samples=pop_size, k=k_blocks, clique_selection=c_sel, forbid_current=forbid_current)
+        else:
+            sampler = SamplePartialJT(n_samples=pop_size, k=k_blocks, selection_ratio=selection_ratio)
+    elif is_dg:
         sampler = SampleLocalStructureBN(n_samples=pop_size)
     else:
         sampler = SampleBayesianNetwork(n_samples=pop_size)
-    if mpc:
+    if mpc and not (base in ("scaffold_mpc_clique_gom", "scaffold_omnibus") or extra_kwargs.get("mpc_gom", False)):
         sampler = SampleBNWithMPC(base_sampler=sampler, n_samples=pop_size)
-    if is_dg:
+    use_rtr = is_dg if rtr is None else bool(rtr)
+    seed_method = seeding if seeding is not None else RandomInit()
+    if isinstance(replacement, ReplacementMethod):
+        components = EDAComponents(
+            seeding=seed_method,
+            selection=TruncationSelection(ratio=selection_ratio),
+            learning=learner,
+            sampling=sampler,
+            stop_condition=MaxGenerations(n_gen),
+            replacement=replacement,
+        )
+    elif replacement in ("parent_offspring", "one_to_one", "clique_rtr"):
+        components = EDAComponents(
+            seeding=seed_method,
+            selection=TruncationSelection(ratio=selection_ratio),
+            learning=learner,
+            sampling=sampler,
+            stop_condition=MaxGenerations(n_gen),
+            replacement=ParentOffspringReplacement(window_size=window_size if rtr else 1),
+        )
+    elif use_rtr:
         components = _make_niching_components(learner, sampler, pop_size,
                                               selection_ratio, n_gen, window_size)
     else:
         components = _make_components(learner, sampler, pop_size, selection_ratio,
-                                      n_gen, elitism)
+                                      n_gen, elitism, seeding=seed_method)
     return EDA(pop_size, n_vars, fitness_func, card, components,
-               random_seed=random_seed)
+               random_seed=random_seed, selection_weighting=selection_weighting,
+               weighting_beta=weighting_beta)
 
 
 class _JTTabularEDA(_BaseEDA):
@@ -1017,11 +1164,38 @@ class _JTTabularEDA(_BaseEDA):
 
     def __init__(self, n_vars, cardinality, fitness_func, pop_size=100, n_gen=50,
                  selection_ratio=0.5, elitism=True, k=8, max_parents=6, alpha=1.0,
-                 mpc=False, random_seed=None):
+                 mpc=False, random_seed=None, partial_sampling=False,
+                 rtr=None, window_size=20, selection_weighting="uniform",
+                 weighting_beta=1.0, replacement=None, different_cliques=False,
+                 clique_selection="uniform", forbid_current=False,
+                 allow_same_config=None, interaction_matrix=None, seeding=None, **extra_kwargs):
         eda = _make_bounded_bn_eda(self._BASE, n_vars, cardinality, fitness_func,
                                    pop_size, n_gen, selection_ratio, k, max_parents,
-                                   alpha, mpc, random_seed, elitism=elitism)
+                                   alpha, mpc, random_seed, elitism=elitism,
+                                   window_size=window_size,
+                                   partial_sampling=partial_sampling,
+                                   rtr=rtr,
+                                   selection_weighting=selection_weighting,
+                                   weighting_beta=weighting_beta,
+                                   replacement=replacement,
+                                   different_cliques=different_cliques,
+                                   clique_selection=clique_selection,
+                                   forbid_current=forbid_current,
+                                   allow_same_config=allow_same_config,
+                                   interaction_matrix=interaction_matrix,
+                                   seeding=seeding,
+                                   **extra_kwargs)
         super().__init__(eda)
+
+    @property
+    def n_evaluations(self) -> int:
+        base = self._eda.n_evaluations if self._eda is not None else 0
+        probe = 0
+        if self._eda is not None and hasattr(self._eda, "components"):
+            learner = getattr(self._eda.components, "learning", None)
+            if learner is not None and getattr(learner, "probe_tracker", None) is not None:
+                probe = learner.probe_tracker.eval_count
+        return base + probe
 
 
 class _JTDecisionGraphEDA(_BaseEDA):
@@ -1031,10 +1205,24 @@ class _JTDecisionGraphEDA(_BaseEDA):
 
     def __init__(self, n_vars, cardinality, fitness_func, pop_size=100, n_gen=50,
                  selection_ratio=0.5, window_size=20, k=8, max_parents=6, alpha=1.0,
-                 mpc=False, random_seed=None):
+                 mpc=False, random_seed=None, partial_sampling=False,
+                 rtr=None, selection_weighting="uniform", weighting_beta=1.0,
+                 replacement=None, different_cliques=False,
+                 clique_selection="uniform", forbid_current=False,
+                 allow_same_config=None, interaction_matrix=None):
         eda = _make_bounded_bn_eda(self._BASE, n_vars, cardinality, fitness_func,
                                    pop_size, n_gen, selection_ratio, k, max_parents,
-                                   alpha, mpc, random_seed, window_size=window_size)
+                                   alpha, mpc, random_seed, window_size=window_size,
+                                   partial_sampling=partial_sampling,
+                                   rtr=rtr,
+                                   selection_weighting=selection_weighting,
+                                   weighting_beta=weighting_beta,
+                                   replacement=replacement,
+                                   different_cliques=different_cliques,
+                                   clique_selection=clique_selection,
+                                   forbid_current=forbid_current,
+                                   allow_same_config=allow_same_config,
+                                   interaction_matrix=interaction_matrix)
         super().__init__(eda)
 
 
@@ -1094,6 +1282,211 @@ class JT_A5_ndg(_JTDecisionGraphEDA):
     _BASE = "A5_ndg"
 
 
+class JT_Scaffold(_JTTabularEDA):
+    """Bounded-treewidth ('junction-tree') EDA using the MI k-tree scaffold
+    directly as BN structure — no K2/BIC scoring/pruning layer.
+
+    All scaffold edges are kept; CPDs are estimated by MLE with Laplace
+    smoothing.  The treewidth guarantee is the same as the other JT variants
+    (<=k by construction).  Uses the same tabular BN sampler as EBNA/BOA/LFDA.
+    """
+    _BASE = "scaffold_direct"
+
+
+JT_scaffold_direct = JT_Scaffold
+
+
+class JT_Screened_Random_Graph(_JTTabularEDA):
+    """JT scaffold = AND-screened graph, random null-model screening (Direct Scaffold Graph)."""
+    _BASE = "screened_random_graph"
+
+
+class JT_Screened_GTest_Graph(_JTTabularEDA):
+    """JT scaffold = AND-screened graph, Bonferroni G-test screening (Direct Scaffold Graph)."""
+    _BASE = "screened_gtest_graph"
+
+
+class JT_Screened_MinLink_Graph(_JTTabularEDA):
+    """JT scaffold = AND-screened graph, minimum-linkage screening (Direct Scaffold Graph)."""
+    _BASE = "screened_minlink_graph"
+
+
+class JT_Screened_Random_KTree(_JTTabularEDA):
+    """Screened k-tree scaffolding with random null-model screening."""
+    _BASE = "screened_random_ktree"
+
+
+class JT_Screened_GTest_KTree(_JTTabularEDA):
+    """Screened k-tree scaffolding with Bonferroni G-test screening."""
+    _BASE = "screened_gtest_ktree"
+
+
+class JT_Screened_MinLink_KTree(_JTTabularEDA):
+    """Screened k-tree scaffolding with minimum-linkage screening."""
+    _BASE = "screened_minlink_ktree"
+
+
+class JT_Screened_APSoftmax_Graph(_JTTabularEDA):
+    """JT scaffold from softmax-fuzzy overlapping AP (Alg. 1), screened graph scaffold."""
+    _BASE = "screened_apsoft_graph"
+
+
+class JT_Screened_APMargin_Graph(_JTTabularEDA):
+    """JT scaffold from net-affinity margin overlapping AP (Alg. 2), screened graph scaffold."""
+    _BASE = "screened_apmargin_graph"
+
+
+class JT_Screened_APKnn_Graph(_JTTabularEDA):
+    """JT scaffold from exemplar-kNN overlapping AP (Alg. 3), screened graph scaffold."""
+    _BASE = "screened_apknn_graph"
+
+
+class JT_Screened_APSoftmax_KTree(_JTTabularEDA):
+    """JT scaffold from softmax-fuzzy overlapping AP (Alg. 1), screened k-tree scaffold."""
+    _BASE = "screened_apsoft_ktree"
+
+
+class JT_Screened_APMargin_KTree(_JTTabularEDA):
+    """JT scaffold from net-affinity margin overlapping AP (Alg. 2), screened k-tree scaffold."""
+    _BASE = "screened_apmargin_ktree"
+
+
+class JT_Screened_APKnn_KTree(_JTTabularEDA):
+    """JT scaffold from exemplar-kNN overlapping AP (Alg. 3), screened k-tree scaffold."""
+    _BASE = "screened_apknn_ktree"
+JT_Scaffold_Direct = JT_Scaffold
+
+
+class JT_Scaffold_Sparse_GTest(_JTTabularEDA):
+    """Bounded-treewidth EDA with G-test statistical independence pruning on scaffold."""
+    _BASE = "scaffold_sparse_gtest"
+
+JT_scaffold_sparse_gtest = JT_Scaffold_Sparse_GTest
+
+
+class JT_Scaffold_AccumBP(_JTTabularEDA):
+    """Bounded-treewidth EDA using accumulated bivariate probabilities (EMA alpha=0.5)."""
+    _BASE = "scaffold_accumbp"
+
+JT_scaffold_accumbp = JT_Scaffold_AccumBP
+
+
+class JT_Scaffold_AccumBP_GTest(_JTTabularEDA):
+    """Bounded-treewidth EDA combining AccumBP with G-test statistical pruning."""
+    _BASE = "scaffold_accumbp_gtest"
+
+JT_scaffold_accumbp_gtest = JT_Scaffold_AccumBP_GTest
+
+
+class JT_Scaffold_NMI(_JTTabularEDA):
+    """Bounded-treewidth EDA using Normalized Mutual Information scaffold."""
+    _BASE = "scaffold_nmi"
+
+JT_scaffold_nmi = JT_Scaffold_NMI
+
+
+class JT_Scaffold_NMI_GTest(_JTTabularEDA):
+    """Bounded-treewidth EDA with NMI scaffold and G-test statistical pruning."""
+    _BASE = "scaffold_nmi_gtest"
+
+JT_scaffold_nmi_gtest = JT_Scaffold_NMI_GTest
+
+
+class JT_Scaffold_LT(_JTTabularEDA):
+    """Bounded-treewidth EDA with Linkage Tree hierarchical agglomerative clustering."""
+    _BASE = "scaffold_lt"
+
+JT_scaffold_lt = JT_Scaffold_LT
+
+
+class JT_Scaffold_FLT(_JTTabularEDA):
+    """Bounded-treewidth EDA with Filtered Linkage Tree clustering."""
+    _BASE = "scaffold_flt"
+
+JT_scaffold_flt = JT_Scaffold_FLT
+
+
+class JT_Scaffold_Active_Probe(_JTTabularEDA):
+    """Bounded-treewidth EDA with targeted candidate-edge active perturbation probing."""
+    _BASE = "scaffold_probe"
+
+JT_scaffold_active_probe = JT_Scaffold_Active_Probe
+JT_scaffold_probe = JT_Scaffold_Active_Probe
+
+
+class JT_Scaffold_Active_Probe_Dyn(_JTTabularEDA):
+    """Bounded-treewidth EDA with dynamic on-demand active probing with cache."""
+    _BASE = "scaffold_probe_dyn"
+
+JT_scaffold_active_probe_dyn = JT_Scaffold_Active_Probe_Dyn
+JT_scaffold_probe_dyn = JT_Scaffold_Active_Probe_Dyn
+
+
+class JT_Scaffold_AccumBP_Probe(_JTTabularEDA):
+    """Bounded-treewidth EDA combining AccumBP with active probe confirmation."""
+    _BASE = "scaffold_accumbp_probe"
+
+JT_scaffold_accumbp_probe = JT_Scaffold_AccumBP_Probe
+
+
+class JT_Scaffold_Diag_Clean(_JTTabularEDA):
+    """Bounded-treewidth EDA with diagnostic local ascent signal boosting on clones."""
+    _BASE = "scaffold_diag_clean"
+
+JT_scaffold_diag_clean = JT_Scaffold_Diag_Clean
+
+
+class JT_Scaffold_Epoch(_JTTabularEDA):
+    """Bounded-treewidth EDA with epoch-based (E=5) structure stabilization."""
+    _BASE = "scaffold_epoch"
+
+JT_scaffold_epoch = JT_Scaffold_Epoch
+JT_scaffold_epoch_refresh = JT_Scaffold_Epoch
+
+
+class JT_Scaffold_MPC_Feedback(_JTTabularEDA):
+    """Bounded-treewidth EDA with MPC quality-feedback adaptive refresh."""
+    _BASE = "scaffold_mpc_feedback"
+
+JT_scaffold_mpc_feedback = JT_Scaffold_MPC_Feedback
+
+
+class JT_Scaffold_MPC_Probe(_JTTabularEDA):
+    """Bounded-treewidth EDA with MPC-centered active perturbation probing."""
+    _BASE = "scaffold_mpc_probe"
+
+JT_scaffold_mpc_probe = JT_Scaffold_MPC_Probe
+
+
+class JT_Scaffold_AccumNMI_GTest(_JTTabularEDA):
+    """Bounded-treewidth EDA with Accumulated NMI and G-test pruning."""
+    _BASE = "scaffold_accumnmi_gtest"
+
+JT_scaffold_accumnmi_gtest = JT_Scaffold_AccumNMI_GTest
+
+
+class JT_Scaffold_MPC_Clique_GOM(_JTTabularEDA):
+    """Bounded-treewidth EDA with MPC Backbone + Clique Partial Sampling (GOM)."""
+    _BASE = "scaffold_mpc_clique_gom"
+
+JT_scaffold_mpc_clique_gom = JT_Scaffold_MPC_Clique_GOM
+
+
+class JT_Scaffold_MPC_Diagnosed_AccumBP(_JTTabularEDA):
+    """Bounded-treewidth EDA with MPC Discrepancy Attribution & Deception Shattering."""
+    _BASE = "scaffold_mpc_diagnosed_accumbp"
+
+JT_scaffold_mpc_diagnosed_accumbp = JT_Scaffold_MPC_Diagnosed_AccumBP
+
+
+class JT_Scaffold_Omnibus(_JTTabularEDA):
+    """Unified Bounded-treewidth EDA combining AccumNMI, G-test, MPC Diagnosis,
+    Historical Dirichlet Smoothing, and MPC-Backbone Partial Sampling."""
+    _BASE = "scaffold_omnibus"
+
+JT_scaffold_omnibus = JT_Scaffold_Omnibus
+
+
 class JT_EBNA_K2_MPC(JT_EBNA_K2):
     """:class:`JT_EBNA_K2` with the most-probable configuration inserted every
     generation (``mpc=True``; the BN analogue of MN-FDA-P)."""
@@ -1110,6 +1503,280 @@ class JT_A1_dt_MPC(JT_A1_dt):
     def __init__(self, *args, **kwargs):
         kwargs["mpc"] = True
         super().__init__(*args, **kwargs)
+
+
+# ---------------------------------------------------------------------------
+# Structured variants (accepting a priori interaction matrix)
+# ---------------------------------------------------------------------------
+JT_EBNA_K2_R = JT_EBNA_K2
+JT_EBNA_BIC_R = JT_EBNA_BIC
+JT_BOA_R = JT_BOA
+JT_LFDA_R = JT_LFDA
+JT_SARTRE_R = JT_SARTRE
+JT_A1_dt_R = JT_A1_dt
+JT_A2_dg_R = JT_A2_dg
+JT_A3_fast_R = JT_A3_fast
+JT_A4_mdl_R = JT_A4_mdl
+JT_A5_ndg_R = JT_A5_ndg
+JT_scaffold_direct_r = JT_Scaffold
+JT_Scaffold_Direct_R = JT_Scaffold
+JT_scaffold_r = JT_Scaffold
+
+
+# ---------------------------------------------------------------------------
+# JT_VID — Variable Interaction Detection + fixed-scaffold JT EDA
+# ---------------------------------------------------------------------------
+
+class JT_VID(_BaseEDA):
+    """Perturbation-based Variable Interaction Detection + fixed-scaffold JT EDA.
+
+    **Phase 1 (VID probe):**  Evaluate 1 + n + C(n,2) perturbation solutions
+    per baseline to discover pairwise variable interactions.  The interaction
+    strength matrix R (continuous, not boolean) records |delta_ij| for every
+    pair.  Multiple baselines (``n_baselines``) take the max |delta| across
+    baselines for robustness.
+
+    **Phase 2 (optimisation):**  Build a k-tree scaffold from R (using the same
+    MI-guided k-tree algorithm, with R replacing MI).  The scaffold is **fixed**
+    for the remainder of the run — only CPDs are re-estimated each generation.
+    The initial population is the best ``pop_size`` solutions from the probe
+    phase.  Uses ParentOffspringReplacement, inverse-entropy clique selection,
+    forbid_current=True, and MPC.
+
+    The VID probe evaluations count toward the overall evaluation budget.
+
+    Parameters
+    ----------
+    n_vars, cardinality, fitness_func, pop_size, n_gen :
+        Standard EDA parameters.
+    k : int
+        Treewidth bound for the k-tree scaffold (default 8).
+    n_baselines : int
+        Number of random baselines for the VID probe (default 1).
+    alpha : float
+        Laplace smoothing for CPD estimation (default 1.0).
+    mpc : bool
+        Insert most-probable configuration each generation (default True).
+    partial_sampling : int or bool
+        Number of cliques for partial-sampling (default 1).
+    clique_selection : str
+        Clique selection strategy (default ``"inverse_entropy"``).
+    forbid_current : bool
+        Forbid current configuration in partial sampling (default True).
+    selection_weighting : str
+        ``"proportional"`` (default), ``"uniform"``, or ``"boltzmann"``.
+    random_seed : int or None
+        Seed for reproducibility.
+
+    Aliases: ``JT_DSMGA``, ``JT_Probe``, ``JT_DSM``.
+    """
+
+    def __init__(
+        self,
+        n_vars,
+        cardinality,
+        fitness_func,
+        pop_size=100,
+        n_gen=50,
+        selection_ratio=0.5,
+        k=8,
+        alpha=1.0,
+        n_baselines=1,
+        mpc=True,
+        random_seed=None,
+        partial_sampling=1,
+        clique_selection="inverse_entropy",
+        forbid_current=True,
+        selection_weighting="proportional",
+        weighting_beta=1.0,
+        eval_budget=None,
+    ):
+        self._vid_params = dict(
+            n_vars=n_vars,
+            cardinality=cardinality,
+            fitness_func=fitness_func,
+            pop_size=pop_size,
+            n_gen=n_gen,
+            selection_ratio=selection_ratio,
+            k=k,
+            alpha=alpha,
+            n_baselines=n_baselines,
+            mpc=mpc,
+            random_seed=random_seed,
+            partial_sampling=partial_sampling,
+            clique_selection=clique_selection,
+            forbid_current=forbid_current,
+            selection_weighting=selection_weighting,
+            weighting_beta=weighting_beta,
+            eval_budget=eval_budget,
+        )
+        # _eda is built lazily during run(), after the VID probe
+        self._eda = None
+        self._vid_eval_count = 0
+        self._vid_result = None
+
+    def run(self, cache_config=None, verbose=False):
+        from pateda.learning.variable_interaction import detect_variable_interactions
+        from pateda.learning.bounded_bn import build_mi_ktree
+        from pateda.learning.fixed_scaffold import LearnFixedScaffoldBN
+        from pateda.seeding.seed_thispop import SeedThisPop
+        from pateda.stop_conditions.composite import CompositeStop
+        from pateda.stop_conditions.max_evaluations import MaxEvaluations
+
+        p = self._vid_params
+        n_vars = p["n_vars"]
+        card = _to_cardinality(p["cardinality"], n_vars)
+        k = p["k"]
+        rng = np.random.default_rng(p["random_seed"])
+        eval_budget = p["eval_budget"]
+
+        # --- Phase 1: VID probe ---
+        vid_result = detect_variable_interactions(
+            p["fitness_func"],
+            n_vars,
+            rng=rng,
+            n_baselines=p["n_baselines"],
+            eval_budget=eval_budget,
+        )
+        self._vid_eval_count = vid_result["eval_count"]
+        self._vid_result = vid_result
+        R = vid_result["R"]
+
+        if verbose:
+            n_interact = int(np.sum(vid_result["adjacency"]) // 2)
+            print(
+                f"[JT_VID] Probe: {vid_result['eval_count']} evals, "
+                f"{n_interact} interactions detected, "
+                f"best_f={vid_result['best_fitness']:.6f}, "
+                f"complete={vid_result['complete']}"
+            )
+
+        if not vid_result["complete"] or vid_result["eval_count"] == 0:
+            # Budget exhausted during probe — return best found so far
+            from pateda.core.eda import Statistics
+            stats = Statistics()
+            if vid_result["all_fitness"].size > 0:
+                stats.best_fitness_overall = vid_result["best_fitness"]
+                stats.best_individual = vid_result["best_solution"]
+                stats.generation_found = 0
+                stats.best_fitness.append(vid_result["best_fitness"])
+                stats.mean_fitness.append(float(np.mean(vid_result["all_fitness"])))
+                stats.std_fitness.append(float(np.std(vid_result["all_fitness"])))
+            from pateda.core.eda import Cache
+            return stats, Cache()
+
+        # --- Build scaffold from R ---
+        ktree, order, candidate_parents = build_mi_ktree(R, k)
+
+        adj = np.zeros((n_vars, n_vars), dtype=int)
+        for v in range(n_vars):
+            for pa in candidate_parents[v]:
+                if vid_result["adjacency"][pa, v] != 0:
+                    adj[pa, v] = 1
+
+        if verbose:
+            n_edges = int(np.sum(adj))
+            print(f"[JT_VID] Scaffold: {n_edges} directed edges, treewidth<={k}")
+
+        # --- Phase 2: fixed-structure EDA ---
+        learner = LearnFixedScaffoldBN(
+            adjacency=adj, order=order, ktree=ktree, k=k, alpha=p["alpha"],
+        )
+
+        # Build initial population from probe solutions (best pop_size)
+        pop_size = p["pop_size"]
+        all_sol = vid_result["all_solutions"]
+        all_fit = vid_result["all_fitness"]
+        if len(all_fit) >= pop_size:
+            top_idx = np.argsort(all_fit)[-pop_size:]
+            init_pop = all_sol[top_idx]
+        else:
+            n_extra = pop_size - len(all_fit)
+            extra_pop = rng.integers(0, 2, size=(n_extra, n_vars)).astype(int)
+            init_pop = np.vstack([all_sol, extra_pop]) if len(all_sol) > 0 else extra_pop
+
+        # Set up sampler
+        k_blocks = 1 if p["partial_sampling"] is True else int(p["partial_sampling"])
+        c_sel = str(p["clique_selection"]).lower()
+        if c_sel in ("inv_entropy", "inverse_entropy", "min_entropy", "inverse"):
+            sampler = SampleInvEntropyCliquePartial(
+                n_samples=pop_size, k=k_blocks, forbid_current=p["forbid_current"],
+            )
+        elif c_sel in ("entropy", "max_entropy", "prop_entropy"):
+            sampler = SampleEntropyCliquePartial(
+                n_samples=pop_size, k=k_blocks, forbid_current=p["forbid_current"],
+            )
+        else:
+            sampler = SamplePartialJT(
+                n_samples=pop_size, k=k_blocks, selection_ratio=p["selection_ratio"],
+            )
+        if p["mpc"]:
+            sampler = SampleBNWithMPC(base_sampler=sampler, n_samples=pop_size)
+
+        remaining_budget = None
+        if eval_budget is not None:
+            remaining_budget = max(0, eval_budget - self._vid_eval_count)
+
+        effective_n_gen = p["n_gen"]
+        if remaining_budget is not None:
+            effective_n_gen = min(
+                p["n_gen"], max(5, int(remaining_budget // pop_size) + 1)
+            )
+
+        stop_conditions = [MaxGenerations(effective_n_gen)]
+        if remaining_budget is not None:
+            stop_conditions.append(MaxEvaluations(remaining_budget))
+        stop = CompositeStop(stop_conditions, mode="any") if len(stop_conditions) > 1 else stop_conditions[0]
+
+        seeder = SeedThisPop()
+        components = EDAComponents(
+            seeding=seeder,
+            seeding_params={"initial_population": init_pop},
+            selection=TruncationSelection(ratio=p["selection_ratio"]),
+            learning=learner,
+            sampling=sampler,
+            stop_condition=stop,
+            replacement=ParentOffspringReplacement(window_size=1),
+        )
+
+        eda = EDA(
+            pop_size=pop_size,
+            n_vars=n_vars,
+            fitness_func=p["fitness_func"],
+            cardinality=card,
+            components=components,
+            random_seed=p["random_seed"],
+            selection_weighting=p["selection_weighting"],
+            weighting_beta=p["weighting_beta"],
+        )
+        self._eda = eda
+
+        stats, cache = eda.run(cache_config=cache_config, verbose=verbose)
+
+        return stats, cache
+
+    @property
+    def n_evaluations(self):
+        eda_evals = 0
+        if self._eda is not None:
+            eda_evals = self._eda.n_evaluations
+        return self._vid_eval_count + eda_evals
+
+    @property
+    def generation(self):
+        if self._eda is not None:
+            return self._eda.generation
+        return 0
+
+    @property
+    def vid_result(self):
+        """Access the VID probe result dict (R matrix, adjacency, solutions, etc.)."""
+        return self._vid_result
+
+
+JT_DSMGA = JT_VID
+JT_Probe = JT_VID
+JT_DSM = JT_VID
 
 
 # ---------------------------------------------------------------------------
@@ -1198,6 +1865,113 @@ class AffEDASparse(_BaseEDA):
         learner = LearnAffinitySparse(
             max_clique_size=max_clique_size, alpha=alpha,
             threshold=threshold, correction=correction,
+        )
+        sampler = SampleFDA(n_samples=pop_size)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
+# AffEDASparseNMI (AffEDA-Sparse using Normalised Mutual Information)
+# ---------------------------------------------------------------------------
+
+class AffEDASparseNMI(_BaseEDA):
+    """
+    AffEDA-sparse with Normalised Mutual Information as similarity.
+
+    Identical to AffEDASparse except affinity propagation clusters on
+    NMI(i,j) = MI(i,j) / sqrt(H(X_i)·H(X_j)) instead of raw MI.
+    The G-test gating still uses raw MI (the statistic is absolute).
+
+    Parameters
+    ----------
+    n_vars, cardinality, fitness_func, pop_size, n_gen, selection_ratio,
+    elitism, max_clique_size, alpha, random_seed : see AffEDA.
+    threshold : float
+        Significance level for the G-test (default 0.05).
+    correction : str
+        Multiple-testing correction (default ``"fdr_bh"``).
+    """
+
+    def __init__(
+        self,
+        n_vars: int,
+        cardinality: Union[int, np.ndarray],
+        fitness_func: Callable,
+        pop_size: int = 100,
+        n_gen: int = 50,
+        selection_ratio: float = 0.5,
+        elitism: bool = True,
+        max_clique_size: int = 5,
+        alpha: float = 1.0,
+        threshold: float = 0.05,
+        correction: str = "fdr_bh",
+        random_seed: Optional[int] = None,
+    ):
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnAffinitySparseNMI(
+            max_clique_size=max_clique_size, alpha=alpha,
+            threshold=threshold, correction=correction,
+        )
+        sampler = SampleFDA(n_samples=pop_size)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
+# AffEDAOpt (optimised AffEDA — all paper algorithms + performance)
+# ---------------------------------------------------------------------------
+
+class AffEDAOpt(_BaseEDA):
+    """
+    Optimised AffEDA with all paper algorithms and performance improvements.
+
+    Adds connected-component pre-processing, partitioning improvement,
+    adaptive delta, damping escalation, custom numpy AP, and MI caching.
+
+    Parameters
+    ----------
+    n_vars, cardinality, fitness_func, pop_size, n_gen, selection_ratio,
+    elitism, random_seed : see AffEDA.
+    max_clique_size : int
+        Maximum clique size.  0 = adaptive (paper formula).
+    alpha : float
+        Laplace smoothing pseudo-count.
+    pi_max_iter : int
+        Partitioning improvement iterations (paper Algorithm 3).
+    use_numpy_ap : bool
+        Use custom numpy AP instead of sklearn (faster).
+    damping_escalation : bool
+        Escalate damping on AP non-convergence (paper Algorithm 4).
+    mi_cache_tol : float
+        Skip MI recomputation when Frobenius change < tol (0 = disabled).
+    """
+
+    def __init__(
+        self,
+        n_vars: int,
+        cardinality: Union[int, np.ndarray],
+        fitness_func: Callable,
+        pop_size: int = 100,
+        n_gen: int = 50,
+        selection_ratio: float = 0.5,
+        elitism: bool = True,
+        max_clique_size: int = 0,
+        alpha: float = 1.0,
+        pi_max_iter: int = 3,
+        use_numpy_ap: bool = True,
+        damping_escalation: bool = True,
+        mi_cache_tol: float = 0.0,
+        random_seed: Optional[int] = None,
+    ):
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnAffinityFactorizationOpt(
+            max_clique_size=max_clique_size, alpha=alpha,
+            pi_max_iter=pi_max_iter, use_numpy_ap=use_numpy_ap,
+            damping_escalation=damping_escalation,
+            mi_cache_tol=mi_cache_tol,
         )
         sampler = SampleFDA(n_samples=pop_size)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
@@ -1338,11 +2112,28 @@ class MNFDA(_BaseEDA):
         Multiple-testing correction for the sparse graph: ``"fdr_bh"`` (default),
         ``"holm"``, ``"bonferroni"`` or ``"none"``.
     max_neighborhood : int or None
-        Per-variable cap on the strongest-MI significant neighbours (default 6).
+        Per-variable cap ``k`` on the strongest-MI significant neighbours
+        (default 6).
+    order : int
+        Order of the interactions used to constrain the parent set (default 0).
+        ``0`` keeps the ``k`` strongest-MI neighbours; ``1`` adds a PC-style
+        order-1 conditional-independence pruning over the ``2k`` strongest-MI
+        candidates (cached across variables).  See
+        :class:`~pateda.learning.mnfda.LearnMNFDA`.
+    edge_test : bool
+        If True (default) filter edges by the significance test first; if False,
+        skip the test and keep the ``k`` (order 0) or ``2k``-then-CI (order 1)
+        highest-MI partners per variable regardless of MI magnitude.
     use_ess : bool
         If True, use the effective sample size of the (weighted) selection in the
         chi-square statistic, which prevents concentrated weights (e.g. Boltzmann
         selection) from densifying the graph.  Default False.
+    local_opt : LocalOptMethod or None
+        Optional local-search component applied to the whole population each
+        generation (e.g. a bounded hill climber to concentrate the population and
+        strengthen the dependency signal).  ``None`` (default) disables it.
+    local_opt_params : dict or None
+        Extra parameters forwarded to ``local_opt.optimize`` each generation.
     """
 
     def __init__(
@@ -1357,23 +2148,30 @@ class MNFDA(_BaseEDA):
         max_clique_size: int = 5,
         correction: str = "fdr_bh",
         max_neighborhood: Optional[int] = 6,
+        order: int = 0,
+        edge_test: bool = True,
         use_ess: bool = False,
         alpha: float = 1.0,
         limit_table_size: bool = True,
         random_seed: Optional[int] = None,
         threshold_formula=None,
         use_permutation_null: bool = False,
+        local_opt=None,
+        local_opt_params=None,
     ):
         card = _to_cardinality(cardinality, n_vars)
         learner = LearnMNFDA(
             max_clique_size=max_clique_size, correction=correction,
-            max_neighborhood=max_neighborhood, use_ess=use_ess, alpha=alpha,
+            max_neighborhood=max_neighborhood, order=order, edge_test=edge_test,
+            use_ess=use_ess, alpha=alpha,
             limit_table_size=limit_table_size,
             return_factorized=True, random_state=random_seed,
             threshold_formula=threshold_formula,
             use_permutation_null=use_permutation_null)
         sampler = SampleFDA(n_samples=pop_size)
-        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        components = _make_components(learner, sampler, pop_size, selection_ratio,
+                                     n_gen, elitism, local_opt=local_opt,
+                                     local_opt_params=local_opt_params)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
         super().__init__(eda)
 
@@ -1497,21 +2295,28 @@ class MNFDAP(_BaseEDA):
         max_clique_size: int = 5,
         correction: str = "fdr_bh",
         max_neighborhood: Optional[int] = 6,
+        order: int = 0,
+        edge_test: bool = True,
         use_ess: bool = False,
         alpha: float = 1.0,
         limit_table_size: bool = True,
         random_seed: Optional[int] = None,
         threshold_formula=None,
+        local_opt=None,
+        local_opt_params=None,
     ):
         card = _to_cardinality(cardinality, n_vars)
         learner = LearnMNFDA(
             max_clique_size=max_clique_size, correction=correction,
-            max_neighborhood=max_neighborhood, use_ess=use_ess, alpha=alpha,
+            max_neighborhood=max_neighborhood, order=order, edge_test=edge_test,
+            use_ess=use_ess, alpha=alpha,
             limit_table_size=limit_table_size,
             return_factorized=True, random_state=random_seed,
             threshold_formula=threshold_formula)
         sampler = SampleFDAWithMPC(n_samples=pop_size)
-        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        components = _make_components(learner, sampler, pop_size, selection_ratio,
+                                     n_gen, elitism, local_opt=local_opt,
+                                     local_opt_params=local_opt_params)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
         super().__init__(eda)
 
@@ -1571,6 +2376,13 @@ class MNFDAGR(_BaseEDA):
     ----------
     n_vars, cardinality, fitness_func, pop_size, n_gen, selection_ratio,
     elitism, max_clique_size, random_seed : see MNFDA.
+    gibbs_IT : int
+        Iteration factor; Gibbs runs ``IT * n * ln(n)`` sweeps (default 2).
+    gibbs_iterations : int or None
+        Fixed number of Gibbs sweeps, overriding the auto schedule.
+    gibbs_max_iterations : int or None
+        Hard cap on the auto ``IT * n * ln(n)`` schedule — bounds the
+        per-generation Gibbs cost at large n without fixing a constant count.
     """
 
     def __init__(
@@ -1584,6 +2396,9 @@ class MNFDAGR(_BaseEDA):
         elitism: bool = True,
         max_clique_size: int = 3,
         interaction_matrix: Optional[np.ndarray] = None,
+        gibbs_IT: int = 2,
+        gibbs_iterations: Optional[int] = None,
+        gibbs_max_iterations: Optional[int] = None,
         random_seed: Optional[int] = None,
     ):
         card = _to_cardinality(cardinality, n_vars)
@@ -1597,7 +2412,14 @@ class MNFDAGR(_BaseEDA):
             max_clique_size=max_clique_size,
             return_factorized=False,
         )
-        sampler = SampleGibbs(n_samples=pop_size, IT=2)
+        # Gibbs cost grows as IT*n*ln(n); ``gibbs_max_iterations`` caps that
+        # schedule (or set ``gibbs_iterations`` for a fixed count) to bound the
+        # per-generation sampling time at large n.
+        sampler = SampleGibbs(
+            n_samples=pop_size, IT=gibbs_IT,
+            n_iterations=gibbs_iterations,
+            max_iterations=gibbs_max_iterations,
+        )
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
         super().__init__(eda)
@@ -1934,8 +2756,20 @@ class CFDA(_BaseEDA):
     """
     Constrained Factorized Distribution Algorithm (CFDA).
 
-    Binary EDA that enforces a fixed unitation constraint while using a
-    tree-structured factorized model.
+    Binary EDA that enforces a fixed unitation constraint (exactly ``n_ones``
+    ones, sample-and-repair) on top of a factorized model.
+
+    The factorization is selected with ``structure`` / ``cliques``:
+
+    * ``structure="univariate"`` (default, historical behaviour): independent
+      marginals, i.e. the model part is equivalent to CUMDA.  NOTE: earlier
+      documentation described this class as "tree-structured"; it was not.
+    * ``structure="tree"``: a Chow-Liu tree is learned every generation
+      (:class:`LearnTreeModel`) and sampled with the unitation-constrained
+      CFDA sampler.
+    * ``cliques=<array>``: a fixed MATEDA clique structure (e.g. from
+      :func:`create_overlapping_windows_cliques` for sequence-ordered
+      variables).  It takes precedence over ``structure``.
 
     Parameters
     ----------
@@ -1947,6 +2781,8 @@ class CFDA(_BaseEDA):
         Fitness function (higher is better).
     n_ones : int
         Exact number of ones required in each solution.
+    structure : {"univariate", "tree"}, default "univariate"
+    cliques : np.ndarray or None, default None
     pop_size, n_gen, selection_ratio, elitism, random_seed : see UMDA.
     """
 
@@ -1961,9 +2797,16 @@ class CFDA(_BaseEDA):
         selection_ratio: float = 0.5,
         elitism: bool = True,
         random_seed: Optional[int] = None,
+        structure: str = "univariate",
+        cliques: Optional[np.ndarray] = None,
     ):
         card = _to_cardinality(cardinality, n_vars)
-        learner = LearnCFDA()
+        if structure not in ("univariate", "tree"):
+            raise ValueError("structure must be 'univariate' or 'tree'")
+        if cliques is None and structure == "tree":
+            learner = LearnTreeModel()
+        else:
+            learner = LearnCFDA(cliques=cliques)
         sampler = SampleCFDA(n_samples=pop_size, n_ones=n_ones)
         components = EDAComponents(
             seeding=SeedingUnitationConstraint(),

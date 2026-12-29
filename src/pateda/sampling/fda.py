@@ -104,6 +104,7 @@ from pateda.learning.utils.conversions import (
     num_convert_card,
 )
 from pateda.sampling.utils import stochastic_universal_sampling
+from pateda._accelerated import has_c_fda_sampling, c_fda_sampling
 
 
 class SampleFDA(SamplingMethod):
@@ -160,6 +161,29 @@ class SampleFDA(SamplingMethod):
         cliques = model.structure
         tables = model.parameters
 
+        if isinstance(cliques, (list, tuple)):
+            max_cols = max(len(row) for row in cliques)
+            cliques_arr = np.zeros((len(cliques), max_cols), dtype=np.int64)
+            for idx, row in enumerate(cliques):
+                cliques_arr[idx, :len(row)] = row
+        elif isinstance(cliques, np.ndarray) and cliques.ndim == 2:
+            cliques_arr = np.ascontiguousarray(cliques, dtype=np.int64)
+        else:
+            cliques_arr = np.asarray(cliques, dtype=np.int64)
+
+        # Fast path via compiled Cython extension
+        if has_c_fda_sampling() and cliques_arr is not None:
+            try:
+                seed = int(rng.integers(0, 2**63 - 1)) if rng is not None else 42
+                card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
+                return c_fda_sampling.c_fda_sample(
+                    int(n_samples), int(n_vars), cliques_arr, list(tables), card_arr, seed
+                )
+            except Exception:
+                # Graceful fallback to reference loop
+                pass
+
+        cliques = cliques_arr
         n_cliques = cliques.shape[0]
 
         # Initialize population with -1 (unassigned)

@@ -10,6 +10,16 @@ import numpy as np
 from pateda.core.components import SamplingMethod
 from pateda.core.models import Model, BayesianNetworkModel
 
+try:
+    from bayes_nets._native import HAVE_NATIVE as _BN_HAVE_NATIVE
+    if _BN_HAVE_NATIVE:
+        from bayes_nets._native import ancestral_sample as _bn_ancestral_sample
+    else:
+        _bn_ancestral_sample = None
+except ImportError:
+    _BN_HAVE_NATIVE = False
+    _bn_ancestral_sample = None
+
 
 class SampleBayesianNetwork(SamplingMethod):
     """
@@ -39,28 +49,30 @@ class SampleBayesianNetwork(SamplingMethod):
             Array of variable indices in topological order
         """
         n_vars = adjacency.shape[0]
-        in_degree = np.sum(adjacency, axis=0)  # Number of parents for each variable
+        in_degree = np.sum(adjacency > 0, axis=0, dtype=int)
 
-        # Find variables with no parents
-        queue = list(np.where(in_degree == 0)[0])
-        order = []
+        order = np.empty(n_vars, dtype=int)
+        head = 0
+        tail = 0
+        zero_in = np.nonzero(in_degree == 0)[0]
+        for z in zero_in:
+            order[tail] = z
+            tail += 1
 
-        while queue:
-            # Get variable with no remaining parents
-            var = queue.pop(0)
-            order.append(var)
+        while head < tail:
+            var = order[head]
+            head += 1
+            children = np.nonzero(adjacency[var] > 0)[0]
+            for child in children:
+                in_degree[child] -= 1
+                if in_degree[child] == 0:
+                    order[tail] = child
+                    tail += 1
 
-            # Remove edges from this variable
-            for child in range(n_vars):
-                if adjacency[var, child] > 0:
-                    in_degree[child] -= 1
-                    if in_degree[child] == 0:
-                        queue.append(child)
-
-        if len(order) != n_vars:
+        if tail != n_vars:
             raise ValueError("Graph contains cycles - not a valid DAG")
 
-        return np.array(order)
+        return order
 
     def sample(
         self,
@@ -94,45 +106,50 @@ class SampleBayesianNetwork(SamplingMethod):
         if not isinstance(model, BayesianNetworkModel):
             raise TypeError(f"Expected BayesianNetworkModel, got {type(model)}")
 
-        # Get parameters
         n_samples = params.get("n_samples", self.n_samples)
         adjacency = model.structure
         cpds = model.parameters
+        cardinality = np.asarray(cardinality, dtype=int)
 
-        # Get topological ordering
-        order = self._topological_sort(adjacency)
+        order = (
+            model.metadata.get("topological_order")
+            if hasattr(model, "metadata") and isinstance(model.metadata, dict)
+            else None
+        )
+        if order is None:
+            order = self._topological_sort(adjacency)
 
-        # Initialize population
+        if _bn_ancestral_sample is not None:
+            parents_list = [list(cpds[v]["parents"]) for v in range(n_vars)]
+            cpd_tables = []
+            for v in range(n_vars):
+                cpd = np.asarray(cpds[v]["cpd"], dtype=np.float64)
+                if cpd.ndim == 1:
+                    cpd = cpd.reshape(1, -1)
+                cpd_tables.append(cpd)
+            return _bn_ancestral_sample(
+                order, parents_list, cpd_tables, cardinality, n_samples, rng)
+
         new_pop = np.zeros((n_samples, n_vars), dtype=int)
-
-        # Sample in topological order
         for var in order:
             var_info = cpds[var]
             parents = var_info["parents"]
-            cpd = var_info["cpd"]
+            cpd = np.asarray(var_info["cpd"], dtype=float)
             k = int(cardinality[var])
 
             if len(parents) == 0:
-                # No parents: sample from marginal distribution
-                # cpd is 1D array of probabilities
-                for i in range(n_samples):
-                    new_pop[i, var] = rng.choice(k, p=cpd)
-
+                p = cpd.ravel()
+                new_pop[:, var] = rng.choice(k, size=n_samples, p=p)
             else:
-                # Has parents: sample from conditional distribution
                 parent_card = [int(cardinality[p]) for p in parents]
-
-                for i in range(n_samples):
-                    # Get parent configuration for this sample
-                    config = 0
-                    mult = 1
-                    for j, p in enumerate(parents):
-                        config += int(new_pop[i, p]) * mult
-                        mult *= parent_card[j]
-
-                    # Sample from P(var | parent_config)
-                    probs = cpd[config, :]
-                    new_pop[i, var] = rng.choice(k, p=probs)
+                if cpd.ndim == 1:
+                    cpd = cpd.reshape(1, -1)
+                mult = np.cumprod([1] + parent_card[:-1])
+                config = (new_pop[:, parents] * mult).sum(axis=1).astype(int)
+                probs = cpd[config]
+                cdf = np.cumsum(probs, axis=1)
+                u = rng.random(n_samples)[:, None]
+                new_pop[:, var] = (u < cdf).argmax(axis=1)
 
         return new_pop
 
@@ -171,7 +188,13 @@ class SampleLocalStructureBN(SampleBayesianNetwork):
         n_samples = params.get("n_samples", self.n_samples)
         cardinality = np.asarray(cardinality, dtype=int)
         cpds = model.parameters
-        order = self._topological_sort(model.structure)
+        order = (
+            model.metadata.get("topological_order")
+            if hasattr(model, "metadata") and isinstance(model.metadata, dict)
+            else None
+        )
+        if order is None:
+            order = self._topological_sort(model.structure)
         new_pop = np.zeros((n_samples, n_vars), dtype=int)
 
         for var in order:

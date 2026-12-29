@@ -21,6 +21,12 @@ References
 from typing import Callable
 import numpy as np
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 def onemax_prime(vector: np.ndarray) -> float:
     """
@@ -34,6 +40,10 @@ def onemax_prime(vector: np.ndarray) -> float:
     """
     if vector.ndim == 2:
         vector = vector.flatten()
+
+    if has_c_problems():
+        v_c = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_onemax_prime_single(v_c))
 
     u = int(np.sum(vector))
     if u == 0:
@@ -58,11 +68,16 @@ def create_onemax_prime_objective_function() -> Callable:
             return np.array([onemax_prime(population)])
 
         pop_size = population.shape[0]
-        u = np.sum(population, axis=1)
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_onemax_prime_population(pop_c, out)
+            return out
 
+        u = np.sum(population, axis=1)
         fitness = u.astype(float)
         fitness[u == 0] = 1.5
-
         return fitness
 
+    objective.evaluate_population = objective
     return objective

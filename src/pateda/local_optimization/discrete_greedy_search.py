@@ -9,6 +9,7 @@ from typing import Any, Callable, Tuple
 import numpy as np
 
 from pateda.core.components import LocalOptMethod
+from pateda._accelerated import has_c_local_search, c_local_search
 
 
 class DiscreteGreedySearch(LocalOptMethod):
@@ -107,6 +108,28 @@ class DiscreteGreedySearch(LocalOptMethod):
             # If continuous format (2, n_vars), just use as is
             # This shouldn't happen for discrete but handle gracefully
             cardinality = cardinality[1, :] - cardinality[0, :]
+
+        is_2d = (fitness.ndim == 2)
+        fit_1d = fitness[:, 0] if is_2d else fitness
+
+        if has_c_local_search():
+            card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
+            pop_arr = np.ascontiguousarray(population, dtype=np.int64)
+            fit_arr = np.ascontiguousarray(fit_1d, dtype=np.float64)
+            seed = params.get('seed', None)
+            res_pop, res_fit = c_local_search.c_discrete_greedy_search(
+                pop_arr,
+                fit_arr,
+                fitness_func,
+                card_arr,
+                trials=trials,
+                num_flips=num_flips,
+                tolerance=tolerance,
+                seed=seed,
+            )
+            if is_2d:
+                res_fit = res_fit.reshape(-1, 1)
+            return res_pop, res_fit
 
         new_pop = population.copy()
         new_fitness = fitness.copy()

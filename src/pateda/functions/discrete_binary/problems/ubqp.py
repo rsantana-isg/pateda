@@ -10,6 +10,10 @@ from typing import List, Tuple, Optional
 from pathlib import Path
 
 
+from collections import defaultdict
+from pateda._accelerated import has_c_problems, c_problems
+
+
 UBQP_BENCHMARK_KNOWN_OPTIMA = {
     "bqp100": 3955,
 }
@@ -41,6 +45,7 @@ class UBQPInstance:
         self.n_objectives = n_objectives
         # Each objective stores interactions as list of (i, j, weight) tuples
         self.objectives = [[] for _ in range(n_objectives)]
+        self._c_data = None
 
     def add_interaction(self, obj_idx: int, i: int, j: int, weight: float):
         """
@@ -58,6 +63,52 @@ class UBQPInstance:
             Interaction weight
         """
         self.objectives[obj_idx].append((i, j, weight))
+        self._c_data = None
+
+    def _ensure_c_data(self):
+        """Build and cache contiguous C arrays and CSR adjacency representation."""
+        if self._c_data is not None:
+            return
+
+        c_data = []
+        for obj_idx in range(self.n_objectives):
+            interactions = self.objectives[obj_idx]
+            edge_i = np.array([u - 1 for u, v, w in interactions], dtype=np.int64)
+            edge_j = np.array([v - 1 for u, v, w in interactions], dtype=np.int64)
+            weights = np.array([w for u, v, w in interactions], dtype=np.float64)
+
+            diag = np.zeros(self.n_vars, dtype=np.float64)
+            adj = [defaultdict(float) for _ in range(self.n_vars)]
+
+            for u, v, w in interactions:
+                u_0, v_0 = u - 1, v - 1
+                if u_0 == v_0:
+                    diag[u_0] += w
+                else:
+                    adj[u_0][v_0] += w
+                    adj[v_0][u_0] += w
+
+            adj_offsets = np.zeros(self.n_vars, dtype=np.int64)
+            adj_degrees = np.zeros(self.n_vars, dtype=np.int64)
+            neigh_list = []
+            w_list = []
+
+            for k in range(self.n_vars):
+                adj_offsets[k] = len(neigh_list)
+                adj_degrees[k] = len(adj[k])
+                for neigh, w in sorted(adj[k].items()):
+                    neigh_list.append(neigh)
+                    w_list.append(w)
+
+            adj_neighbors = np.array(neigh_list, dtype=np.int64)
+            adj_weights = np.array(w_list, dtype=np.float64)
+
+            c_data.append((
+                edge_i, edge_j, weights,
+                diag, adj_offsets, adj_degrees, adj_neighbors, adj_weights
+            ))
+
+        self._c_data = c_data
 
     def evaluate(self, solution: np.ndarray) -> np.ndarray:
         """
@@ -73,10 +124,66 @@ class UBQPInstance:
         np.ndarray
             Objective values (single value or vector for each solution)
         """
+        if has_c_problems():
+            self._ensure_c_data()
+            sol_arr = np.ascontiguousarray(solution, dtype=np.int64)
+            if sol_arr.ndim == 1:
+                results = np.zeros(self.n_objectives, dtype=np.float64)
+                for obj_idx in range(self.n_objectives):
+                    edge_i, edge_j, weights = self._c_data[obj_idx][:3]
+                    results[obj_idx] = c_problems.c_evaluate_ubqp_single(
+                        sol_arr, edge_i, edge_j, weights
+                    )
+                return results
+            else:
+                pop_size = sol_arr.shape[0]
+                results = np.zeros((pop_size, self.n_objectives), dtype=np.float64)
+                for obj_idx in range(self.n_objectives):
+                    edge_i, edge_j, weights = self._c_data[obj_idx][:3]
+                    c_problems.c_evaluate_ubqp_population(
+                        sol_arr, edge_i, edge_j, weights, results[:, obj_idx]
+                    )
+                return results
+
+        # Reference Python fallback
         if solution.ndim == 1:
             return self._evaluate_single(solution)
         else:
             return np.array([self._evaluate_single(sol) for sol in solution])
+
+    def delta_evaluate(self, solution: np.ndarray, k: int, obj_idx: int = 0) -> float:
+        """
+        Compute fitness change Delta f when flipping bit k (0 <= k < n_vars).
+
+        Parameters
+        ----------
+        solution : np.ndarray
+            Binary vector (n_vars,)
+        k : int
+            0-based index of variable to flip
+        obj_idx : int
+            Objective index (default: 0)
+
+        Returns
+        -------
+        float
+            Change in fitness (f_new - f_old)
+        """
+        if has_c_problems():
+            self._ensure_c_data()
+            sol_arr = np.ascontiguousarray(solution, dtype=np.int64)
+            (
+                _, _, _,
+                diag, adj_offsets, adj_degrees, adj_neighbors, adj_weights
+            ) = self._c_data[obj_idx]
+            return float(c_problems.c_ubqp_delta(
+                sol_arr, k, diag[k], adj_offsets, adj_degrees, adj_neighbors, adj_weights
+            ))
+
+        # Fallback
+        sol_flipped = solution.copy()
+        sol_flipped[k] = 1 - sol_flipped[k]
+        return float(self.evaluate(sol_flipped)[obj_idx] - self.evaluate(solution)[obj_idx])
 
     def _evaluate_single(self, solution: np.ndarray) -> np.ndarray:
         """

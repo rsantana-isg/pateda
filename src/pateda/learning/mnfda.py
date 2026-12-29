@@ -41,6 +41,7 @@ from pateda.learning.utils.mnfda_fast import (
     compute_mi_matrix_fast,
     corrected_adjacency,
     bound_neighborhood,
+    ci_bounded_neighborhood,
     effective_sample_size,
     build_per_variable_cliques,
     remove_subsumed_cliques,
@@ -68,9 +69,25 @@ class LearnMNFDA(LearningMethod):
             after the multiple-testing correction (default 0.05).
         correction: Multiple-testing correction over the ``n(n-1)/2`` tests:
             ``"fdr_bh"`` (default), ``"holm"``, ``"bonferroni"`` or ``"none"``.
-        max_neighborhood: Per-variable cap on the number of highest-MI
+        max_neighborhood: Per-variable cap ``k`` on the number of highest-MI
             significant neighbours kept before clique construction (default 6);
             ``None`` disables the cap.
+        order: Order of the interactions used to constrain the parent set from
+            the pairwise MI (default 0).  ``0`` keeps, per variable, the ``k``
+            strongest-MI significant neighbours (current behaviour).  ``1``
+            applies a PC-style, order-1 conditional-independence pruning: among
+            the ``2k`` strongest-MI neighbours, a candidate ``q`` is kept only if
+            it is not conditionally independent of the variable given an
+            already-selected parent (``X_i ⊥ X_q | X_s``), removing spurious
+            edges that pairwise MI alone cannot (e.g. higher-order trap
+            deception).  Conditional-independence tests are cached and reused
+            across variables (symmetric key).
+        edge_test: If True (default), edges are filtered by the multiple-testing-
+            corrected chi-square/G significance test before the neighbourhood is
+            bounded.  If False, the significance test is skipped entirely and the
+            model simply keeps the ``k`` highest-MI partners per variable (order
+            0) or the ``2k`` highest-MI partners then the order-1 CI filter (order
+            1), whatever the MI magnitudes -- the "keep-k-highest-MI" variant.
         prior: Whether to use Laplace prior smoothing (default True).
         use_ess: If True, use the effective sample size of the weights in the
             chi-square statistic (``chi2 = 2 * ESS * MI * ln2``) instead of the
@@ -87,6 +104,8 @@ class LearnMNFDA(LearningMethod):
         threshold: float = 0.05,
         correction: str = "fdr_bh",
         max_neighborhood: Optional[int] = 6,
+        order: int = 0,
+        edge_test: bool = True,
         prior: bool = True,
         alpha: float = 1.0,
         use_ess: bool = False,
@@ -112,6 +131,14 @@ class LearnMNFDA(LearningMethod):
         from pateda.learning.utils.threshold_formula import as_threshold_formula
         self.threshold_formula = as_threshold_formula(threshold_formula)
         self.max_neighborhood = max_neighborhood
+        self.order = int(order)
+        if self.order not in (0, 1):
+            raise ValueError(f"order must be 0 or 1, got {order}")
+        # When False, skip the chi-square/G significance test and instead keep,
+        # per variable, simply the ``k`` highest-MI partners (order 0) or the
+        # ``2k`` highest-MI partners followed by the order-1 CI filter (order 1),
+        # regardless of the actual MI magnitudes.
+        self.edge_test = bool(edge_test)
         self.prior = bool(prior)
         self.alpha = float(alpha)
         self.use_ess = bool(use_ess)
@@ -140,7 +167,7 @@ class LearnMNFDA(LearningMethod):
         # Optional empirical permutation null (better calibrated for skewed
         # marginals near convergence than the asymptotic chi-square).
         pvals_override = None
-        if self.use_permutation_null:
+        if self.use_permutation_null and self.edge_test:
             from pateda.learning.utils.mnfda_fast import (
                 permutation_null_mi, permutation_pvalues)
             mi_null = permutation_null_mi(population, cardinality, weights,
@@ -166,12 +193,33 @@ class LearnMNFDA(LearningMethod):
             n_eff = effective_sample_size(weights, n_samples)
         else:
             n_eff = n_samples
-        adjacency = corrected_adjacency(
-            mi_matrix, n_eff, self.threshold, self.correction,
-            cardinality=cardinality,
-            alpha_fn=self.threshold_formula, n_vars=n_vars, pop_size=n_samples,
-            pvals_override=pvals_override)
-        adjacency = bound_neighborhood(adjacency, mi_matrix, self.max_neighborhood)
+        if self.edge_test:
+            adjacency = corrected_adjacency(
+                mi_matrix, n_eff, self.threshold, self.correction,
+                cardinality=cardinality,
+                alpha_fn=self.threshold_formula, n_vars=n_vars, pop_size=n_samples,
+                pvals_override=pvals_override)
+        else:
+            # New variant: no significance test -- every pair is a candidate and
+            # the neighbourhood step below simply keeps the k (or 2k) highest-MI
+            # partners per variable.
+            adjacency = np.ones((n_vars, n_vars), dtype=int)
+            np.fill_diagonal(adjacency, 1)
+        # Constrain each variable's parent set from the pairwise MI.  Order 0
+        # keeps the k strongest-MI neighbours; order 1 additionally prunes by an
+        # order-1 conditional-independence (PC-style) test, with a shared cache so
+        # each symmetric test X_i ⊥ X_q | X_s is computed once per generation.
+        n_ci_tests = 0
+        if self.order == 0:
+            adjacency = bound_neighborhood(
+                adjacency, mi_matrix, self.max_neighborhood)
+        else:
+            ci_cache: dict = {}
+            adjacency = ci_bounded_neighborhood(
+                np.asarray(population, dtype=int), adjacency, mi_matrix,
+                cardinality, weights, self.max_neighborhood, n_eff,
+                self.threshold, cache=ci_cache)
+            n_ci_tests = len(ci_cache)
 
         # Step 3: per-variable cliques (no maximal-clique enumeration), bounding
         # the clique *table* size to n_samples on high-cardinality problems.
@@ -196,6 +244,9 @@ class LearnMNFDA(LearningMethod):
             "threshold": self.threshold,
             "correction": self.correction,
             "max_neighborhood": self.max_neighborhood,
+            "order": self.order,
+            "edge_test": self.edge_test,
+            "n_ci_tests": n_ci_tests,
             "use_ess": self.use_ess,
             "effective_n": n_eff,
             "limit_table_size": self.limit_table_size,

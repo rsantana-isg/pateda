@@ -443,3 +443,445 @@ class TestPartialSamplingInEDALoop:
         # Positions 0 and 1 must always be 1 and 0 respectively
         assert np.all(population[:, 0] == 1)
         assert np.all(population[:, 1] == 0)
+
+
+# ---------------------------------------------------------------------------
+# Tests for SampleBlockPartial and SamplePartialJT (Block/Clique Partial Sampling)
+# ---------------------------------------------------------------------------
+
+class TestSampleBlockPartialAndJT:
+    """Tests for SampleBlockPartial and SamplePartialJT."""
+
+    def test_k1_changes_at_most_one_variable_in_bn(self):
+        """When k=1 on a BN, exactly 1 family block is resampled so at most 1 variable changes."""
+        from pateda.sampling.partial import SamplePartialJT
+        from pateda.learning.bounded_bn import LearnBoundedBN
+
+        rng = np.random.default_rng(42)
+        n_vars = 12
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (50, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = LearnBoundedBN(method="k2_pen", k=3).learn(0, n_vars, card, pop, fit)
+
+        sampler = SamplePartialJT(n_samples=20, k=1, selection_ratio=0.5)
+        # Pass a single base individual
+        base_ind = pop[0:1]
+        new_pop = sampler.sample(n_vars, model, card, aux_pop=base_ind, rng=rng)
+
+        assert new_pop.shape == (20, n_vars)
+        # Every offspring was produced by modifying exactly 1 variable
+        diffs = np.sum(new_pop != base_ind, axis=1)
+        assert np.all(diffs <= 1)
+
+    def test_k_modes_accepted(self):
+        """Verify integer, float fraction, 'random', and 'half_random' modes."""
+        from pateda.sampling.partial import SampleBlockPartial
+        from pateda.learning.bounded_bn import LearnBoundedBN
+
+        rng = np.random.default_rng(10)
+        n_vars = 16
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (40, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = LearnBoundedBN(method="k2_pen", k=3).learn(0, n_vars, card, pop, fit)
+
+        for k_val in [1, 4, 0.25, "random", "half_random"]:
+            sampler = SampleBlockPartial(n_samples=15, k=k_val)
+            out = sampler.sample(n_vars, model, card, aux_pop=pop, aux_fitness=fit, rng=rng)
+            assert out.shape == (15, n_vars)
+            assert np.all((out == 0) | (out == 1))
+
+    def test_decision_tree_partial_sampling(self):
+        """Verify partial sampling works seamlessly with decision-tree CPDs."""
+        from pateda.sampling.partial import SamplePartialJT
+        from pateda.learning.bounded_bn import LearnBoundedBN
+
+        rng = np.random.default_rng(20)
+        n_vars = 10
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (50, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = LearnBoundedBN(method="dt", k=3, local_structure="dt").learn(0, n_vars, card, pop, fit)
+
+        sampler = SamplePartialJT(n_samples=25, k=2)
+        out = sampler.sample(n_vars, model, card, aux_pop=pop, aux_fitness=fit, rng=rng)
+        assert out.shape == (25, n_vars)
+
+    def test_factorized_model_block_partial_sampling(self):
+        """Verify SampleBlockPartial operates on FactorizedModel (MN-FDA)."""
+        from pateda.sampling.partial import SampleBlockPartial
+
+        rng = np.random.default_rng(30)
+        n_vars = 10
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (50, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = _learn_mnfda(pop, card)
+        sampler = SampleBlockPartial(n_samples=20, k=1)
+        out = sampler.sample(n_vars, model, card, aux_pop=pop, aux_fitness=fit, rng=rng)
+        assert out.shape == (20, n_vars)
+
+    def test_end_to_end_jt_eda_with_partial_sampling(self):
+        """Verify full EDA run using partial_sampling parameter in JT algorithms."""
+        from pateda.algorithms.discrete import JT_EBNA_K2, JT_A1_dt
+        from pateda.functions.discrete_binary.toy_functions.onemax import onemax
+
+        # Tabular JT algorithm with k=1 partial sampling
+        eda_tab = JT_EBNA_K2(
+            n_vars=15,
+            cardinality=2,
+            fitness_func=onemax,
+            pop_size=40,
+            n_gen=10,
+            k=3,
+            partial_sampling=1,
+            random_seed=42,
+        )
+        stats_tab, _ = eda_tab.run(verbose=False)
+        assert stats_tab.best_fitness_overall >= 10.0
+
+        # Decision-tree JT algorithm with 'random' partial sampling
+        eda_dt = JT_A1_dt(
+            n_vars=15,
+            cardinality=2,
+            fitness_func=onemax,
+            pop_size=40,
+            n_gen=10,
+            k=3,
+            partial_sampling="random",
+            random_seed=42,
+        )
+        stats_dt, _ = eda_dt.run(verbose=False)
+        assert stats_dt.best_fitness_overall >= 10.0
+
+
+# ---------------------------------------------------------------------------
+# Tests for SampleDifferentCliquePartial
+# ---------------------------------------------------------------------------
+
+class TestSampleDifferentCliquePartial:
+    """Tests for SampleDifferentCliquePartial."""
+
+    def test_different_clique_guaranteed_bn(self):
+        """When forbid_current=True on BN, the resampled individual is strictly different."""
+        from pateda.sampling.partial import SampleDifferentCliquePartial
+        from pateda.learning.bounded_bn import LearnBoundedBN
+
+        rng = np.random.default_rng(42)
+        n_vars = 12
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (50, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = LearnBoundedBN(method="k2_pen", k=3).learn(0, n_vars, card, pop, fit)
+        sampler = SampleDifferentCliquePartial(n_samples=50, k=1, forbid_current=True)
+        out = sampler.sample(n_vars, model, card, aux_pop=pop, rng=rng)
+
+        assert out.shape == pop.shape
+        # Every individual must differ from its base parent by at least 1 variable
+        diffs = np.sum(out != pop, axis=1)
+        assert np.all(diffs >= 1)
+
+    def test_different_clique_guaranteed_factorized(self):
+        """When forbid_current=True on FactorizedModel (MN-FDA), offspring differs from parent."""
+        from pateda.sampling.partial import SampleDifferentCliquePartial
+
+        rng = np.random.default_rng(43)
+        n_vars = 10
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (40, n_vars))
+
+        model = _learn_mnfda(pop, card)
+        sampler = SampleDifferentCliquePartial(n_samples=40, k=1, forbid_current=True)
+        out = sampler.sample(n_vars, model, card, aux_pop=pop, rng=rng)
+
+        assert out.shape == pop.shape
+        diffs = np.sum(out != pop, axis=1)
+        assert np.all(diffs >= 1)
+
+    def test_default_allows_all_clique_configurations(self):
+        """By default (forbid_current=False), all configurations can be sampled from model probabilities."""
+        from pateda.sampling.partial import SampleDifferentCliquePartial
+        from pateda.learning.bounded_bn import LearnBoundedBN
+
+        rng = np.random.default_rng(42)
+        n_vars = 12
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (50, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = LearnBoundedBN(method="k2_pen", k=3).learn(0, n_vars, card, pop, fit)
+        sampler = SampleDifferentCliquePartial(n_samples=50, k=1)  # forbid_current=False
+        out = sampler.sample(n_vars, model, card, aux_pop=pop, rng=rng)
+
+        assert out.shape == pop.shape
+        assert np.all((out == 0) | (out == 1))
+
+    def test_different_clique_k_modes(self):
+        """Test int, float, random, half_random on BN."""
+        from pateda.sampling.partial import SampleDifferentCliquePartial
+        from pateda.learning.bounded_bn import LearnBoundedBN
+
+        rng = np.random.default_rng(44)
+        n_vars = 12
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (30, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = LearnBoundedBN(method="k2_pen", k=3).learn(0, n_vars, card, pop, fit)
+
+        for k_val in [1, 3, 0.25, "random", "half_random"]:
+            sampler = SampleDifferentCliquePartial(n_samples=30, k=k_val, forbid_current=True)
+            out = sampler.sample(n_vars, model, card, aux_pop=pop, rng=rng)
+            assert out.shape == pop.shape
+            diffs = np.sum(out != pop, axis=1)
+            assert np.all(diffs >= 1)
+
+    def test_different_clique_multivalued(self):
+        """Test with non-binary variables (cardinality=4)."""
+        from pateda.sampling.partial import SampleDifferentCliquePartial
+        from pateda.learning.bounded_bn import LearnBoundedBN
+
+        rng = np.random.default_rng(45)
+        n_vars = 8
+        card = np.full(n_vars, 4, dtype=int)
+        pop = rng.integers(0, 4, (40, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = LearnBoundedBN(method="k2_pen", k=2).learn(0, n_vars, card, pop, fit)
+        sampler = SampleDifferentCliquePartial(n_samples=40, k=2, forbid_current=True)
+        out = sampler.sample(n_vars, model, card, aux_pop=pop, rng=rng)
+
+        assert out.shape == pop.shape
+        assert np.all((out >= 0) & (out < 4))
+        diffs = np.sum(out != pop, axis=1)
+        assert np.all(diffs >= 1)
+
+    def test_fallback_when_aux_pop_is_none(self):
+        """When aux_pop is None, falls back to full sampling."""
+        from pateda.sampling.partial import SampleDifferentCliquePartial
+        from pateda.learning.bounded_bn import LearnBoundedBN
+
+        rng = np.random.default_rng(46)
+        n_vars = 8
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (40, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = LearnBoundedBN(method="k2_pen", k=2).learn(0, n_vars, card, pop, fit)
+        sampler = SampleDifferentCliquePartial(n_samples=15, k=1)
+        out = sampler.sample(n_vars, model, card, aux_pop=None, rng=rng)
+        assert out.shape == (15, n_vars)
+        assert np.all((out == 0) | (out == 1))
+
+
+# ---------------------------------------------------------------------------
+# Tests for ParentOffspringReplacement
+# ---------------------------------------------------------------------------
+
+class TestParentOffspringReplacement:
+    """Tests for ParentOffspringReplacement (1-to-1 competition)."""
+
+    def test_one_to_one_strict_better_only(self):
+        """Offspring replaces parent only when fitness is strictly higher."""
+        from pateda.replacement.niching import ParentOffspringReplacement
+
+        old_pop = np.array([
+            [0, 0, 0],
+            [1, 1, 0],
+            [1, 1, 1],
+        ])
+        old_fit = np.array([0.0, 2.0, 3.0])
+
+        new_pop = np.array([
+            [0, 0, 1],  # fit = 1.0 > 0.0 -> REPLACES
+            [1, 0, 0],  # fit = 1.0 < 2.0 -> REJECTED
+            [1, 1, 1],  # fit = 3.0 == 3.0 -> REJECTED (strict)
+        ])
+        new_fit = np.array([1.0, 1.0, 3.0])
+
+        repl = ParentOffspringReplacement(allow_equal=False, window_size=1)
+        res_pop, res_fit = repl.replace(old_pop, old_fit, new_pop, new_fit)
+
+        expected_pop = np.array([
+            [0, 0, 1],  # replaced
+            [1, 1, 0],  # kept
+            [1, 1, 1],  # kept
+        ])
+        expected_fit = np.array([1.0, 2.0, 3.0])
+
+        np.testing.assert_array_equal(res_pop, expected_pop)
+        np.testing.assert_array_equal(res_fit, expected_fit)
+
+    def test_one_to_one_allow_equal(self):
+        """When allow_equal=True, ties are also accepted."""
+        from pateda.replacement.niching import ParentOffspringReplacement
+
+        old_pop = np.array([[0, 1], [1, 0]])
+        old_fit = np.array([1.0, 1.0])
+
+        new_pop = np.array([[1, 0], [0, 0]])
+        new_fit = np.array([1.0, 0.0])
+
+        repl = ParentOffspringReplacement(allow_equal=True, window_size=1)
+        res_pop, res_fit = repl.replace(old_pop, old_fit, new_pop, new_fit)
+
+        # First replaces due to equal fitness; second rejected because 0.0 < 1.0
+        np.testing.assert_array_equal(res_pop[0], new_pop[0])
+        np.testing.assert_array_equal(res_pop[1], old_pop[1])
+        np.testing.assert_array_equal(res_fit, [1.0, 1.0])
+
+    def test_restricted_tournament_window(self):
+        """When window_size > 1, competes against nearest in window."""
+        from pateda.replacement.niching import ParentOffspringReplacement
+
+        rng = np.random.default_rng(123)
+        n = 20
+        d = 10
+        old_pop = rng.integers(0, 2, (n, d))
+        old_fit = np.sum(old_pop, axis=1).astype(float)
+
+        new_pop = old_pop.copy()
+        new_pop[:, 0] = 1 - new_pop[:, 0]
+        new_fit = np.sum(new_pop, axis=1).astype(float)
+
+        repl = ParentOffspringReplacement(window_size=5)
+        res_pop, res_fit = repl.replace(old_pop, old_fit, new_pop, new_fit, rng=rng)
+
+        assert res_pop.shape == old_pop.shape
+        assert res_fit.shape == old_fit.shape
+        assert np.min(res_fit) >= np.min(old_fit)
+
+
+# ---------------------------------------------------------------------------
+# Integration tests: End-to-end EDA with different cliques + 1-to-1 replacement
+# ---------------------------------------------------------------------------
+
+class TestDifferentCliquePartialInEDA:
+    """Integration test of JT algorithms with different cliques partial sampling."""
+
+    def test_jt_ebna_k2_with_parent_offspring_replacement(self):
+        from pateda.algorithms.discrete import JT_EBNA_K2
+        from pateda.functions.discrete_binary.toy_functions.onemax import onemax
+
+        eda = JT_EBNA_K2(
+            n_vars=15,
+            cardinality=2,
+            fitness_func=onemax,
+            pop_size=40,
+            n_gen=10,
+            k=3,
+            partial_sampling=2,
+            different_cliques=True,
+            replacement="parent_offspring",
+            random_seed=42,
+        )
+        stats, _ = eda.run(verbose=False)
+        assert stats.best_fitness_overall >= 12.0
+
+
+# ---------------------------------------------------------------------------
+# Tests for Entropy-based Clique Selection (Proportional and Inversely Proportional)
+# ---------------------------------------------------------------------------
+
+class TestEntropyCliqueSelection:
+    """Tests for SampleEntropyCliquePartial and SampleInvEntropyCliquePartial."""
+
+    def test_normalized_entropy_calculation(self):
+        """Test that normalized entropy is in [0, 1] across different clique sizes."""
+        from pateda.sampling.partial import SampleDifferentCliquePartial
+
+        card = np.array([2, 2, 2, 2])
+        cliques = [[0], [0, 1], [0, 1, 2]]
+        # Uniform distributions
+        p0 = np.array([0.5, 0.5])
+        p1 = np.array([0.25, 0.25, 0.25, 0.25])
+        p2 = np.array([0.125] * 8)
+        probs = [p0, p1, p2]
+
+        p_sel = SampleDifferentCliquePartial._compute_clique_selection_probs(
+            cliques, probs, card, mode="entropy"
+        )
+        assert p_sel is not None
+        assert np.isclose(p_sel.sum(), 1.0)
+        # All uniform cliques of different sizes have normalized entropy 1.0 -> equal selection probability
+        np.testing.assert_allclose(p_sel, [1/3, 1/3, 1/3], atol=1e-3)
+
+    def test_proportional_vs_inverse_entropy_probabilities(self):
+        """Test that entropy-proportional favours high entropy and inverse favours low entropy."""
+        from pateda.sampling.partial import SampleDifferentCliquePartial
+
+        card = np.array([2, 2])
+        cliques = [[0], [1]]
+        # Clique 0 is uniform (high entropy: 1.0)
+        p0 = np.array([0.5, 0.5])
+        # Clique 1 is almost converged (low entropy: ~0.08)
+        p1 = np.array([0.99, 0.01])
+        probs = [p0, p1]
+
+        p_prop = SampleDifferentCliquePartial._compute_clique_selection_probs(
+            cliques, probs, card, mode="entropy"
+        )
+        p_inv = SampleDifferentCliquePartial._compute_clique_selection_probs(
+            cliques, probs, card, mode="inverse_entropy"
+        )
+
+        assert p_prop is not None and p_inv is not None
+        # Proportional: high-entropy clique 0 has higher probability
+        assert p_prop[0] > p_prop[1]
+        # Inversely proportional: low-entropy clique 1 has higher probability
+        assert p_inv[1] > p_inv[0]
+
+    def test_entropy_variants_sample_shape(self):
+        """Verify SampleEntropyCliquePartial and SampleInvEntropyCliquePartial produce valid samples."""
+        from pateda.sampling.partial import SampleEntropyCliquePartial, SampleInvEntropyCliquePartial
+        from pateda.learning.bounded_bn import LearnBoundedBN
+
+        rng = np.random.default_rng(42)
+        n_vars = 12
+        card = np.full(n_vars, 2, dtype=int)
+        pop = rng.integers(0, 2, (40, n_vars))
+        fit = np.sum(pop, axis=1).astype(float)
+
+        model = LearnBoundedBN(method="k2_pen", k=3).learn(0, n_vars, card, pop, fit)
+
+        sampler_ent = SampleEntropyCliquePartial(n_samples=40, k=2)
+        out_ent = sampler_ent.sample(n_vars, model, card, aux_pop=pop, rng=rng)
+        assert out_ent.shape == (40, n_vars)
+        assert np.all((out_ent == 0) | (out_ent == 1))
+
+        sampler_inv = SampleInvEntropyCliquePartial(n_samples=40, k=2)
+        out_inv = sampler_inv.sample(n_vars, model, card, aux_pop=pop, rng=rng)
+        assert out_inv.shape == (40, n_vars)
+        assert np.all((out_inv == 0) | (out_inv == 1))
+
+    def test_jt_eda_with_forbid_current_and_mpc(self):
+        """Verify JT EDA works with forbid_current=True and mpc=True under inverse entropy."""
+        from pateda.algorithms.discrete import JT_EBNA_K2, JT_A1_dt
+        from pateda.functions.discrete_binary.toy_functions.onemax import onemax
+
+        for alg_cls in [JT_EBNA_K2, JT_A1_dt]:
+            eda = alg_cls(
+                n_vars=15,
+                cardinality=2,
+                fitness_func=onemax,
+                pop_size=30,
+                n_gen=5,
+                k=3,
+                partial_sampling=2,
+                clique_selection="inverse_entropy",
+                forbid_current=True,
+                mpc=True,
+                replacement="parent_offspring",
+                random_seed=42,
+            )
+            stats, _ = eda.run(verbose=False)
+            assert stats.best_fitness_overall >= 10.0
+
+
+

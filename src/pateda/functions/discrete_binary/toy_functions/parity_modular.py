@@ -27,6 +27,12 @@ References
 from typing import Callable
 import numpy as np
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
 
 def parity_modular(
     vector: np.ndarray,
@@ -54,6 +60,10 @@ def parity_modular(
         raise ValueError(
             f"parity_modular with m={n_modules}, n={module_size} requires length {n_expected}, got {len(vector)}"
         )
+
+    if has_c_problems():
+        v_c = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_parity_modular_single(v_c, int(n_modules), int(module_size), float(p_weight)))
 
     within_module = 0.0
     type_counts = {}
@@ -100,11 +110,17 @@ def create_parity_modular_objective_function(
             return np.array([parity_modular(population, n_modules, module_size, p_weight)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size, dtype=float)
+        if has_c_problems():
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_parity_modular_population(pop_c, int(n_modules), int(module_size), float(p_weight), out)
+            return out
 
+        fitness = np.zeros(pop_size, dtype=float)
         for i in range(pop_size):
             fitness[i] = parity_modular(population[i], n_modules, module_size, p_weight)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

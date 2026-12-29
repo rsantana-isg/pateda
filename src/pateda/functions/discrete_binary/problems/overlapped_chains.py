@@ -26,6 +26,30 @@ References
 from typing import List, Tuple, Callable, Optional
 import numpy as np
 
+try:
+    from pateda._accelerated import has_c_problems, c_problems
+except ImportError:
+    has_c_problems = lambda: False
+    c_problems = None
+
+
+def _pack_chains_targets(chains: List[np.ndarray], targets: List[np.ndarray]):
+    n_chains = len(chains)
+    lengths = np.array([len(c) for c in chains], dtype=np.int64)
+    offsets = np.empty(n_chains, dtype=np.int64)
+    curr = 0
+    for idx, length in enumerate(lengths):
+        offsets[idx] = curr
+        curr += length
+    chain_vars = np.concatenate([np.asarray(c, dtype=np.int64) for c in chains])
+    targets_arr = np.concatenate([np.asarray(t, dtype=np.int64) for t in targets])
+    return (
+        np.ascontiguousarray(chain_vars, dtype=np.int64),
+        np.ascontiguousarray(targets_arr, dtype=np.int64),
+        np.ascontiguousarray(offsets, dtype=np.int64),
+        np.ascontiguousarray(lengths, dtype=np.int64)
+    )
+
 
 def evaluate_chain(vector: np.ndarray, chain: np.ndarray, target: np.ndarray) -> float:
     """
@@ -64,6 +88,13 @@ def overlapped_chains(
     """
     if vector.ndim == 2:
         vector = vector.flatten()
+
+    if has_c_problems() and chains:
+        c_vars, c_targets, c_offsets, c_lengths = _pack_chains_targets(chains, targets)
+        v_c = np.ascontiguousarray(vector, dtype=np.int64)
+        return float(c_problems.c_evaluate_overlapped_chains_single(
+            v_c, c_vars, c_targets, c_offsets, c_lengths
+        ))
 
     total_fitness = 0.0
     for chain, target in zip(chains, targets):
@@ -122,16 +153,27 @@ def create_overlapped_chains_objective_function(
     Returns:
         Objective function accepting 1D vector or 2D population array.
     """
+    c_packed = _pack_chains_targets(chains, targets) if (has_c_problems() and chains) else None
+
     def objective(population: np.ndarray) -> np.ndarray:
         if population.ndim == 1:
             return np.array([overlapped_chains(population, chains, targets)])
 
         pop_size = population.shape[0]
-        fitness = np.zeros(pop_size, dtype=float)
+        if c_packed is not None:
+            c_vars, c_targets, c_offsets, c_lengths = c_packed
+            pop_c = np.ascontiguousarray(population, dtype=np.int64)
+            out = np.empty(pop_size, dtype=np.float64)
+            c_problems.c_evaluate_overlapped_chains_population(
+                pop_c, c_vars, c_targets, c_offsets, c_lengths, out
+            )
+            return out
 
+        fitness = np.zeros(pop_size, dtype=float)
         for i in range(pop_size):
             fitness[i] = overlapped_chains(population[i], chains, targets)
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

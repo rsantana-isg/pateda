@@ -32,10 +32,13 @@ if [ -f "$OUTPUT_FILE" ]; then
     exit 0
 fi
 
-echo "Executing: bnd -exec python3 scripts/run_weighted_pbo_eda.py $1 $2 $3 $4 $5 $6 $7 $8 $9 > $OUTPUT_FILE"
-
-# Execute the experiment
-bnd -exec python3 scripts/run_weighted_pbo_eda.py $1 $2 $3 $4 $5 $6 $7 $8 $9 > "$OUTPUT_FILE"
+if command -v bnd &> /dev/null; then
+    echo "Executing: bnd run --cpu python scripts/run_weighted_pbo_eda.py $1 $2 $3 $4 $5 $6 $7 $8 $9 > $OUTPUT_FILE"
+    bnd run --cpu python scripts/run_weighted_pbo_eda.py $1 $2 $3 $4 $5 $6 $7 $8 $9 > "$OUTPUT_FILE"
+else
+    echo "Executing: python3 scripts/run_weighted_pbo_eda.py $1 $2 $3 $4 $5 $6 $7 $8 $9 > $OUTPUT_FILE"
+    python3 scripts/run_weighted_pbo_eda.py $1 $2 $3 $4 $5 $6 $7 $8 $9 > "$OUTPUT_FILE"
+fi
 
 # Example usage:
 # sbatch slurm/slurm_weighted_pbo.sh 1 5 EBNA RTS 19 100 200 50 0.5

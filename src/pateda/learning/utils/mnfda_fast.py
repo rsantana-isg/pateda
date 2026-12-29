@@ -118,6 +118,24 @@ def compute_mi_matrix_fast(population, cardinality, weights=None):
     ``mutual_information.compute_mutual_information_matrix`` (proposal B).
     """
     card = np.asarray(cardinality).astype(int)
+    if card.min() == card.max() and population.shape[0] > 1500:
+        return _mi_matrix_homogeneous(population, int(card[0]), weights)
+
+    from pateda._accelerated import has_c_mutual_info, c_mutual_info
+    if has_c_mutual_info():
+        N = population.shape[0]
+        if weights is None:
+            w_norm = np.full(N, 1.0 / N, dtype=np.float64)
+        else:
+            w = np.asarray(weights, dtype=np.float64)
+            w_sum = float(w.sum())
+            if w_sum <= 0:
+                return np.zeros((population.shape[1], population.shape[1]), dtype=np.float64)
+            w_norm = np.ascontiguousarray(w / w_sum, dtype=np.float64)
+        pop_arr = np.ascontiguousarray(population, dtype=np.int64)
+        card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
+        return c_mutual_info.c_compute_mutual_information_matrix(pop_arr, card_arr, w_norm)
+
     if card.min() == card.max():
         return _mi_matrix_homogeneous(population, int(card[0]), weights)
     return _mi_matrix_hetero(population, card, weights)
@@ -366,6 +384,134 @@ def bound_neighborhood(adjacency, mi_matrix, max_neighborhood):
         else:
             top = nbrs
         kept[v, top] = 1
+    sym = ((kept + kept.T) > 0).astype(int)
+    np.fill_diagonal(sym, 1)
+    return sym
+
+
+# ---------------------------------------------------------------------------
+# Order-1 (PC-style) neighbourhood: conditional-independence pruning
+# ---------------------------------------------------------------------------
+def _weighted_triple_counts(xi, xq, xs, ci, cq, cs, weights):
+    """Weighted 3-way contingency counts ``N[a, b, c]`` for variables
+    ``(i, q, s)`` via a single mixed-radix ``bincount`` (no Python per-sample
+    loop)."""
+    idx = (xi.astype(np.int64) * cq + xq.astype(np.int64)) * cs + xs.astype(np.int64)
+    size = ci * cq * cs
+    if weights is None:
+        counts = np.bincount(idx, minlength=size).astype(float)
+    else:
+        counts = np.bincount(idx, weights=np.asarray(weights, dtype=float),
+                             minlength=size).astype(float)
+    return counts.reshape(ci, cq, cs)
+
+
+def conditional_mutual_information(counts):
+    """Conditional mutual information ``I(X_i ; X_q | X_s)`` in **bits** from a
+    3-way count table ``counts[a, b, c]`` (axes = i, q, s).
+
+    ``CMI = sum_{a,b,c} p(a,b,c) log2[ p(a,b,c) p(c) / (p(a,c) p(b,c)) ]``,
+    computed directly from the (weighted) counts so it is a per-unit quantity
+    (like the pairwise MI in :func:`_mi_from_joint`); multiply by the effective
+    sample size to obtain the G statistic."""
+    total = counts.sum()
+    if total <= 0:
+        return 0.0
+    n_xz = counts.sum(axis=1, keepdims=True)          # N(a, ., c)
+    n_yz = counts.sum(axis=0, keepdims=True)          # N(., b, c)
+    n_z = counts.sum(axis=(0, 1), keepdims=True)      # N(., ., c)
+    num = counts * n_z
+    den = n_xz * n_yz
+    mask = (counts > 0) & (den > 0)
+    if not mask.any():
+        return 0.0
+    return float(np.sum(counts[mask] * np.log2(num[mask] / den[mask])) / total)
+
+
+def conditionally_independent(population, i, q, s, cardinality, weights,
+                              n_eff, threshold, cache=None):
+    """G-test of conditional independence ``X_i ⊥ X_q | X_s`` for discrete data.
+
+    Uses the likelihood-ratio statistic ``G = 2 * n_eff * CMI * ln2`` (CMI in
+    bits), asymptotically chi-square with ``df = (r_i - 1)(r_q - 1) * r_s``.
+    Returns ``True`` (independent) when the p-value exceeds ``threshold``, i.e.
+    when the dependence is not significant.
+
+    Conditional independence is symmetric in ``i`` and ``q``, so results are
+    cached under the key ``(min(i, q), max(i, q), s)``: a test computed while
+    learning the neighbourhood of ``i`` is reused when learning that of ``q``.
+    Pass a shared ``dict`` as ``cache`` to enable this across the whole graph.
+    """
+    a, b = (i, q) if i <= q else (q, i)
+    key = (a, b, s)
+    if cache is not None and key in cache:
+        return cache[key]
+
+    card = np.asarray(cardinality, dtype=int)
+    ci, cq, cs = int(card[i]), int(card[q]), int(card[s])
+    counts = _weighted_triple_counts(
+        population[:, i], population[:, q], population[:, s],
+        ci, cq, cs, weights)
+    cmi = conditional_mutual_information(counts)
+    g_stat = 2.0 * float(n_eff) * cmi * _LN2
+    df = max((ci - 1) * (cq - 1) * cs, 1)
+    # Independent iff the dependence is NOT significant (p-value > threshold).
+    independent = bool(g_stat <= scipy_stats.chi2.ppf(1 - threshold, df))
+
+    if cache is not None:
+        cache[key] = independent
+    return independent
+
+
+def ci_bounded_neighborhood(population, adjacency, mi_matrix, cardinality,
+                            weights, max_neighborhood, n_eff, threshold,
+                            cache=None):
+    """Order-1, PC-style bounded neighbourhood with conditional-independence
+    pruning.
+
+    For each variable ``i`` the ``2k`` strongest-MI marginally-significant
+    neighbours (``k = max_neighborhood``) are considered in decreasing-MI order.
+    The strongest, ``j``, is always kept.  Each subsequent candidate ``q`` is
+    added to the parent set only if it is **not** conditionally independent of
+    ``i`` given some already-selected parent (``X_i ⊥ X_q | X_s`` for any kept
+    ``s`` ⇒ ``q`` is dropped), until ``k`` parents are kept or all ``2k``
+    candidates are exhausted.  This removes the spurious pairwise edges that a
+    single strong common neighbour induces but that pairwise MI cannot, at the
+    cost of the conditional tests (shared via ``cache``).
+
+    Mirrors :func:`bound_neighborhood` (union-symmetrized, self-loops on the
+    diagonal) so it is a drop-in replacement in the MN-FDA pipeline.
+    """
+    n = adjacency.shape[0]
+    if max_neighborhood is None or max_neighborhood <= 0:
+        k = n
+    else:
+        k = int(max_neighborhood)
+    if cache is None:
+        cache = {}
+
+    kept = np.zeros((n, n), dtype=int)
+    for i in range(n):
+        nbrs = np.where(adjacency[i] > 0)[0]
+        nbrs = nbrs[nbrs != i]
+        if len(nbrs) == 0:
+            continue
+        # strongest-MI neighbours first; keep at most 2k candidates
+        ordered = nbrs[np.argsort(-mi_matrix[i, nbrs])][: 2 * k]
+        selected = [int(ordered[0])]        # strongest MI is always kept
+        for q in ordered[1:]:
+            if len(selected) >= k:
+                break
+            q = int(q)
+            independent = any(
+                conditionally_independent(
+                    population, i, q, s, cardinality, weights,
+                    n_eff, threshold, cache)
+                for s in selected)
+            if not independent:
+                selected.append(q)
+        kept[i, selected] = 1
+
     sym = ((kept + kept.T) > 0).astype(int)
     np.fill_diagonal(sym, 1)
     return sym

@@ -16,6 +16,8 @@ from pateda.learning.utils.weights import (
     weighted_univariate_counts,
     weighted_bivariate_counts,
 )
+from pateda._accelerated import has_c_marginal_prob
+from pateda.core.dispatch import ensure_contiguous_int64, ensure_contiguous_float64
 
 
 def find_marginal_prob(
@@ -50,6 +52,19 @@ def find_marginal_prob(
     """
     n_samples = population.shape[0]
     w = None if weights is None else np.asarray(weights, dtype=float)
+
+    if has_c_marginal_prob():
+        try:
+            from pateda._accelerated import c_marginal_prob
+            pop_c = ensure_contiguous_int64(population)
+            card_c = ensure_contiguous_int64(cardinality)
+            has_w = 0 if w is None else 1
+            w_c = ensure_contiguous_float64(w) if has_w else np.empty(0, dtype=np.float64)
+            return c_marginal_prob.c_find_marginal_prob(
+                pop_c, int(n_vars), card_c, float(alpha), w_c, has_w
+            )
+        except Exception:
+            pass
 
     # Initialize probability lists
     univ_prob = []
@@ -123,6 +138,21 @@ def learn_fda_parameters(
     n_samples = population.shape[0]
     n_cliques = cliques.shape[0]
     sample_w = None if weights is None else np.asarray(weights, dtype=float)
+
+    if has_c_marginal_prob():
+        try:
+            from pateda._accelerated import c_marginal_prob
+            cliques_c = ensure_contiguous_int64(cliques)
+            pop_c = ensure_contiguous_int64(population)
+            card_c = ensure_contiguous_int64(cardinality)
+            has_w = 0 if sample_w is None else 1
+            w_c = ensure_contiguous_float64(sample_w) if has_w else np.empty(0, dtype=np.float64)
+            return c_marginal_prob.c_learn_fda_parameters(
+                cliques_c, pop_c, int(n_vars), card_c, float(alpha), w_c, has_w
+            )
+        except Exception:
+            pass
+
     tables = []
 
     for c in range(n_cliques):

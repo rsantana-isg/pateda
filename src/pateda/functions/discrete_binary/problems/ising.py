@@ -130,6 +130,59 @@ def build_ising_interaction_matrix(lattice: np.ndarray) -> np.ndarray:
     return interaction_matrix
 
 
+from collections import defaultdict
+from pateda._accelerated import has_c_problems, c_problems
+
+_ISING_CACHE = {}
+
+
+def _prepare_ising_c_data(lattice: np.ndarray, inter: np.ndarray):
+    """Build and cache C-compatible contiguous arrays for an Ising instance."""
+    cache_key = (id(lattice), id(inter))
+    if cache_key in _ISING_CACHE:
+        return _ISING_CACHE[cache_key]
+
+    n_vars = lattice.shape[0]
+    edge_i_list = []
+    edge_j_list = []
+    weights_list = []
+
+    adj = [defaultdict(float) for _ in range(n_vars)]
+
+    for i in range(n_vars):
+        n_neigh = int(lattice[i, 0])
+        for j in range(n_neigh):
+            neigh = int(lattice[i, j + 1]) - 1
+            w = float(inter[i, j])
+            adj[i][neigh] += w
+            if i < neigh:
+                edge_i_list.append(i)
+                edge_j_list.append(neigh)
+                weights_list.append(w)
+
+    edge_i = np.array(edge_i_list, dtype=np.int64)
+    edge_j = np.array(edge_j_list, dtype=np.int64)
+    weights = np.array(weights_list, dtype=np.float64)
+
+    adj_offsets = np.zeros(n_vars, dtype=np.int64)
+    adj_degrees = np.zeros(n_vars, dtype=np.int64)
+    neigh_list = []
+    w_list = []
+    for k in range(n_vars):
+        adj_offsets[k] = len(neigh_list)
+        adj_degrees[k] = len(adj[k])
+        for neigh, w in sorted(adj[k].items()):
+            neigh_list.append(neigh)
+            w_list.append(w)
+
+    adj_neighbors = np.array(neigh_list, dtype=np.int64)
+    adj_weights = np.array(w_list, dtype=np.float64)
+
+    data = (edge_i, edge_j, weights, adj_offsets, adj_degrees, adj_neighbors, adj_weights)
+    _ISING_CACHE[cache_key] = data
+    return data
+
+
 def eval_ising(ind: np.ndarray, lattice: np.ndarray, inter: np.ndarray) -> float:
     """
     Evaluate the Ising model for a binary vector configuration
@@ -151,6 +204,20 @@ def eval_ising(ind: np.ndarray, lattice: np.ndarray, inter: np.ndarray) -> float
         The function returns the negative of the raw score, so minimizing this
         value corresponds to finding the optimal spin configuration.
     """
+    if has_c_problems():
+        edge_i, edge_j, weights = _prepare_ising_c_data(lattice, inter)[:3]
+        ind_arr = np.ascontiguousarray(ind, dtype=np.int64)
+        if ind_arr.ndim == 1:
+            return float(c_problems.c_evaluate_ising_single(ind_arr, edge_i, edge_j, weights))
+        else:
+            out = np.zeros(ind_arr.shape[0], dtype=np.float64)
+            c_problems.c_evaluate_ising_population(ind_arr, edge_i, edge_j, weights, out)
+            return out
+
+    # Reference Python fallback
+    if ind.ndim == 2:
+        return np.array([eval_ising(x, lattice, inter) for x in ind])
+
     r = 0.0
     n_vars = lattice.shape[0]
 
@@ -167,6 +234,21 @@ def eval_ising(ind: np.ndarray, lattice: np.ndarray, inter: np.ndarray) -> float
 
     # Return negative (MATLAB version returns -1*r)
     return -r
+
+
+def eval_ising_delta(ind: np.ndarray, k: int, lattice: np.ndarray, inter: np.ndarray) -> float:
+    """Compute fitness change Delta f when flipping spin k (0 <= k < n_vars)."""
+    if has_c_problems():
+        _, _, _, adj_offsets, adj_degrees, adj_neighbors, adj_weights = _prepare_ising_c_data(lattice, inter)
+        ind_arr = np.ascontiguousarray(ind, dtype=np.int64)
+        return float(c_problems.c_ising_delta(
+            ind_arr, k, adj_offsets, adj_degrees, adj_neighbors, adj_weights
+        ))
+
+    # Reference fallback
+    flipped = ind.copy()
+    flipped[k] = 1 - flipped[k]
+    return float(eval_ising(flipped, lattice, inter) - eval_ising(ind, lattice, inter))
 
 
 def create_ising_objective_function(n: int, inst: int, instances_dir: str = None):

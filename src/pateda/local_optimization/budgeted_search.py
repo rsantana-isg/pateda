@@ -50,6 +50,7 @@ from typing import Any, Callable, Optional, Tuple
 import numpy as np
 
 from pateda.core.components import LocalOptMethod
+from pateda._accelerated import has_c_local_search, c_local_search
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +139,11 @@ def best_improvement_descent(
     binary variables this is exactly the deterministic hill climber (DHC) of
     Radetic et al. (2009): "flip the bit that produces the maximum improvement".
     """
+    if has_c_local_search():
+        card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
+        x_arr = np.ascontiguousarray(x, dtype=np.int64)
+        return c_local_search.c_best_improvement_descent(x_arr, fx, evaluator, card_arr, rng)
+
     best_x = x.copy()
     best_f = float(fx)
     n = best_x.shape[0]
@@ -183,6 +189,11 @@ def first_improvement_descent(
     Neighbors are scanned in random order and the *first* improving change is
     applied immediately (Algorithm 6, "first descent", of Hansen &
     Mladenović).  Cheaper per improvement than steepest ascent."""
+    if has_c_local_search():
+        card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
+        x_arr = np.ascontiguousarray(x, dtype=np.int64)
+        return c_local_search.c_first_improvement_descent(x_arr, fx, evaluator, card_arr, rng)
+
     best_x = x.copy()
     best_f = float(fx)
     n = best_x.shape[0]
