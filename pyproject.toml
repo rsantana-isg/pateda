@@ -63,6 +63,9 @@ docs = [
 ]
 all = ["pateda[copula,dev,docs]"]
 
+[project.scripts]
+pateda-bench = "pateda.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/rsantana-isg/pateda"
 Repository = "https://github.com/rsantana-isg/pateda"
