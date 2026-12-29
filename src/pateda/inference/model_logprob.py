@@ -21,8 +21,9 @@ MarkovNetworkModel, MOA                        pseudo-log-likelihood ``sum_i log
 
 Unnormalized scores and pseudo-likelihoods are exact for *ranking* solutions and for
 *differences* between solutions (the partition function cancels) but not as absolute
-log-probabilities.  Gaussian, vine-copula and neural-network models are not supported
-(``NotImplementedError``).
+log-probabilities.  Continuous Gaussian / GMRF / vine-copula / Gaussian-mixture models
+are handled by :mod:`pateda.inference.continuous_logprob` (exact ``log pdf``);
+neural-network models are not supported (``NotImplementedError``).
 """
 
 from dataclasses import dataclass, field
@@ -338,6 +339,9 @@ def build_factor_graph(model: Model, cardinality: Optional[np.ndarray] = None):
 def model_score_info(model: Model, cardinality: Optional[np.ndarray] = None) -> Dict[str, object]:
     """``{"kind": "exact" | "unnormalized" | "pseudo_likelihood" | "mixed",
     "normalized": bool}`` for the score returned by :func:`model_logprob`."""
+    from pateda.inference.continuous_logprob import is_continuous_model
+    if is_continuous_model(model):
+        return {"kind": "exact", "normalized": True}
     g = build_factor_graph(model, cardinality)
     return {"kind": g.kind, "normalized": g.normalized}
 
@@ -359,6 +363,9 @@ def model_logprob(model: Model, X: np.ndarray, cardinality: Optional[np.ndarray]
     pseudo-likelihood is normalized as the Markov network defined by the product of
     its conditional tables (not the distribution its Gibbs sampler converges to).
     """
+    from pateda.inference.continuous_logprob import continuous_logprob, is_continuous_model
+    if is_continuous_model(model):
+        return continuous_logprob(model, X)
     X = np.asarray(X)
     single = X.ndim == 1
     X = np.atleast_2d(X).astype(np.int64, copy=False)

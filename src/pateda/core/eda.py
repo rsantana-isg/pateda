@@ -314,6 +314,25 @@ class EDA:
                       f"(on_exceed='{cache_config.on_exceed}').", stacklevel=2)
         return True
 
+    @staticmethod
+    def _accepts(fn, name: str) -> bool:
+        """True if callable ``fn`` takes keyword ``name`` (explicitly or via **kwargs)."""
+        import inspect
+        try:
+            ps = inspect.signature(fn).parameters
+        except (TypeError, ValueError):
+            return False
+        return name in ps or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in ps.values())
+
+    def _generation_kwargs(self, fn, params: dict) -> dict:
+        """``params`` plus ``generation=self.generation`` when ``fn`` accepts it
+        and the user did not set one (enables temperature/cooling schedules)."""
+        if "generation" in params or not self._accepts(fn, "generation"):
+            return params
+        out = dict(params)
+        out["generation"] = self.generation
+        return out
+
     def _repair_kwargs(self) -> dict:
         """Repairing params, plus the EDA's ``rng`` when the repairing method
         accepts one (so seeded runs reproduce)."""
@@ -496,7 +515,9 @@ class EDA:
                     self.population,
                     self.fitness,
                     rng=self.rng,
-                    **self.components.sampling_params,
+                    **self._generation_kwargs(
+                        self.components.sampling.sample,
+                        self.components.sampling_params),
                 )
 
                 # Repair if needed
@@ -624,7 +645,9 @@ class EDA:
                 self.population,
                 self.fitness,
                 rng=self.rng,
-                **self.components.selection_params,
+                **self._generation_kwargs(
+                    self.components.selection.select,
+                    self.components.selection_params),
             )
 
             #if verbose:

@@ -26,6 +26,9 @@ class BoltzmannSelection(SelectionMethod):
         temperature: float = 1.0,
         temperature_schedule: Optional[callable] = None,
         replacement: bool = True,
+        schedule: Optional[str] = None,
+        beta_start: float = 1.0,
+        beta_slope: float = 0.0,
     ):
         """
         Initialize Boltzmann selection
@@ -39,7 +42,28 @@ class BoltzmannSelection(SelectionMethod):
             temperature_schedule: Optional function(generation) -> temperature
                                  for adaptive temperature
             replacement: Whether to allow selecting same individual multiple times
+            schedule: ``None`` (static ``temperature`` or ``temperature_schedule``)
+                or ``"linear"``: the inverse temperature grows linearly with the
+                generation, ``beta(g) = beta_start + beta_slope * g`` and
+                ``T(g) = 1 / beta(g)`` -- the MOA-style annealed exponential
+                selection (selection pressure rises over the run).  Takes effect
+                when the EDA supplies ``generation`` (``EDA`` does).
+            beta_start: Inverse temperature at generation 0 (``"linear"`` only).
+            beta_slope: Increase of the inverse temperature per generation.
+
+        Note:
+            MATEDA's ``exp_selection`` itself is the static ``p ~ base**f``
+            (``temperature = 1/ln(base)``).  The ``Boltzman_linear`` schedule of
+            the MATEDA MOA script anneals the temperature of the *model tables*
+            (``T = 1/(CR*k)``); in pateda that is ``SampleGibbs(cooling_rate=CR)``.
         """
+        if schedule not in (None, "linear"):
+            raise ValueError("schedule must be None or 'linear'")
+        if schedule == "linear" and beta_start + beta_slope * 0 <= 0:
+            raise ValueError("beta_start must be positive")
+        self.schedule = schedule
+        self.beta_start = float(beta_start)
+        self.beta_slope = float(beta_slope)
         self.n_select = n_select
         self.ratio = ratio
         self.temperature = temperature
@@ -66,7 +90,8 @@ class BoltzmannSelection(SelectionMethod):
             **params: Additional parameters
                      - ratio: Override instance ratio
                      - temperature: Override instance temperature
-                     - generation: Current generation (for temperature scheduling)
+                     - generation: Current generation (for temperature scheduling;
+                       supplied automatically by ``EDA``)
                      - replacement: Override instance replacement
 
         Returns:
@@ -105,6 +130,11 @@ class BoltzmannSelection(SelectionMethod):
         # Apply temperature schedule if provided
         if self.temperature_schedule is not None and "generation" in params:
             temperature = self.temperature_schedule(params["generation"])
+        elif self.schedule == "linear" and "generation" in params:
+            beta = self.beta_start + self.beta_slope * float(params["generation"])
+            if beta <= 0:
+                raise ValueError("inverse temperature must stay positive")
+            temperature = 1.0 / beta
 
         # Avoid division by zero
         if temperature <= 0:

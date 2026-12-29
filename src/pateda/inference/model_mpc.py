@@ -188,10 +188,16 @@ def compute_model_mpc(
     * :class:`BayesianNetworkModel` — **exact** when the treewidth is tractable
       (delegates to ``sampling.bounded_bn_mpc.mpc_from_bn``).
 
+    Continuous Gaussian / GMRF models return their mode and Gaussian mixtures their
+    *component mode* (:func:`pateda.inference.continuous_logprob.continuous_mpc`).
+
     Raises ``NotImplementedError`` for models without a supported MPC
     (:class:`MarkovNetworkModel` / MOA — undirected region factorization — and
     continuous mixtures); see ``docs/mpc_extension_analysis.md``.
     """
+    from pateda.inference.continuous_logprob import continuous_mpc, is_continuous_model
+    if is_continuous_model(model):
+        return continuous_mpc(model)
     cardinality = np.asarray(cardinality)
     if n_vars is None:
         n_vars = len(cardinality)

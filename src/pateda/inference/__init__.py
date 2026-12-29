@@ -66,7 +66,16 @@ from pateda.inference.model_quality import (
     model_quality_report,
 )
 
+from pateda.inference.continuous_logprob import (
+    continuous_logprob,
+    continuous_mpc,
+    is_continuous_model,
+)
+
 __all__ = [
+    'continuous_logprob',
+    'continuous_mpc',
+    'is_continuous_model',
     # log-probability, clique moves and rank diagnostics of models
     'model_logprob',
     'model_score_info',

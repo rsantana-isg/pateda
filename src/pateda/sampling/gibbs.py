@@ -50,6 +50,7 @@ class SampleGibbs(SamplingMethod):
         n_iterations: Optional[int] = None,
         IT: int = 4,
         temperature: float = 1.0,
+        cooling_rate: Optional[float] = None,
         random_order: bool = True,
         burnin: int = 0,
         vectorized: bool = False,
@@ -74,6 +75,13 @@ class SampleGibbs(SamplingMethod):
                        T > 1.0: more exploration
                        T < 1.0: more exploitation
                        T = 1.0: standard Gibbs
+            cooling_rate: Optional ``CR`` of the MOA dynamic cooling schedule of
+                       Shakya & Santana (2008), ``T(g) = 1 / (g * CR)`` with
+                       ``g >= 1`` the generation.  Active only when the EDA
+                       passes ``generation`` (``EDA`` does) -- otherwise, and
+                       when ``cooling_rate=None`` (default), the static
+                       ``temperature`` is used, exactly as before.  ``CR=0.5``
+                       is the MATEDA ``Boltzman_linear`` setting.
             random_order: Whether to randomize variable order each iteration
             burnin: Number of initial iterations to discard (default 0)
             vectorized: If True, use the accelerated fast path (Problem P8) that
@@ -99,11 +107,23 @@ class SampleGibbs(SamplingMethod):
         self.n_iterations = n_iterations
         self.IT = IT
         self.temperature = temperature
+        if cooling_rate is not None and cooling_rate <= 0:
+            raise ValueError("cooling_rate must be positive")
+        self.cooling_rate = cooling_rate
+        self._T = float(temperature)       # temperature in force for the current call
+        self.last_temperature = float(temperature)
         self.random_order = random_order
         self.burnin = burnin
         self.vectorized = bool(vectorized)
         self.chromatic = bool(chromatic)
         self.max_iterations = max_iterations
+
+    def temperature_at(self, generation: Optional[int]) -> float:
+        """Temperature used at ``generation``: ``1/(g*CR)`` (``g=max(generation,1)``)
+        when ``cooling_rate`` is set and a generation is known, else ``temperature``."""
+        if self.cooling_rate is None or generation is None:
+            return float(self.temperature)
+        return 1.0 / (max(int(generation), 1) * float(self.cooling_rate))
 
     def sample(
         self,
@@ -139,6 +159,10 @@ class SampleGibbs(SamplingMethod):
             )
 
         n_samples = params.get("n_samples", self.n_samples)
+
+        # Effective temperature for this call (cooling schedule or static).
+        self._T = self.temperature_at(params.get("generation"))
+        self.last_temperature = self._T
 
         # Determine number of iterations
         if self.n_iterations is None:
@@ -200,7 +224,7 @@ class SampleGibbs(SamplingMethod):
                     neigh_list,
                     list(tables),
                     card_arr,
-                    float(self.temperature),
+                    float(self._T),
                     int(order_mode),
                     sweep_orders,
                     color_classes,
@@ -268,7 +292,7 @@ class SampleGibbs(SamplingMethod):
         """
         cardinality = np.asarray(cardinality, dtype=int)
         m = pop.shape[0]                       # number of chains (samples)
-        T = self.temperature
+        T = self._T
 
         # Precompute per-variable neighbour indices, mixed-radix weights and tables.
         neigh, acc, tbl2d, vcard = [], [], [], []
@@ -353,7 +377,7 @@ class SampleGibbs(SamplingMethod):
         """
         cardinality = np.asarray(cardinality, dtype=int)
         m = pop.shape[0]
-        T = self.temperature
+        T = self._T
 
         neigh, acc, tbl2d, vcard = [], [], [], []
         for var in range(n_vars):
@@ -525,10 +549,10 @@ class SampleGibbs(SamplingMethod):
                 probs = table[neighbor_idx, :]
 
         # Apply temperature (Boltzmann sampling)
-        if self.temperature != 1.0:
+        if self._T != 1.0:
             # Boltzmann: p_i' = exp(log(p_i) / T) / Z
             log_probs = np.log(probs + 1e-10)  # Avoid log(0)
-            log_probs_temp = log_probs / self.temperature
+            log_probs_temp = log_probs / self._T
             probs_temp = np.exp(log_probs_temp)
             probs = probs_temp / np.sum(probs_temp)
 
@@ -616,9 +640,9 @@ class SampleGibbs(SamplingMethod):
         probs = probs / total if total > 0 else np.ones(var_card) / var_card
 
         # Apply temperature (Boltzmann)
-        if self.temperature != 1.0:
+        if self._T != 1.0:
             log_probs = np.log(probs + 1e-10)
-            log_probs_temp = log_probs / self.temperature
+            log_probs_temp = log_probs / self._T
             probs_temp = np.exp(log_probs_temp)
             probs = probs_temp / np.sum(probs_temp)
 

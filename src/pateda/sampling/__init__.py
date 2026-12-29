@@ -20,6 +20,7 @@ from pateda.sampling.partial import (
     SampleInverseEntropyCliquePartial,
 )
 from pateda.sampling.cumda import SampleCUMDA, SampleCUMDARange
+from pateda.sampling.targeted_mutation import SampleTargetedMutation
 from pateda.sampling.cfda import (
     SampleCFDA,
     SampleCFDARange,
@@ -68,6 +69,7 @@ except ImportError:
     sample_vine_copula_conditional = None
 
 __all__ = [
+    'SampleTargetedMutation',
     "SampleFDA", "SampleFDAWithMPC", "SampleIntFDA", "SampleNetworkCrossover",
     "SampleRegularizedMarkov",
     "SamplePartialFDA", "SampleBlockPartial", "SamplePartialJT",
