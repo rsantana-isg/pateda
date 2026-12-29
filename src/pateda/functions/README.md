@@ -105,16 +105,16 @@ back to generating them if the files are absent.
 
 Graph problems:
 
-* `examples/eda_graph_binary_problems.py` — UMDA and Tree-EDA on the four binary
+* `examples/10_benchmark_problems/graph_problems/eda_graph_binary_problems.py` — UMDA and Tree-EDA on the four binary
   graph problems using packaged instances.
 * `tests/test_graph_binary_problems.py` — objective correctness on
   hand-checkable graphs plus short EDA runs.
 
 Braid quantum-gate approximation:
 
-* `examples/braid_icosahedral_benchmark.py` — defines the icosahedral benchmark
+* `examples/10_benchmark_problems/quantum_braid/braid_icosahedral_benchmark.py` — defines the icosahedral benchmark
   (any of the 60 group matrices as target) with a random-search baseline.
-* `examples/eda_braid_icosahedral.py` — evaluates UMDA, Tree-EDA and MK-EDA on
+* `examples/10_benchmark_problems/quantum_braid/eda_braid_icosahedral.py` — evaluates UMDA, Tree-EDA and MK-EDA on
   the icosahedral benchmark.
 * `tests/test_braid.py` — generator/group algebra, error/length definitions,
   bi-objective vector, and a short EDA run.

@@ -70,7 +70,7 @@
 ### Benchmark functions
 
 Discrete: OneMax, Deceptive-3, Trap, NK-landscape, SAT, UBQP, Ising, HP-Protein, Additive Decomposable, Contiguous Block  
-Continuous: Sphere, Rosenbrock, Rastrigin, Ackley, GNBG instances  
+Continuous: Sphere, Rosenbrock, Rastrigin, Ackley (GNBG: use the upstream library; not bundled)  
 Permutation: TSP, LOP, QAP
 
 ### JTS family (junction-tree scaffold EDAs)
@@ -146,7 +146,7 @@ stats, cache = eda.run()
 print(f"Best: {stats.best_fitness_overall}")
 ```
 
-See `examples/` for more complete demos covering discrete, continuous, permutation, and multi-objective problems.
+See `examples/` for more complete demos, organized by the sections of the user guide (getting started, discrete and continuous single-objective EDAs by model family, multi-objective EDAs, components, inference, knowledge extraction, prior knowledge and transfer, pipelines, benchmark problems). The index with runtimes is in `examples/README.md`. Permutation and neural-network EDAs are in the companion packages `perm_pateda` and `pateda_nn`.
 
 ## Project structure
 
