@@ -14,27 +14,19 @@ import numpy as np
 # Ensure numpy C-API is initialized
 cnp.import_array()
 
-import os as _os
+from pateda._accelerated._threads import resolve_num_threads as _shared_resolve_num_threads
 
 
 def _resolve_num_threads(int requested):
     """Resolve the OpenMP thread count.
 
-    ``requested > 0`` is honoured verbatim.  With ``requested <= 0`` the
-    smallest of ``OMP_NUM_THREADS`` and ``SLURM_CPUS_PER_TASK`` (when set to a
-    positive integer) is used, so jobs under SLURM never oversubscribe their
-    allocation; otherwise ``omp_get_max_threads()``.
+    Delegates env-cap resolution to :func:`pateda._accelerated._threads.resolve_num_threads`
+    and falls back to ``omp_get_max_threads()`` when uncapped so callers always
+    receive a positive thread count.
     """
-    cdef int nt
-    if requested > 0:
-        return requested
-    caps = []
-    for var in ("OMP_NUM_THREADS", "SLURM_CPUS_PER_TASK"):
-        raw = _os.environ.get(var, "").split(",")[0].strip()
-        if raw.isdigit() and int(raw) > 0:
-            caps.append(int(raw))
-    if caps:
-        return min(caps)
+    cdef int nt = _shared_resolve_num_threads(requested)
+    if nt > 0:
+        return nt
     nt = openmp.omp_get_max_threads()
     return nt if nt > 0 else 1
 

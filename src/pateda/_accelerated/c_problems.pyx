@@ -15,6 +15,7 @@ Implements high-performance evaluation for:
 from cython.parallel import prange
 cimport cython
 cimport numpy as cnp
+from pateda._accelerated._threads import resolve_num_threads as _resolve_num_threads
 import numpy as np
 from libc.stdint cimport int64_t, int32_t, uint8_t, int8_t
 from libc.stdlib cimport malloc, calloc, free
@@ -73,6 +74,8 @@ def c_evaluate_ubqp_population(
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_edges = edge_i.shape[0]
     cdef int64_t s
+
+    num_threads = _resolve_num_threads(num_threads)
 
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
@@ -215,6 +218,8 @@ def c_evaluate_ising_population(
     cdef int64_t n_edges = edge_i.shape[0]
     cdef int64_t s
 
+    num_threads = _resolve_num_threads(num_threads)
+
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_ising_ind(&pop[s, 0], &edge_i[0], &edge_j[0], &weights[0], n_edges)
@@ -350,6 +355,8 @@ def c_evaluate_nk_population(
     cdef int64_t n_factors = factor_offsets.shape[0]
     cdef int64_t s
 
+    num_threads = _resolve_num_threads(num_threads)
+
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_nk_ind(
@@ -411,6 +418,7 @@ def c_evaluate_deceptive3_population(
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_deceptive3_ind(&pop[s, 0], n_vars)
@@ -451,6 +459,7 @@ def c_evaluate_trap_n_population(const int64_t[:, ::1] pop, int64_t n_trap, doub
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_trap_n_ind(&pop[s, 0], n_vars, n_trap)
@@ -489,6 +498,7 @@ def c_evaluate_step_trap_population(const int64_t[:, ::1] pop, int64_t k, int64_
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_step_trap_ind(&pop[s, 0], n_vars, k, s_plateau)
@@ -528,6 +538,7 @@ def c_evaluate_bimodal_trap_population(const int64_t[:, ::1] pop, int64_t k, dou
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_bimodal_trap_ind(&pop[s, 0], n_vars, k)
@@ -564,6 +575,7 @@ def c_evaluate_asym_trap_population(const int64_t[:, ::1] pop, int64_t k, double
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_asym_trap_ind(&pop[s, 0], n_vars, k)
@@ -597,6 +609,7 @@ def c_evaluate_onemax_population(const int64_t[:, ::1] pop, double[:] out, int n
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_onemax_ind(&pop[s, 0], n_vars)
@@ -628,6 +641,7 @@ def c_evaluate_onemax_prime_population(const int64_t[:, ::1] pop, double[:] out,
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_onemax_prime_ind(&pop[s, 0], n_vars)
@@ -670,6 +684,7 @@ def c_evaluate_four_peaks_population(const int64_t[:, ::1] pop, int64_t t, doubl
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_four_peaks_ind(&pop[s, 0], n_vars, t, reward)
@@ -712,6 +727,7 @@ def c_evaluate_six_peaks_population(const int64_t[:, ::1] pop, int64_t t, double
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_six_peaks_ind(&pop[s, 0], n_vars, t, reward)
@@ -752,6 +768,7 @@ def c_evaluate_continuous_peaks_population(const int64_t[:, ::1] pop, int64_t t,
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_continuous_peaks_ind(&pop[s, 0], n_vars, t, reward)
@@ -795,6 +812,7 @@ def c_evaluate_hiff_population(const int64_t[:, ::1] pop, double[:] out, int num
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_hiff_ind(&pop[s, 0], n_vars)
@@ -836,6 +854,7 @@ def c_evaluate_leading_traps_population(const int64_t[:, ::1] pop, int64_t k, do
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_leading_traps_ind(&pop[s, 0], n_vars, k)
@@ -872,6 +891,7 @@ def c_evaluate_checkerboard_single(const int64_t[::1] sol, int64_t n):
 def c_evaluate_checkerboard_population(const int64_t[:, ::1] pop, int64_t n, double[:] out, int num_threads=0):
     cdef int64_t N = pop.shape[0]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_checkerboard_ind(&pop[s, 0], n)
@@ -903,6 +923,7 @@ def c_evaluate_plateau_population(const int64_t[:, ::1] pop, double[:] out, int 
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_plateau_ind(&pop[s, 0], n_vars)
@@ -935,6 +956,7 @@ def c_evaluate_hard_jump_population(const int64_t[:, ::1] pop, int64_t m, double
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_hard_jump_ind(&pop[s, 0], n_vars, m, delta)
@@ -996,6 +1018,7 @@ def c_evaluate_parity_modular_single(const int64_t[::1] sol, int64_t n_modules, 
 def c_evaluate_parity_modular_population(const int64_t[:, ::1] pop, int64_t n_modules, int64_t module_size, double p_weight, double[:] out, int num_threads=0):
     cdef int64_t N = pop.shape[0]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_parity_modular_ind(&pop[s, 0], n_modules, module_size, p_weight)
@@ -1034,6 +1057,7 @@ def c_evaluate_equal_products_population(const int64_t[:, ::1] pop, const double
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_vars = pop.shape[1]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_equal_products_ind(&pop[s, 0], &numbers[0], n_vars)
@@ -1072,6 +1096,7 @@ def c_evaluate_max_cut_population(const int64_t[:, ::1] pop, const int64_t[::1] 
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_edges = edge_i.shape[0]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_max_cut_ind(&pop[s, 0], &edge_i[0], &edge_j[0], &weights[0], n_edges)
@@ -1117,6 +1142,7 @@ def c_evaluate_max_clique_population(const int64_t[:, ::1] pop, const int64_t[::
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_edges = edge_i.shape[0]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_max_clique_ind(&pop[s, 0], &edge_i[0], &edge_j[0], n_edges, n_nodes, penalty)
@@ -1160,6 +1186,7 @@ def c_evaluate_max_independent_set_population(const int64_t[:, ::1] pop, const i
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_edges = edge_i.shape[0]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_max_independent_set_ind(&pop[s, 0], &edge_i[0], &edge_j[0], n_edges, n_nodes, penalty)
@@ -1205,6 +1232,7 @@ def c_evaluate_dominating_set_single(const int64_t[::1] sol, const int64_t[::1] 
 def c_evaluate_dominating_set_population(const int64_t[:, ::1] pop, const int64_t[::1] adj_offsets, const int64_t[::1] adj_degrees, const int64_t[::1] adj_neighbors, int64_t n_nodes, double penalty, double[:] out, int num_threads=0):
     cdef int64_t N = pop.shape[0]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_dominating_set_ind(&pop[s, 0], &adj_offsets[0], &adj_degrees[0], &adj_neighbors[0], n_nodes, penalty)
@@ -1255,6 +1283,7 @@ def c_evaluate_graph_coloring_population(const int64_t[:, ::1] pop, const int64_
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_edges = edge_i.shape[0]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_graph_coloring_ind(&pop[s, 0], &edge_i[0], &edge_j[0], n_edges, n_nodes, max_colors, penalty)
@@ -1315,6 +1344,7 @@ def c_evaluate_sat_population(
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_clauses = v1.shape[0]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_sat_ind(&pop[s, 0], &v1[0], &v2[0], &v3[0], &n1[0], &n2[0], &n3[0], n_clauses)
@@ -1372,6 +1402,7 @@ def c_evaluate_overlapped_chains_population(
     cdef int64_t N = pop.shape[0]
     cdef int64_t n_chains = chain_offsets.shape[0]
     cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for s in prange(N, num_threads=num_threads, schedule='static'):
             out[s] = _c_eval_overlapped_chains_ind(&pop[s, 0], &chain_vars[0], &targets[0], &chain_offsets[0], &chain_lengths[0], n_chains)

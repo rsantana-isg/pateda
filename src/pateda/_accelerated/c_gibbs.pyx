@@ -8,6 +8,7 @@ from libc.stdint cimport int64_t, uint64_t
 from libc.math cimport log, exp
 from cython.parallel import prange
 cimport numpy as cnp
+from pateda._accelerated._threads import resolve_num_threads as _resolve_num_threads
 import numpy as np
 
 cnp.import_array()
@@ -336,6 +337,7 @@ def c_gibbs_sample(
     color_vars_ptr = color_vars
 
     try:
+        num_threads = _resolve_num_threads(num_threads)
         with nogil:
             for s in prange(n_samples, schedule='static', num_threads=num_threads):
                 _c_gibbs_sample_chain(

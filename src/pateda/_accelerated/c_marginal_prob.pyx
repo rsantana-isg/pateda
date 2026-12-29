@@ -6,6 +6,7 @@ from cython.parallel import prange
 from libc.stdlib cimport malloc, calloc, free
 from libc.stdint cimport int64_t
 cimport numpy as cnp
+from pateda._accelerated._threads import resolve_num_threads as _resolve_num_threads
 import numpy as np
 
 # Ensure numpy C-API is initialized
@@ -294,6 +295,7 @@ def c_find_marginal_prob(
             pair_idx += 1
 
     # Parallel computation of bivariate counts: pure nogil via helper!
+    num_threads = _resolve_num_threads(num_threads)
     with nogil:
         for pair_idx in prange(n_pairs, schedule='guided', num_threads=num_threads):
             _c_compute_bivariate_pair(
