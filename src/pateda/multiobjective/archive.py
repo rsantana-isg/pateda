@@ -53,13 +53,23 @@ class ParetoArchive:
         """
         obj_values = np.asarray(obj_values, dtype=float)
         to_remove = []
-        for i, existing in enumerate(self.objectives):
-            if np.allclose(existing, obj_values, atol=self.tol, rtol=0.0):
+        if self.objectives:
+            # vectorized over the whole archive (same decisions as the former
+            # per-member loop: duplicate or dominated -> reject, else drop dominated)
+            E = np.asarray(self.objectives, dtype=float)
+            if np.any(np.all(np.isclose(E, obj_values, atol=self.tol, rtol=0.0), axis=1)):
                 return False
-            if pareto_dominates(existing, obj_values, self.maximize):
+            ge, le = E >= obj_values, E <= obj_values
+            gt, lt = E > obj_values, E < obj_values
+            if self.maximize:
+                existing_dom = ge.all(axis=1) & gt.any(axis=1)
+                new_dom = le.all(axis=1) & lt.any(axis=1)
+            else:
+                existing_dom = le.all(axis=1) & lt.any(axis=1)
+                new_dom = ge.all(axis=1) & gt.any(axis=1)
+            if existing_dom.any():
                 return False
-            if pareto_dominates(obj_values, existing, self.maximize):
-                to_remove.append(i)
+            to_remove = np.flatnonzero(new_dom).tolist()
 
         for i in sorted(to_remove, reverse=True):
             self.solutions.pop(i)

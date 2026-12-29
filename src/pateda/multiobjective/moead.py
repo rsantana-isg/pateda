@@ -79,6 +79,11 @@ class MOEAD:
         hv_reference: Optional reference point to track hypervolume per
             generation.
         random_seed: Seed for reproducibility.
+        fast_umda: Opt-in exact incremental marginals for LearnUMDA + SampleFDA with
+            ``model_scope="neighbourhood"`` (see ``moead_umda``); the cost of
+            ``"neighbourhood"`` scope for tree/BN models (a structure learned per
+            sub-problem per generation) is inherent -- prefer ``"global"`` for them
+            at large ``n_weights``.
     """
 
     def __init__(
@@ -100,6 +105,7 @@ class MOEAD:
         archive_capacity: Optional[int] = None,
         hv_reference: Optional[np.ndarray] = None,
         random_seed: Optional[int] = None,
+        fast_umda: bool = False,
     ):
         self.n_vars = n_vars
         self.cardinality = np.asarray(cardinality)
@@ -120,6 +126,7 @@ class MOEAD:
         self.archive_capacity = archive_capacity
         self.hv_reference = hv_reference
         self.rng = np.random.default_rng(random_seed)
+        self.fast_umda = fast_umda
 
         self._continuous = self.cardinality.ndim == 2
 
@@ -172,7 +179,10 @@ class MOEAD:
             self.n_vars, model, self.cardinality,
             aux_pop=pool_pop, aux_fitness=pool_fit, rng=self.rng, **params,
         )
-        child = np.atleast_2d(children)[0]
+        return self._post_process(np.atleast_2d(children)[0])
+
+    def _post_process(self, child: np.ndarray) -> np.ndarray:
+        """Repairing and mutation of one child."""
         if self.components.repairing is not None:
             child = self.components.repairing.repair(
                 child.reshape(1, -1), self.cardinality,
@@ -185,6 +195,23 @@ class MOEAD:
                 **self.components.mutation_params,
             )[0]
         return child
+
+    def _use_fast_umda(self) -> bool:
+        """Opt-in (``fast_umda=True``) incremental-marginal path; applies to ``LearnUMDA``
+        + ``SampleFDA`` on discrete problems with ``model_scope="neighbourhood"`` and
+        raises ``ValueError`` otherwise.  It is statistically equivalent to the reference
+        path but draws random numbers differently, so seeded runs differ from
+        ``fast_umda=False`` -- hence not the default."""
+        from pateda.learning.umda import LearnUMDA
+        from pateda.sampling.fda import SampleFDA
+        ok = (self.model_scope == "neighbourhood" and not self._continuous
+              and type(self.components.learning) is LearnUMDA
+              and not self.components.learning_params
+              and type(self.components.sampling) is SampleFDA)
+        if self.fast_umda and not ok:
+            raise ValueError("fast_umda=True needs LearnUMDA + SampleFDA, a discrete "
+                             "problem and model_scope='neighbourhood'")
+        return bool(self.fast_umda)
 
     # ------------------------------------------------------------------
     # Main loop
@@ -213,6 +240,15 @@ class MOEAD:
             ideal_point=self.ideal_point,
         )
 
+        # Incremental UMDA marginals (see moead_umda): exact fast path for the
+        # univariate model with neighbourhood scope.
+        fast = self._use_fast_umda()
+        if fast:
+            from pateda.multiobjective.moead_umda import UMDANeighbourhoodCounts
+            counts = UMDANeighbourhoodCounts(
+                self.population, self.neighbours, self.cardinality,
+                alpha=self.components.learning.alpha)
+
         # 2. Generations
         for gen in range(self.n_gen):
             global_model = None
@@ -224,7 +260,10 @@ class MOEAD:
                 use_neighbourhood = self.rng.random() < self.delta
                 pool_idx = self.neighbours[i] if use_neighbourhood else np.arange(n)
 
-                if self.model_scope == "global":
+                if fast:
+                    p = counts.probabilities(i if use_neighbourhood else None)
+                    child = self._post_process(counts.sample_one(p, self.rng))
+                elif self.model_scope == "global":
                     child = self._sample_one(
                         global_model, self.population[pool_idx],
                         self.obj_values[pool_idx],
@@ -249,6 +288,8 @@ class MOEAD:
                     if self._scalar(child_obj, self.weights[j]) <= self._scalar(
                         self.obj_values[j], self.weights[j]
                     ):
+                        if fast:
+                            counts.replace(int(j), self.population[j], child)
                         self.population[j] = np.array(child).copy()
                         self.obj_values[j] = child_obj.copy()
                         updated += 1
