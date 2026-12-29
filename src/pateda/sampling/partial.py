@@ -33,6 +33,7 @@ from typing import Any, List, Optional, Union
 import numpy as np
 
 from pateda.core.components import SamplingMethod
+from pateda.sampling import _partial_vec as _pv
 from pateda.core.models import Model, FactorizedModel, BayesianNetworkModel
 from pateda.learning.utils.conversions import (
     find_acc_card,
@@ -400,56 +401,34 @@ class SampleBlockPartial(SamplingMethod):
             topo_order = SampleBayesianNetwork(n_samples=1)._topological_sort(model.structure)
         topo_pos = {var: pos for pos, var in enumerate(topo_order)}
 
-        for i in range(n_samples):
-            # Determine number of blocks to modify for individual i
-            if k_param == "random":
-                k_i = int(rng.integers(1, n_blocks + 1))
-            elif k_param == "half_random":
-                k_i = int(rng.integers(1, max(2, n_blocks // 2 + 1)))
-            elif isinstance(k_param, float):
-                k_i = max(1, min(n_blocks, int(round(k_param * n_blocks))))
+        # Batched over the population: the Python loop is over variables (in
+        # topological order, so dependencies cascade), never over individuals.
+        ks = _pv.draw_k_vector(n_samples, n_blocks, k_param, rng)
+        chosen = _pv.draw_chosen_mask(n_samples, n_blocks, ks, None, rng)
+        for v in sorted(range(n_blocks), key=lambda x: topo_pos[x]):
+            rows = np.flatnonzero(chosen[:, v])
+            if rows.size == 0:
+                continue
+            info = cpds[v]
+            parents = list(info["parents"]) if isinstance(info, dict) else []
+            local = info.get("local") if isinstance(info, dict) else None
+            k_card = int(cardinality[v])
+
+            if not parents:
+                cdf = _pv.row_cdf(np.asarray(info["cpd"], dtype=float).ravel())
+                pop[rows, v] = _pv.sample_rows_from_cdf(
+                    cdf, np.zeros(rows.size, dtype=np.int64), rng
+                )
+            elif local is not None:
+                # route the fixed parent values through the decision tree/graph
+                pop[rows, v] = np.asarray(local.sample_rows(pop[np.ix_(rows, parents)], rng), dtype=int)
             else:
-                k_i = max(1, min(n_blocks, int(k_param)))
-
-            # Randomly select k_i blocks (variables)
-            chosen_blocks = rng.choice(n_blocks, size=k_i, replace=False)
-            # Process in topological order so dependencies cascade
-            chosen_blocks = sorted(chosen_blocks, key=lambda v: topo_pos[v])
-
-            for v in chosen_blocks:
-                info = cpds[v]
-                parents = list(info["parents"]) if isinstance(info, dict) else []
-                local = info.get("local") if isinstance(info, dict) else None
-                k_card = int(cardinality[v])
-
-                if not parents:
-                    # No overlaps: sample from marginal distribution
-                    p = np.asarray(info["cpd"], dtype=float).ravel()
-                    psum = p.sum()
-                    if psum > 0:
-                        p = p / psum
-                    else:
-                        p = np.ones(k_card) / k_card
-                    pop[i, v] = rng.choice(k_card, p=p)
-                elif local is not None:
-                    # Has overlaps: route fixed parent values through decision tree/graph
-                    pv = pop[i, parents].reshape(1, -1)
-                    pop[i, v] = int(local.sample_rows(pv, rng)[0])
-                else:
-                    # Has overlaps: sample from tabular conditional distribution
-                    cpd = np.asarray(info["cpd"], dtype=float)
-                    if cpd.ndim == 1:
-                        cpd = cpd.reshape(1, -1)
-                    parent_card = [int(cardinality[p]) for p in parents]
-                    mult = np.cumprod([1] + parent_card[:-1])
-                    cfg = int(np.sum(pop[i, parents] * mult))
-                    probs = cpd[cfg, :].copy()
-                    psum = probs.sum()
-                    if psum > 0:
-                        probs /= psum
-                    else:
-                        probs = np.ones(k_card) / k_card
-                    pop[i, v] = rng.choice(k_card, p=probs)
+                cpd = np.asarray(info["cpd"], dtype=float)
+                if cpd.ndim == 1:
+                    cpd = cpd.reshape(1, -1)
+                mult = _pv.acc_card(cardinality[parents])
+                cfg = pop[np.ix_(rows, parents)].astype(np.int64) @ mult
+                pop[rows, v] = _pv.sample_rows_from_cdf(_pv.row_cdf(cpd), cfg, rng)
 
     def _sample_factorized(
         self,
@@ -465,50 +444,27 @@ class SampleBlockPartial(SamplingMethod):
         tables = model.parameters
         n_blocks = cliques.shape[0]
 
-        for i in range(n_samples):
-            if k_param == "random":
-                k_i = int(rng.integers(1, n_blocks + 1))
-            elif k_param == "half_random":
-                k_i = int(rng.integers(1, max(2, n_blocks // 2 + 1)))
-            elif isinstance(k_param, float):
-                k_i = max(1, min(n_blocks, int(round(k_param * n_blocks))))
+        ks = _pv.draw_k_vector(n_samples, n_blocks, k_param, rng)
+        chosen = _pv.draw_chosen_mask(n_samples, n_blocks, ks, None, rng)
+        for c in range(n_blocks):
+            rows = np.flatnonzero(chosen[:, c])
+            if rows.size == 0:
+                continue
+            n_overlap = int(cliques[c, 0])
+            n_new = int(cliques[c, 1])
+            overlap_vars = cliques[c, 2 : 2 + n_overlap].astype(int)
+            new_vars = cliques[c, 2 + n_overlap : 2 + n_overlap + n_new].astype(int)
+            new_acc = _pv.acc_card(cardinality[new_vars])
+            table = np.asarray(tables[c], dtype=float)
+            if n_overlap == 0:
+                cdf = _pv.row_cdf(table.ravel())
+                cfg = np.zeros(rows.size, dtype=np.int64)
             else:
-                k_i = max(1, min(n_blocks, int(k_param)))
-
-            chosen_cliques = sorted(rng.choice(n_blocks, size=k_i, replace=False))
-
-            for c in chosen_cliques:
-                n_overlap = int(cliques[c, 0])
-                n_new = int(cliques[c, 1])
-                overlap_vars = (
-                    cliques[c, 2 : 2 + n_overlap].astype(int)
-                    if n_overlap > 0
-                    else np.array([], dtype=int)
-                )
-                new_vars = cliques[c, 2 + n_overlap : 2 + n_overlap + n_new].astype(int)
-                table = tables[c]
-                new_card = cardinality[new_vars]
-                new_acc_card = find_acc_card(n_new, new_card)
-
-                if n_overlap == 0:
-                    joint_probs = table.ravel().copy()
-                else:
-                    overlap_card = cardinality[overlap_vars]
-                    overlap_acc_card = find_acc_card(n_overlap, overlap_card)
-                    overlap_vals = pop[i, overlap_vars]
-                    cfg = num_convert_card(overlap_vals, n_overlap, overlap_acc_card)
-                    joint_probs = table[cfg, :].copy()
-
-                psum = np.sum(joint_probs)
-                if psum > 0:
-                    joint_probs /= psum
-                else:
-                    joint_probs = np.ones(len(joint_probs)) / len(joint_probs)
-
-                cumsum = np.cumsum(joint_probs)
-                idx = int(np.searchsorted(cumsum, rng.random()))
-                idx = min(idx, len(joint_probs) - 1)
-                pop[i, new_vars] = index_convert_card(idx, n_new, new_acc_card)
+                ov_acc = _pv.acc_card(cardinality[overlap_vars])
+                cfg = pop[np.ix_(rows, overlap_vars)].astype(np.int64) @ ov_acc
+                cdf = _pv.row_cdf(table)
+            idx = _pv.sample_rows_from_cdf(cdf, cfg, rng)
+            pop[np.ix_(rows, new_vars)] = _pv.decode(idx, new_acc, cardinality[new_vars])
 
 
 class SamplePartialJT(SampleBlockPartial):
@@ -536,35 +492,36 @@ def bn_clique_tables(pop: np.ndarray, n_vars: int, model: BayesianNetworkModel,
     index a configuration (:func:`find_acc_card`) and the normalised joint tables.
     Shared by the partial samplers and the model-informed blocked hill climbing.
     """
-    cardinality = np.asarray(cardinality, dtype=int)
+    cardinality = np.asarray(cardinality, dtype=np.int64)
+    pop = np.asarray(pop)
     cpds = model.parameters
     cliques, clique_acc, clique_probs = [], [], []
+    # pa_cfgs for all variables sharing the same parent set would repeat work; the
+    # per-variable cost is a matmul + bincount (no per-element Python).
     for v in range(n_vars):
         info = cpds[v]
         parents = [int(p) for p in info["parents"]] if isinstance(info, dict) else []
         cv = parents + [v]
-        ccard = cardinality[cv]
-        acc = find_acc_card(len(cv), ccard)
+        acc = _pv.acc_card(cardinality[cv])
         cpd = np.asarray(info["cpd"], dtype=float)
 
         if not parents:
             prob_flat = cpd.ravel().copy()
         else:
-            pa_card = cardinality[parents]
-            pa_acc = find_acc_card(len(parents), pa_card)
-            n_pa_cfg = int(np.prod(pa_card))
-            pa_cfgs = np.sum(pop[:, parents] * pa_acc, axis=1)
+            pa_acc = acc[:-1]                 # accumulated cardinalities of the parents
+            n_pa_cfg = int(acc[-1])           # prod(card[parents]) (v is the slowest axis)
+            pa_cfgs = pop[:, parents].astype(np.int64) @ pa_acc
             pa_prior = 1.0 / max(1, n_pa_cfg)
             pa_counts = np.bincount(pa_cfgs, minlength=n_pa_cfg).astype(float) + pa_prior
             p_pa = pa_counts / pa_counts.sum()
 
             # cpd has shape (n_pa_cfg, card[v])
             joint = cpd * p_pa[:, None]
-            prob_flat = joint.ravel(order="F").copy()
+            prob_flat = joint.ravel(order="F")
 
         psum = prob_flat.sum()
         if psum > 0:
-            prob_flat /= psum
+            prob_flat = prob_flat / psum
         else:
             prob_flat = np.ones(len(prob_flat)) / len(prob_flat)
 
@@ -803,36 +760,15 @@ class SampleDifferentCliquePartial(SamplingMethod):
             k_param.set_pool(n_pool)
             k_param.prepare(self._aux_fitness, n_samples, rng)
 
-        # Mutate k cliques per individual
-        for i in range(n_samples):
-            k_i = self._draw_k(i, n_pool, k_param, rng)
-
-            chosen = rng.choice(n_blocks, size=k_i, replace=False, p=clique_sel_probs)
-            chosen = sorted(chosen, key=lambda v: topo_pos[v])
-
-            for v in chosen:
-                cv = cliques[v]
-                acc = clique_acc[v]
-                probs = clique_probs[v]
-
-                if forbid_current:
-                    c_vals = pop[i, cv]
-                    idx_curr = num_convert_card(c_vals, len(cv), acc)
-
-                    p_sample = probs.copy()
-                    p_sample[idx_curr] = 0.0
-                    total_p = p_sample.sum()
-                    if total_p > 0:
-                        p_sample /= total_p
-                    else:
-                        p_sample = np.ones(len(p_sample))
-                        p_sample[idx_curr] = 0.0
-                        p_sample /= p_sample.sum()
-                else:
-                    p_sample = probs
-
-                idx_new = int(rng.choice(len(p_sample), p=p_sample))
-                pop[i, cv] = index_convert_card(idx_new, len(cv), acc)
+        # Batched over the whole population (see ``_partial_vec``): one weighted draw of
+        # the chosen cliques for every row, then one inverse-CDF draw per clique.
+        ks = _pv.draw_k_vector(n_samples, n_pool, k_param, rng)
+        chosen = _pv.draw_chosen_mask(n_samples, n_blocks, ks, clique_sel_probs, rng)
+        order = sorted(range(n_blocks), key=lambda v: topo_pos[v])
+        cards = [cardinality[cv] for cv in cliques]
+        _pv.apply_joint_cliques(
+            pop, order, chosen, cliques, clique_acc, cards, clique_probs, forbid_current, rng
+        )
 
     def _sample_factorized_different(
         self,
@@ -880,34 +816,13 @@ class SampleDifferentCliquePartial(SamplingMethod):
             k_param.set_pool(n_blocks)
             k_param.prepare(self._aux_fitness, n_samples, rng)
 
-        for i in range(n_samples):
-            k_i = self._draw_k(i, n_blocks, k_param, rng)
-
-            chosen = sorted(rng.choice(n_blocks, size=k_i, replace=False, p=clique_sel_probs))
-
-            for c in chosen:
-                cv = cliques[c]
-                acc = clique_acc[c]
-                probs = clique_probs[c]
-
-                if forbid_current:
-                    c_vals = pop[i, cv]
-                    idx_curr = num_convert_card(c_vals, len(cv), acc)
-
-                    p_sample = probs.copy()
-                    p_sample[idx_curr] = 0.0
-                    total_p = p_sample.sum()
-                    if total_p > 0:
-                        p_sample /= total_p
-                    else:
-                        p_sample = np.ones(len(p_sample))
-                        p_sample[idx_curr] = 0.0
-                        p_sample /= p_sample.sum()
-                else:
-                    p_sample = probs
-
-                idx_new = int(rng.choice(len(p_sample), p=p_sample))
-                pop[i, cv] = index_convert_card(idx_new, len(cv), acc)
+        ks = _pv.draw_k_vector(n_samples, n_blocks, k_param, rng)
+        chosen = _pv.draw_chosen_mask(n_samples, n_blocks, ks, clique_sel_probs, rng)
+        cards = [cardinality[cv] for cv in cliques]
+        _pv.apply_joint_cliques(
+            pop, range(n_blocks), chosen, cliques, clique_acc, cards, clique_probs,
+            forbid_current, rng
+        )
 
 
 class SampleEntropyCliquePartial(SampleDifferentCliquePartial):
