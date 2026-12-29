@@ -4,7 +4,7 @@ PATEDA - Python Algorithms for Estimation of Distribution Algorithms
 A Python port of MATEDA-3.0
 """
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 __author__ = "Roberto Santana (original MATEDA), Claude (Python port)"
 
 from pateda._accelerated import acceleration_summary
