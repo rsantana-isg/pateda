@@ -20,6 +20,7 @@ from pateda.learning.bounded_bn import build_mi_ktree
 from pateda.learning.tree import LearnTreeModel
 from pateda.learning.utils.mutual_information import compute_mutual_information_matrix
 from pateda.learning.utils.weights import normalize_probabilities
+from pateda.selection.weighting import compute_selection_probabilities
 try:
     from pateda.inference.model_logprob import model_logprob
     from pateda.inference.model_quality import rank_correlation
@@ -53,14 +54,85 @@ class TriModel(Model):
 
 
 class LearnTriModel(LearningMethod):
-    """Learn a 3-model ensemble over a shared mutual information matrix."""
+    """Learn a 3-model ensemble over a shared mutual information matrix.
+
+    ``struct_beta`` decouples the *structure* temperature from the *parameter*
+    temperature (Adaptive Beta v2).  By default (``None``) the MI matrix and the
+    conditional tables are both estimated under the selection weights ``p`` that ``EDA``
+    computes with its own beta (beta_param).  With ``struct_beta`` set, the MI matrix --
+    and hence the tree / k-tree structures -- is estimated under Boltzmann weights of
+    inverse temperature beta_struct, while the tables keep ``p``.  It can be
+
+    * a number: a fixed beta_struct (``0`` = unweighted MI);
+    * a controller name of :data:`pateda.selection.adaptive_beta.CONTROLLER_REGISTRY`
+      (``"ess_struct"`` keeps a high effective sample size so few spurious edges appear);
+    * a controller instance (anything with an ``update`` method).
+
+    Call :meth:`bind_eda` so controllers see the whole population and the statistics.
+    """
 
     def __init__(self, k: int = 8, alpha: float = 1.0, bridge: Optional[Any] = None,
-                 members: tuple = (0, 1, 2)):
+                 members: tuple = (0, 1, 2), struct_beta: Any = None):
         self.k = int(k)
         self.alpha = float(alpha)
         self.bridge = bridge
         self.members = tuple(sorted(int(m) for m in members))
+        self.eda_ref: Optional[Any] = None
+        self.struct_beta = struct_beta
+        self.struct_controller = None
+        self.last_struct_beta: Optional[float] = None
+        if isinstance(struct_beta, str):
+            from pateda.selection.adaptive_beta import build_adaptive_beta_controller
+            try:
+                self.struct_controller = build_adaptive_beta_controller(struct_beta, k=self.k)
+            except TypeError:
+                self.struct_controller = build_adaptive_beta_controller(struct_beta)
+        elif struct_beta is not None and hasattr(struct_beta, "update"):
+            self.struct_controller = struct_beta
+        elif struct_beta is not None:
+            if isinstance(struct_beta, bool):
+                raise ValueError(
+                    f"struct_beta must be None, a non-negative finite number, a controller name "
+                    f"or a controller instance, got {struct_beta!r}")
+            try:
+                val = float(struct_beta)       # validate: must be a non-negative finite number
+            except (TypeError, ValueError):
+                raise ValueError(
+                    f"struct_beta must be None, a non-negative finite number, a controller name "
+                    f"or a controller instance, got {struct_beta!r}") from None
+            if not np.isfinite(val) or val < 0.0:
+                raise ValueError(f"struct_beta must be finite and >= 0, got {struct_beta!r}")
+
+    def bind_eda(self, eda: Any):
+        """Bind the parent EDA (population / statistics seen by a beta_struct controller)."""
+        self.eda_ref = eda
+
+    def _structure_weights(self, generation: int, data: np.ndarray, fit_arr: np.ndarray,
+                           sw: Optional[np.ndarray]) -> Optional[np.ndarray]:
+        """Sample weights used to estimate the MI matrix (the structure)."""
+        if self.struct_beta is None:
+            self.last_struct_beta = None
+            return sw
+        if self.struct_controller is not None:
+            pop, fit = data, fit_arr
+            ref = self.eda_ref
+            if ref is not None:
+                full_pop = getattr(ref, "population", None)
+                full_fit = getattr(ref, "fitness", None)
+                if (full_pop is not None and full_fit is not None
+                        and np.asarray(full_pop).ndim == 2
+                        and np.asarray(full_pop).shape[1] == data.shape[1]
+                        and np.asarray(full_pop).shape[0] >= data.shape[0]):
+                    pop, fit = np.asarray(full_pop), np.ravel(full_fit)
+            beta = float(self.struct_controller.update(
+                generation, pop, fit, data, fit_arr,
+                statistics=getattr(ref, "statistics", None), eda=ref))
+        else:
+            beta = float(self.struct_beta)
+        self.last_struct_beta = beta
+        if beta == 0.0:
+            return None
+        return compute_selection_probabilities(fit_arr, mode="boltzmann", beta=beta)
 
     def learn(self, generation: int, n_vars: int, cardinality: np.ndarray,
               population: np.ndarray, fitness: np.ndarray, **params: Any) -> TriModel:
@@ -69,8 +141,10 @@ class LearnTriModel(LearningMethod):
         fit_arr = np.ravel(fitness)
         sw = normalize_probabilities(params.get("p"), data.shape[0])
 
-        # Step 1: Compute pairwise MI matrix once on selected population
-        mi = compute_mutual_information_matrix(data, card, weights=sw)
+        # Step 1: Compute pairwise MI matrix once on selected population (the structure
+        # temperature beta_struct may differ from the parameter temperature behind ``sw``)
+        sw_struct = self._structure_weights(generation, data, fit_arr, sw)
+        mi = compute_mutual_information_matrix(data, card, weights=sw_struct)
 
         # Step 2: Model 0 - Univariate
         if 0 in self.members:
@@ -167,6 +241,7 @@ class LearnTriModel(LearningMethod):
                 "r_univariate": r_u,
                 "r_tree": r_t,
                 "r_scaffold": r_s,
+                "beta_struct": self.last_struct_beta,
             })
 
         return tri_model

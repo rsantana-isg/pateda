@@ -18,6 +18,49 @@ All notable changes to `pateda` are documented here. The format follows
   releases.
 * Every warning message names the replacement.
 
+## [Unreleased] - Phase 1b, Adaptive Beta v2
+
+### Added
+- `selection/adaptive_beta.py`: `ess_sample_budget(n, k, c) = c * 2**k * n / k` and
+  `small_sample_weight(n_selected, n, k, c)`; the ESS, Dual and RTR controllers take `k`, `c`
+  and `regime` (`"ess"` default, `"legacy"` restores the old `N/n <= 15` branches).
+- `"ess_struct"` controller: a high, fixed-band ESS controller for the *structure* temperature
+  (logged under `statistics.custom["beta_struct_history"]`, never mixed with the parameter
+  beta's `beta_history`).
+- `LearnTriModel(struct_beta=...)`: decouples beta_struct (MI matrix / tree and k-tree
+  structure) from beta_param (conditional tables keep the EDA's selection weights `p`). Accepts
+  `None` (unchanged behaviour), a number (`0` = unweighted MI), a controller name or instance;
+  `bind_eda(eda)` gives a controller the whole population and the statistics.
+  JTS tag key `BSP.<same|number|controller>`, config field `tri_beta_struct`.
+- `RestrictedTournamentReplacement.last_acceptance_rate` / `last_n_accepted` /
+  `last_n_offspring`: the exact fraction of offspring that replaced a population member
+  (`c_restricted_tournament_replace` now returns the accepted count);
+  `TriModelReplacement.last_acceptance_rate` forwards it.
+- `LearnTriScaffold(controller_inputs="full"|"selected")`.
+- JTS tags `W.boltz_rtr_local|rtr_global|rtr_window` are accepted for the TriModel (each
+  adaptive controller now runs on the U+T+S ensemble: `tests/test_adaptive_beta_v2.py`).
+
+### Changed
+- ESS / Dual / RTR controllers: the sample-size regime is a smooth function of
+  `n_selected / (c*2**k*n/k)` instead of the hard `N/n <= 15` switch (defaults `k=8`, `c=0.25`
+  reproduce the old boundary near N ~ 15n for n = 16 and 64; they have **not** been tuned or
+  validated at scale). Pass `regime="legacy"` to reproduce earlier reports.
+- `RTREnsembleBetaController` (global mode) uses the true RTR acceptance rate when the
+  replacement reports it (`acc_source == "rtr"`); the changed-rows fraction is only a labelled
+  fallback (`"proxy"`). The class docstring (window `N//20` vs `N//40`) is corrected.
+- **Behaviour change:** `LearnTriScaffold` now passes the *whole* population (and the EDA's
+  statistics) to its beta controllers, as the single-controller path of `EDA` does; before it
+  passed the selected set, which distorted every `N/n`-dependent rule. Use
+  `controller_inputs="selected"` to reproduce earlier trajectories.
+
+### Verified, not changed
+- The FPS-statistics defect of `audit_adaptive_beta_schedules.md` (C1) is not present in the
+  dev tree (`EDA.run` publishes `eda.statistics`; FPS also keeps its own history); a regression
+  test now guards it.
+- Not changed: Dual-controller hybrid-ratio direction (audit H4), the double application of the
+  S5 window (H3), and the "local" RTR controller still measures a success rate against a
+  fitness threshold, not an RTR acceptance (H2, documented in the class docstring).
+
 ## [Unreleased] - Phase 1b, Round B1 (P3EDA acceleration targets)
 
 ### Changed

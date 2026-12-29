@@ -42,11 +42,19 @@ class LearnTriScaffold(LearningMethod):
         bridge: Optional[Any] = None,
         controllers: Sequence[str] = ("fps", "vfs", "ess"),
         rho_mode: str = "shared",
+        controller_inputs: str = "full",
     ):
         self.k = int(k)
         self.alpha = float(alpha)
         self.bridge = bridge
         self.rho_mode = str(rho_mode).lower()  # "shared" or "specific"
+        # What the beta controllers see as ``population`` / ``fitness``: the whole current
+        # population ("full", like the single-controller path of ``EDA``; the controllers'
+        # sample-size logic assumes it) or the selected set ("selected", the behaviour before
+        # Adaptive Beta v2, kept to reproduce earlier results).
+        if controller_inputs not in ("full", "selected"):
+            raise ValueError(f"controller_inputs must be 'full' or 'selected', got {controller_inputs!r}")
+        self.controller_inputs = controller_inputs
         self.controller_names = list(controllers)
         if len(self.controller_names) != 3:
             raise ValueError(f"LearnTriScaffold requires exactly 3 controllers, got {self.controller_names}")
@@ -82,15 +90,28 @@ class LearnTriScaffold(LearningMethod):
         scaffold_models: List[BayesianNetworkModel] = []
         current_betas: List[float] = []
 
+        # ``EDA.run`` publishes its ``Statistics`` as ``eda.statistics``: FPS needs its
+        # mean/std history, and every controller logs its beta into ``statistics.custom``.
         stats_obj = getattr(self.eda_ref, "statistics", None) if self.eda_ref is not None else None
+
+        ctrl_pop, ctrl_fit = data, fit_arr
+        if self.controller_inputs == "full" and self.eda_ref is not None:
+            full_pop = getattr(self.eda_ref, "population", None)
+            full_fit = getattr(self.eda_ref, "fitness", None)
+            if (full_pop is not None and full_fit is not None
+                    and np.asarray(full_pop).ndim == 2
+                    and np.asarray(full_pop).shape[1] == data.shape[1]
+                    and np.asarray(full_pop).shape[0] >= data.shape[0]):
+                ctrl_pop = np.asarray(full_pop)
+                ctrl_fit = np.ravel(full_fit)
 
         # Update each controller and build its corresponding JT Scaffold model
         for i, (ctrl, ctrl_name) in enumerate(zip(self.controllers, self.controller_names)):
             # Update adaptive controller
             beta_i = ctrl.update(
                 generation,
-                data,
-                fit_arr,
+                ctrl_pop,
+                ctrl_fit,
                 data,
                 fit_arr,
                 statistics=stats_obj,

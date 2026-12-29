@@ -47,7 +47,16 @@ def build_tri_model_jts(cfg, n_vars: int, fitness_func: Callable, pop_size: int,
     k = getattr(cfg, "tw_k", 8)
 
     members = tuple({"u": 0, "t": 1, "s": 2}[c] for c in getattr(cfg, "tri_members", "uts"))
-    learner = LearnTriModel(k=k, alpha=1.0, bridge=bridge, members=members)
+    bs = getattr(cfg, "tri_beta_struct", "same")
+    if bs in ("same", "none", ""):
+        struct_beta = None
+    else:
+        try:
+            struct_beta = float(bs)            # a fixed beta_struct
+        except ValueError:
+            struct_beta = bs                   # a controller name, e.g. "ess_struct"
+    learner = LearnTriModel(k=k, alpha=1.0, bridge=bridge, members=members,
+                            struct_beta=struct_beta)
     sampler = SampleTriModel(pop_size, bridge=bridge, split_rule=split_rule, min_floor=1, members=members,
                              mode=getattr(cfg, "sampler", "full"), rho=getattr(cfg, "rho", 0.5), mpc=(getattr(cfg, "mpc", "none") == "tri"))
 
@@ -86,11 +95,15 @@ def build_tri_model_jts(cfg, n_vars: int, fitness_func: Callable, pop_size: int,
         from pateda.selection.adaptive_beta import build_adaptive_beta_controller
         ctrl_name = cfg.weighting[len("boltz_"):]
         wmode = "boltzmann"
-        beta = build_adaptive_beta_controller(ctrl_name)
+        try:
+            beta = build_adaptive_beta_controller(ctrl_name, k=k)
+        except TypeError:
+            beta = build_adaptive_beta_controller(ctrl_name)
     else:
         wmode, beta = "boltzmann", float(cfg.weighting[len("boltz"):])
 
     eda = EDA(pop_size, n_vars, fitness_func, card, comps, random_seed=seed,
               selection_weighting=wmode, weighting_beta=beta)
 
+    learner.bind_eda(eda)
     return JTSEDA(eda, cfg, bridge, learner)

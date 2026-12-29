@@ -28,21 +28,85 @@ population scales (N=10n) while remaining fully general for large populations:
    Feedback controller monitoring offspring acceptance rate in Restricted Tournament
    Replacement (RTR). Uses population-scaled window size w = max(2, N / 40) for N=10n
    to protect fragile niches on deceptive problems.
+
+Adaptive Beta v2 (Phase 1b)
+---------------------------
+* The hard-coded ``N/n <= 15`` regime switches of the ESS, Dual and RTR controllers are
+  replaced by a *sample-size-driven* weight: the number of selected individuals is compared
+  with the sample budget ``c * 2**k * n / k`` that a clique table of ``k`` parents needs for
+  stable estimates (:func:`ess_sample_budget`); ``small_sample_weight`` in (0, 1) blends the
+  small-sample and large-sample settings smoothly.  ``regime="legacy"`` restores the old
+  ``N/n <= 15`` branches (to reproduce earlier reports).
+* The RTR controller reads the *true* acceptance rate (offspring that replaced a population
+  member) reported by ``RestrictedTournamentReplacement.last_acceptance_rate``; the old
+  fraction-of-changed-rows proxy is only a labelled fallback.
+* ``"ess_struct"``: a high-ESS controller meant for the *structure-learning* temperature
+  (beta_struct), decoupled from the parameter temperature (beta_param) in ``LearnTriModel``.
 """
 
 from typing import Any, Dict, List, Optional
 import numpy as np
 
 
-class BaseAdaptiveBetaController:
-    """Base class for dynamic Boltzmann beta adaptation."""
+def ess_sample_budget(n_vars: int, k: int = 8, c: float = 0.25) -> float:
+    """Effective sample size ``c * 2**k * n / k`` needed for stable clique-table estimates.
 
-    def __init__(self, beta_min: float = 0.5, beta_max: float = 4.0, beta_init: float = 1.5):
+    A BN whose families have up to ``k`` parents has about ``n`` tables of ``2**k`` cells
+    each; ``2**k * n / k`` is the number of cells a sample has to cover per "degree of
+    freedom" of the structure, and ``c`` is the number of effective samples per such cell.
+    """
+    k_int = int(k)
+    c_val = float(c)
+    if k_int < 1:
+        raise ValueError(f"k must be >= 1, got {k!r}")
+    if not np.isfinite(c_val) or c_val <= 0.0:
+        raise ValueError(f"c must be positive and finite, got {c!r}")
+    return c_val * float(2 ** k_int) * float(max(1, n_vars)) / float(k_int)
+
+
+def small_sample_weight(n_selected: float, n_vars: int, k: int = 8, c: float = 0.25) -> float:
+    """Smooth indicator in (0, 1) of the small-sample regime: ``1 / (1 + s**2)`` with
+    ``s = n_selected / ess_sample_budget``.  ``-> 1`` when the selected set is much smaller
+    than the budget (conservative settings), ``-> 0`` when it is much larger."""
+    s = float(n_selected) / max(1e-12, ess_sample_budget(n_vars, k, c))
+    return float(1.0 / (1.0 + s * s))
+
+
+class BaseAdaptiveBetaController:
+    """Base class for dynamic Boltzmann beta adaptation.
+
+    ``k`` / ``c`` define the sample budget of :func:`ess_sample_budget` used by the
+    controllers that depend on the sample size; ``regime="legacy"`` restores the former
+    ``N/n <= 15`` branches.  ``history_key`` is the ``statistics.custom`` entry this
+    controller logs its beta under (a structure-temperature controller uses its own).
+    """
+
+    history_key = "beta_history"
+
+    def __init__(self, beta_min: float = 0.5, beta_max: float = 4.0, beta_init: float = 1.5,
+                 k: int = 8, c: float = 0.25, regime: str = "ess"):
+        if regime not in ("ess", "legacy"):
+            raise ValueError(f"regime must be 'ess' or 'legacy', got {regime!r}")
+        if int(k) < 1:
+            raise ValueError(f"k must be >= 1, got {k!r}")
+        if not np.isfinite(float(c)) or float(c) <= 0.0:
+            raise ValueError(f"c must be positive and finite, got {c!r}")
         self.beta_min = float(beta_min)
         self.beta_max = float(beta_max)
         self.beta_init = float(beta_init)
         self.beta = float(beta_init)
+        self.k = int(k)
+        self.c = float(c)
+        self.regime = regime
         self.history: List[float] = []
+
+    def _small_sample(self, pop_size: int, n_selected: int, n_vars: int) -> float:
+        """Weight of the small-sample setting (see :func:`small_sample_weight`).
+
+        In ``regime="legacy"`` this is the former hard switch ``N/n <= 15`` (0 or 1)."""
+        if self.regime == "legacy":
+            return 1.0 if pop_size / max(1, n_vars) <= 15 else 0.0
+        return small_sample_weight(n_selected, n_vars, self.k, self.c)
 
     def update(
         self,
@@ -60,9 +124,7 @@ class BaseAdaptiveBetaController:
     def _record(self, statistics: Any = None):
         self.history.append(float(self.beta))
         if statistics is not None and hasattr(statistics, "custom"):
-            if "beta_history" not in statistics.custom:
-                statistics.custom["beta_history"] = []
-            statistics.custom["beta_history"].append(float(self.beta))
+            statistics.custom.setdefault(self.history_key, []).append(float(self.beta))
 
 
 class FitnessProgressBetaController(BaseAdaptiveBetaController):
@@ -241,9 +303,21 @@ class EffectiveSampleSizeBetaController(BaseAdaptiveBetaController):
         decay_gen: float = 18.0,
         beta_min: float = 0.2,
         beta_max: float = 4.5,
+        k: int = 8,
+        c: float = 0.25,
+        regime: str = "ess",
+        eta_early: Optional[float] = None,
+        eta_late: Optional[float] = None,
+        adapt_stagnation: bool = True,
     ):
-        super().__init__(beta_min=beta_min, beta_max=beta_max, beta_init=1.4)
+        super().__init__(beta_min=beta_min, beta_max=beta_max, beta_init=1.4,
+                         k=k, c=c, regime=regime)
         self.decay_gen = float(decay_gen)
+        # fixed operating band (overrides the sample-size-driven one), e.g. for the
+        # structure temperature; ``adapt_stagnation=False`` disables the stagnation expansion
+        self.eta_early = None if eta_early is None else float(eta_early)
+        self.eta_late = None if eta_late is None else float(eta_late)
+        self.adapt_stagnation = bool(adapt_stagnation)
         self.best_so_far: Optional[float] = None
         self.stag_count = 0
 
@@ -264,7 +338,6 @@ class EffectiveSampleSizeBetaController(BaseAdaptiveBetaController):
             return float(self.beta)
 
         pop_size, n_vars = population.shape
-        ratio = pop_size / max(1, n_vars)
 
         cur_best = float(np.max(fitness)) if len(fitness) > 0 else 0.0
         if self.best_so_far is None or cur_best > self.best_so_far + 1e-6:
@@ -273,19 +346,25 @@ class EffectiveSampleSizeBetaController(BaseAdaptiveBetaController):
         else:
             self.stag_count += 1
 
-        # Operating band: for N=10n, keep ESS higher [0.35, 0.60] to prevent model drift
-        if ratio <= 15:
-            eta_early, eta_late = 0.60, 0.35
-            min_absolute_ess = min(float(n), max(60.0, 0.35 * n))
-        else:
-            eta_early, eta_late = 0.45, 0.15
-            min_absolute_ess = min(float(n), max(100.0, 0.15 * n))
+        # Operating band driven by the sample size relative to the clique-table budget
+        # c*2^k*n/k (small samples keep ESS high [0.35, 0.60] to prevent model drift; large
+        # samples can sharpen to [0.15, 0.45]); the two settings are blended smoothly.
+        sw = self._small_sample(pop_size, n, n_vars)
+        eta_early = sw * 0.60 + (1.0 - sw) * 0.45
+        eta_late = sw * 0.35 + (1.0 - sw) * 0.15
+        floor_abs = sw * 60.0 + (1.0 - sw) * 100.0
+        floor_frac = sw * 0.35 + (1.0 - sw) * 0.15
+        min_absolute_ess = min(float(n), max(floor_abs, floor_frac * n))
+        if self.eta_early is not None:
+            eta_early = self.eta_early
+        if self.eta_late is not None:
+            eta_late = self.eta_late
 
         eta_t = eta_late + (eta_early - eta_late) * np.exp(-float(generation) / self.decay_gen)
         target_ess = float(np.clip(eta_t, 1e-3, 1.0)) * n
 
         # If stagnant, expand ESS target to broaden sampling
-        if self.stag_count >= 2:
+        if self.adapt_stagnation and self.stag_count >= 2:
             target_ess = min(float(n), target_ess * (1.0 + 0.12 * min(5, self.stag_count)))
 
         target_ess = max(min_absolute_ess, target_ess)
@@ -347,8 +426,12 @@ class DualCoAdaptationBetaController(BaseAdaptiveBetaController):
         delta_rho: float = 0.05,
         h_min: float = 0.20,
         stag_patience: int = 2,
+        k: int = 8,
+        c: float = 0.25,
+        regime: str = "ess",
     ):
-        super().__init__(beta_min=beta_min, beta_max=beta_max, beta_init=beta_init)
+        super().__init__(beta_min=beta_min, beta_max=beta_max, beta_init=beta_init,
+                         k=k, c=c, regime=regime)
         self.rho_min = float(rho_min)
         self.rho_max = float(rho_max)
         self.rho = float(rho_init)
@@ -370,7 +453,6 @@ class DualCoAdaptationBetaController(BaseAdaptiveBetaController):
         eda: Any = None,
     ) -> float:
         pop_size, n_vars = population.shape
-        ratio = pop_size / max(1, n_vars)
 
         cur_best = float(np.max(fitness)) if len(fitness) > 0 else 0.0
         if self.best_so_far is None or cur_best > self.best_so_far + 1e-6:
@@ -384,7 +466,9 @@ class DualCoAdaptationBetaController(BaseAdaptiveBetaController):
         p0 = 1.0 - p1
         h_mean = float(np.mean(-(p1 * np.log2(p1) + p0 * np.log2(p0))))
 
-        effective_beta_max = 1.8 if ratio <= 15 else self.beta_max
+        # conservative ceiling (1.8) in the small-sample regime, ``beta_max`` otherwise
+        sw = self._small_sample(pop_size, len(np.ravel(selected_fitness)), n_vars)
+        effective_beta_max = float(min(self.beta_max, sw * 1.8 + (1.0 - sw) * self.beta_max))
 
         if self.stag_count == 0 and h_mean > self.h_min:
             # Steady progress: sharpen exploitation (increase full-model sampling fraction rho)
@@ -409,16 +493,41 @@ class DualCoAdaptationBetaController(BaseAdaptiveBetaController):
         return float(self.beta)
 
 
+def _find_replacement_acceptance(eda: Any) -> Optional[float]:
+    """True acceptance rate of the last replacement of ``eda`` (offspring that replaced a
+    population member / offspring), looking through wrapper replacements (``.inner``)."""
+    repl = getattr(getattr(eda, "components", None), "replacement", None)
+    seen = 0
+    while repl is not None and seen < 8:
+        rate = getattr(repl, "last_acceptance_rate", None)
+        if rate is not None:
+            return float(rate)
+        repl = getattr(repl, "inner", None)
+        seen += 1
+    return None
+
+
 class RTREnsembleBetaController(BaseAdaptiveBetaController):
     """
-    Strategy 5: Niched RTR Acceptance Feedback Controller - Refined for Small N.
-    
+    Strategy 5: Niched RTR Acceptance Feedback Controller.
+
     Variants:
-    - "local" (Variant A): Scaffold-specific RTR acceptance feedback (n_imp_i / n_samp_i)
-      controls beta_i. RTR window remains standard w = max(2, pop_size // 20).
-    - "global" (Variant B): Ensemble-wide RTR acceptance feedback (population replacement rate)
-      controls beta, with active small-population niche protection (w = max(2, pop_size // 40)
-      when N <= 15n).
+    - ``"local"`` (Variant A): the offspring of the scaffold ``model_idx`` that beat the
+      threshold of the TriModel bridge (``n_improved / n_sampled`` of the last generation)
+      control beta.  This is a *success* rate against a fitness threshold, not an RTR
+      acceptance.
+    - ``"global"`` (Variant B): the **true RTR acceptance rate** -- the fraction of the
+      last generation's offspring that replaced a population member, reported by
+      ``RestrictedTournamentReplacement.last_acceptance_rate`` (also through wrappers such
+      as ``TriModelReplacement``) -- controls beta.  If the replacement does not report
+      it, the fraction of population rows that changed since the previous call is used as
+      a labelled proxy (``acc_source == "proxy"``).
+
+    ``scale_window=True`` additionally shrinks the RTR window to ``max(2, N // 40)`` when
+    the selected set is in the small-sample regime (``small_sample_weight >= 0.5``;
+    ``N / n <= 15`` with ``regime="legacy"``), to protect fragile niches; the default
+    window of the pipelines is ``N // 20``.  ``acc_source`` records where the last
+    acceptance came from (``"rtr"``, ``"bridge"`` or ``"proxy"``).
     """
 
     def __init__(
@@ -433,17 +542,25 @@ class RTREnsembleBetaController(BaseAdaptiveBetaController):
         mode: str = "global",
         model_idx: int = 2,
         scale_window: bool = False,
+        k: int = 8,
+        c: float = 0.25,
+        regime: str = "ess",
     ):
-        super().__init__(beta_min=beta_min, beta_max=beta_max, beta_init=beta_init)
+        super().__init__(beta_min=beta_min, beta_max=beta_max, beta_init=beta_init,
+                         k=k, c=c, regime=regime)
         self.acc_low = float(acc_low)
         self.acc_high = float(acc_high)
         self.gamma_inc = float(gamma_inc)
         self.gamma_dec = float(gamma_dec)
         self.mode = str(mode).lower()
+        if self.mode not in ("global", "local"):
+            raise ValueError(f"mode must be 'global' or 'local', got {mode!r}")
         self.model_idx = int(model_idx)
         self.scale_window = bool(scale_window)
         self.last_pop: Optional[np.ndarray] = None
         self.window_adjusted = False
+        self.acc_source: Optional[str] = None
+        self.last_acc_rate: Optional[float] = None
 
     def update(
         self,
@@ -456,19 +573,23 @@ class RTREnsembleBetaController(BaseAdaptiveBetaController):
         eda: Any = None,
     ) -> float:
         pop_size, n_vars = population.shape
-        ratio = pop_size / max(1, n_vars)
+        sw = self._small_sample(pop_size, len(np.ravel(selected_fitness)), n_vars)
 
-        # Scale RTR window to protect fragile niches at small N (Variant B)
-        if self.scale_window and not self.window_adjusted and ratio <= 15:
-            if eda is not None and hasattr(eda, "components") and hasattr(eda.components, "replacement"):
-                repl = eda.components.replacement
-                inner = getattr(repl, "inner", repl)
-                if hasattr(inner, "window_size"):
-                    inner.window_size = max(2, pop_size // 40)
+        # Shrink the RTR window to protect fragile niches in the small-sample regime
+        if self.scale_window and not self.window_adjusted and sw >= 0.5:
+            repl = getattr(getattr(eda, "components", None), "replacement", None)
+            seen = 0
+            while repl is not None and seen < 8:
+                if hasattr(repl, "window_size"):
+                    repl.window_size = max(2, pop_size // 40)
                     self.window_adjusted = True
+                    break
+                repl = getattr(repl, "inner", None)
+                seen += 1
 
-        effective_beta_max = 1.9 if ratio <= 15 else self.beta_max
+        effective_beta_max = float(min(self.beta_max, sw * 1.9 + (1.0 - sw) * self.beta_max))
         acc_rate: Optional[float] = None
+        self.acc_source = None
 
         if self.mode == "local":
             bridge = None
@@ -487,12 +608,21 @@ class RTREnsembleBetaController(BaseAdaptiveBetaController):
                 n_imp = rec.get("n_improved_gen", [0, 0, 0])
                 if self.model_idx < len(n_samp) and n_samp[self.model_idx] > 0:
                     acc_rate = float(n_imp[self.model_idx] / n_samp[self.model_idx])
+                    self.acc_source = "bridge"
 
-        # If mode == "global" or local bridge unavailable, use population replacement rate
+        # global mode (or no local bridge): the true RTR acceptance of the last replacement
+        if acc_rate is None:
+            true_rate = _find_replacement_acceptance(eda) if eda is not None else None
+            if true_rate is not None:
+                acc_rate = true_rate
+                self.acc_source = "rtr"
+        # labelled proxy: fraction of rows that changed since the previous call
         if acc_rate is None and self.last_pop is not None and len(self.last_pop) == len(population):
             n_changed = int(np.sum(np.any(population != self.last_pop, axis=1)))
             acc_rate = float(n_changed / max(1, len(population)))
+            self.acc_source = "proxy"
 
+        self.last_acc_rate = acc_rate
         if acc_rate is not None:
             if acc_rate < self.acc_low:
                 self.beta = max(self.beta_min, self.beta * self.gamma_dec)
@@ -501,16 +631,22 @@ class RTREnsembleBetaController(BaseAdaptiveBetaController):
 
             if statistics is not None and hasattr(statistics, "custom"):
                 key = f"rtr_acc_{self.mode}"
-                if key not in statistics.custom:
-                    statistics.custom[key] = []
-                statistics.custom[key].append(acc_rate)
-                if "rtr_acc_history" not in statistics.custom:
-                    statistics.custom["rtr_acc_history"] = []
-                statistics.custom["rtr_acc_history"].append(acc_rate)
+                statistics.custom.setdefault(key, []).append(acc_rate)
+                statistics.custom.setdefault("rtr_acc_history", []).append(acc_rate)
 
         self.last_pop = population.copy()
         self._record(statistics)
         return float(self.beta)
+
+
+def _make_ess_struct(**kw) -> "EffectiveSampleSizeBetaController":
+    kw.setdefault("eta_early", 0.70)
+    kw.setdefault("eta_late", 0.55)
+    kw.setdefault("adapt_stagnation", False)
+    kw.setdefault("beta_max", 3.0)
+    ctrl = EffectiveSampleSizeBetaController(**kw)
+    ctrl.history_key = "beta_struct_history"
+    return ctrl
 
 
 CONTROLLER_REGISTRY = {
@@ -522,6 +658,9 @@ CONTROLLER_REGISTRY = {
     "rtr_global": lambda **kw: RTREnsembleBetaController(mode="global", scale_window=False, **kw),
     "rtr_window": lambda **kw: RTREnsembleBetaController(mode="global", scale_window=True, **kw),
     "rtr_local": lambda **kw: RTREnsembleBetaController(mode="local", scale_window=False, **kw),
+    # structure temperature (beta_struct): high, fixed ESS band so the MI / structure is
+    # estimated from many effective samples (few spurious edges); no stagnation expansion
+    "ess_struct": lambda **kw: _make_ess_struct(**kw),
 }
 
 

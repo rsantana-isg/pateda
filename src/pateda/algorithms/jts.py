@@ -45,7 +45,7 @@ _HREPL = ("por", "trunc")
 _RESTART = ("none", "conv")
 _CSEL = ("inv", "uniform", "entropy")
 _MPC_RE = re.compile(r"^(none|single|worst|tri|m\d+(kmpc|clamp))$")      # "tri": learner=tri_model only, the exact MPC of every model joins the offspring
-_W_RE = re.compile(r"^(uniform|prop|boltz\d+(\.\d+)?|boltz_(fps|vfs|ess|dual|rtr)|multi_beta|multi_s4_spec|multi_s4_shared|multi_s5_local|multi_s5_window|multi_t(1|2|3|4|5|6|7|8|9|10))$")
+_W_RE = re.compile(r"^(uniform|prop|boltz\d+(\.\d+)?|boltz_(fps|vfs|ess|dual|rtr|rtr_local|rtr_global|rtr_window)|multi_beta|multi_s4_spec|multi_s4_shared|multi_s5_local|multi_s5_window|multi_t(1|2|3|4|5|6|7|8|9|10))$")
 _K_RE = re.compile(r"^(\d+|auto16|adaptive)$")
 _INITS = ("rand", "arch")
 _KMODES = ("fixed", "pow", "geo", "poi", "rank", "slot")
@@ -113,6 +113,8 @@ class JTSConfig:
     #                             aliases are normalised to uniform / improvement / correlation, so a tag has one spelling
     tri_thresh: str = "mean_best"  # "mean_best" (mean of top 50%) or "worst"
     tri_members: str = "uts"   # active models: u = univariate, t = connected tree, s = JT scaffold ("uts" all, "ts", "us", "s")
+    tri_beta_struct: str = "same"  # structure temperature beta_struct of the TriModel MI matrix: "same" (= the parameter
+    #                                weights), a number (fixed beta; 0 = unweighted) or a controller name ("ess_struct")
 
     def __post_init__(self):
         object.__setattr__(self, "k_blocks", str(self.k_blocks))
@@ -177,6 +179,19 @@ class JTSConfig:
             # BHC on a Kikuchi model (BHC.A / BHC.B): needs no MPC, so the budget rules hd / ihd are rejected by the generic BHC check
         if self.mpc == "tri" and self.learner != "tri_model":
             raise ValueError("M.tri is only for learner=tri_model")
+        bs = self.tri_beta_struct
+        if bs not in ("same", "none"):
+            try:
+                val = float(bs)
+            except ValueError:
+                from pateda.selection.adaptive_beta import CONTROLLER_REGISTRY
+                if bs not in CONTROLLER_REGISTRY:
+                    raise ValueError(f"bad BSP {bs!r}: 'same', a non-negative finite number or one of {sorted(CONTROLLER_REGISTRY)}")
+            else:
+                if not math.isfinite(val) or val < 0.0:
+                    raise ValueError(f"bad BSP {bs!r}: numeric beta_struct must be finite and >= 0")
+            if self.learner != "tri_model":
+                raise ValueError("BSP (beta_struct) is only supported by learner=tri_model")
         if self.learner in ("tri_model", "tri_scaffold"):
             canon = {"uni": "uniform", "worst_improvement": "improvement", "worst": "improvement", "succ": "improvement", "imp": "improvement",
                      "corr": "correlation"}.get(self.tri_split, self.tri_split)
@@ -253,6 +268,7 @@ _KEYS = {
     "KIL": ("kik_prior", str, False),
     "SPLIT": ("tri_split", str, False),
     "TT": ("tri_thresh", str, False), "MEM": ("tri_members", str, False),
+    "BSP": ("tri_beta_struct", str, False),
 }
 _FIELD_TO_KEY = {v[0]: k for k, v in _KEYS.items()}
 _DEFAULTS = JTSConfig()
