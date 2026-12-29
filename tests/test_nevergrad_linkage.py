@@ -8,7 +8,9 @@ import types
 import numpy as np
 import pytest
 
-import ioh
+# Optional dependencies: skip the whole module when they are not installed.
+ioh = pytest.importorskip("ioh")
+pytest.importorskip("nevergrad")
 
 # Ensure modern 'ioh' satisfies Nevergrad's legacy 'IOHexperimenter' import
 class _IOHWrapper:
