@@ -200,4 +200,5 @@ def create_discretized_rastrigin_objective_function(bits_per_var: int = 10,
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

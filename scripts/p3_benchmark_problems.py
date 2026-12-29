@@ -45,6 +45,14 @@ class P3BenchmarkProblem:
         self.name = name
         self.length = length
         self.eval_fn = eval_fn
+        # ``eval_fn`` already accepts a (N, n) population; advertise it as the batch
+        # hook so ``EDA.evaluate_fitness`` evaluates a generation in one call instead
+        # of one Python call per individual.
+        if not hasattr(eval_fn, "evaluate_population"):
+            try:
+                eval_fn.evaluate_population = eval_fn
+            except (AttributeError, TypeError):
+                pass
         self.optimum = float(optimum)
         self.interaction_matrix = interaction_matrix
         self.optimal_solution = optimal_solution

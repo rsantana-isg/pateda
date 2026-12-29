@@ -161,4 +161,5 @@ def create_tree_max_objective_function(instance: TreeMaxInstance, log_prob: bool
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

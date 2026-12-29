@@ -737,6 +737,7 @@ def create_k_deceptive_function(k: int = 3):
         for i in range(pop_size):
             fitness[i] = k_deceptive(population[i], k)
         return fitness
+    objective.evaluate_population = objective
     return objective
 
 
@@ -751,6 +752,7 @@ def create_hiff_function():
         for i in range(pop_size):
             fitness[i] = hiff(population[i])
         return fitness
+    objective.evaluate_population = objective
     return objective
 
 
@@ -765,6 +767,7 @@ def create_decep3_function(overlap: bool = True):
         for i in range(pop_size):
             fitness[i] = decep3(population[i], overlap)
         return fitness
+    objective.evaluate_population = objective
     return objective
 
 
@@ -779,4 +782,5 @@ def create_polytree3_function(overlap: bool = False):
         for i in range(pop_size):
             fitness[i] = first_polytree3_ochoa(population[i], overlap)
         return fitness
+    objective.evaluate_population = objective
     return objective

@@ -131,4 +131,5 @@ def create_summation_cancellation_objective_function(encoding: str = 'binary'):
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

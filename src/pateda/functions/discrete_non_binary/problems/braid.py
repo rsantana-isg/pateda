@@ -324,6 +324,73 @@ def braid_fitness(x: Sequence[int], generators: Sequence[np.ndarray], target: np
     return (1.0 - lam) / (1.0 + eps) + lam / l
 
 
+def _batch_dist(M: np.ndarray, norm: str) -> np.ndarray:
+    """Matrix norm of every matrix of a ``(N, d, d)`` stack."""
+    if norm == "fro":
+        return np.sqrt((M.real ** 2 + M.imag ** 2).sum(axis=(1, 2)))
+    if norm == "op":
+        return np.linalg.norm(M, 2, axis=(1, 2))
+    raise ValueError(f"norm must be 'fro' or 'op', got {norm!r}")
+
+
+def braid_prefix_errors_batch(X: np.ndarray, generators: Sequence[np.ndarray],
+                              target: np.ndarray, phase_invariant: bool = False,
+                              norm: str = "fro", prefixes: bool = True) -> np.ndarray:
+    """Vectorised :func:`braid_prefix_errors` for a whole population.
+
+    ``X`` is ``(N, L)``.  Returns the ``(N, L)`` array of prefix errors (row ``i``
+    equals ``braid_prefix_errors(X[i], ...)``), or, with ``prefixes=False``, only the
+    ``(N,)`` errors of the full products.  The loop is over the ``L`` positions,
+    each a batched ``(N, d, d)`` matrix product, instead of ``N * L`` Python calls.
+    """
+    X = np.asarray(X).astype(np.int64, copy=False)
+    N, L = X.shape
+    G = np.stack([np.asarray(g, dtype=complex) for g in generators])
+    T = np.asarray(target, dtype=complex)
+    errs = np.empty((N, L)) if prefixes else None
+    B = G[X[:, 0]]
+    last = None
+    for i in range(L):
+        if i > 0:
+            B = B @ G[X[:, i]]
+        if prefixes or i == L - 1:
+            d = _batch_dist(B - T, norm)
+            if phase_invariant:
+                d = np.minimum(d, _batch_dist(B + T, norm))
+            if prefixes:
+                errs[:, i] = d
+            last = d
+    return errs if prefixes else last
+
+
+def braid_fitness_population(X: np.ndarray, generators: Sequence[np.ndarray],
+                             target: np.ndarray, lam: float = 0.0,
+                             inverse_index: Optional[np.ndarray] = None,
+                             use_effective_length: bool = False,
+                             phase_invariant: bool = False,
+                             norm: str = "fro") -> np.ndarray:
+    """Batch :func:`braid_fitness` (``(N, L)`` -> ``(N,)``)."""
+    X = np.asarray(X)
+    eps = braid_prefix_errors_batch(X, generators, target, phase_invariant, norm,
+                                    prefixes=False)
+    if lam == 0.0:
+        return 1.0 / (1.0 + eps)
+    if use_effective_length:
+        l = np.array([effective_length(x, inverse_index) for x in X], dtype=float)
+    else:
+        l = np.full(X.shape[0], float(X.shape[1]))
+    l = np.maximum(1.0, l)
+    return (1.0 - lam) / (1.0 + eps) + lam / l
+
+
+def braid_min_error_fitness_population(X: np.ndarray, generators: Sequence[np.ndarray],
+                                       target: np.ndarray, phase_invariant: bool = False,
+                                       norm: str = "fro") -> np.ndarray:
+    """Batch :func:`braid_min_error_fitness` (``(N, L)`` -> ``(N,)``)."""
+    errs = braid_prefix_errors_batch(X, generators, target, phase_invariant, norm)
+    return 1.0 / (1.0 + errs.min(axis=1))
+
+
 class BraidProblem:
     """A braid approximation instance: elementary matrices + a target gate.
 
@@ -486,13 +553,13 @@ def create_braid_objective_function(problem: BraidProblem, lam: float = 0.0,
             return problem.fitness(population, lam=lam,
                                    use_effective_length=use_effective_length,
                                    phase_invariant=phase_invariant, norm=norm)
-        fitness = np.empty(population.shape[0])
-        for i in range(population.shape[0]):
-            fitness[i] = problem.fitness(population[i], lam=lam,
-                                         use_effective_length=use_effective_length,
-                                         phase_invariant=phase_invariant, norm=norm)
-        return fitness
+        return braid_fitness_population(
+            population, problem.generators, problem.target, lam=lam,
+            inverse_index=problem.inverse_index,
+            use_effective_length=use_effective_length,
+            phase_invariant=phase_invariant, norm=norm)
 
+    objective.evaluate_population = objective
     return objective
 
 
@@ -515,11 +582,9 @@ def create_braid_min_error_objective_function(
         if population.ndim == 1:
             return problem.min_error_fitness(population,
                                              phase_invariant=phase_invariant, norm=norm)
-        fitness = np.empty(population.shape[0])
-        for i in range(population.shape[0]):
-            fitness[i] = problem.min_error_fitness(population[i],
-                                                   phase_invariant=phase_invariant,
-                                                   norm=norm)
-        return fitness
+        return braid_min_error_fitness_population(
+            population, problem.generators, problem.target,
+            phase_invariant=phase_invariant, norm=norm)
 
+    objective.evaluate_population = objective
     return objective

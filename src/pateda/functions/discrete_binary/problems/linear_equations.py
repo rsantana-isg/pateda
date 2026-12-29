@@ -168,4 +168,5 @@ def create_linear_equations_objective_function(instance: LinearEquationsInstance
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

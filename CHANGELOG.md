@@ -18,6 +18,44 @@ All notable changes to `pateda` are documented here. The format follows
   releases.
 * Every warning message names the replacement.
 
+## [Unreleased] - Phase 1b, Round B1 (P3EDA acceleration targets)
+
+### Changed
+- **Partial / clique samplers are batched** (`sampling/_partial_vec.py`): `SampleDifferentCliquePartial`
+  (BN and factorized), `SampleBlockPartial` / `SamplePartialJT` (BN and factorized) and the
+  entropy variants no longer loop over individuals. The chosen cliques are drawn for the whole
+  population at once (weighted sampling without replacement via exponential keys, same law as
+  `Generator.choice(replace=False, p=...)`) and each clique is re-sampled for all of its rows by
+  inverse CDF; cliques are applied in topological order so cascading and `forbid_current` behave
+  as before. **Seeded trajectories change** (the RNG stream is batched); the sampling
+  distribution is unchanged and tested (`tests/test_cython_equivalence/test_partial_sampling_equivalence.py`).
+  Measured: 7-10x on the sampler (n=25, N=256), 4-5x at n=100, N=512; `jt_scaffold_direct`
+  Trap5 n=25 N=256 (51,456 evaluations): 7.1 s -> 1.5 s; `jt_boa` Trap5 n=25 N=512, 40,000
+  evaluations: 0.85 s (was 9.2 s). Vectorised NumPy was used (the roadmap's allowed
+  alternative to a new Cython module), so no new compiled extension is needed.
+- `bn_clique_tables` uses a matmul/bincount per variable with cheap accumulated cardinalities.
+- `resolve_num_threads` caches the environment cap per process; use
+  `pateda._accelerated._threads.reset_thread_cache()` after changing `OMP_NUM_THREADS` /
+  `SLURM_CPUS_PER_TASK` at run time (`PipelineMetaOptimizer` workers do so when pinning threads).
+- `scripts/p3_benchmark_problems.P3BenchmarkProblem` advertises `eval_fn.evaluate_population`
+  so `EDA.evaluate_fitness` takes the batch path (no more one Python call per individual).
+
+### Added
+- Batch `evaluate_population` hooks on the remaining discrete-binary objective factories
+  (`k_deceptive`, `hiff`, `decep3`, `polytree3`, `cniah`, `discretized_rastrigin`,
+  `summation_cancellation`, `tree_max`, `htrap`, asymmetric `htrap`, `htop`, linear equations),
+  plus real batch evaluators for `bimodal_noised_trap` and `contiguous_block` (new C kernels
+  `c_evaluate_bimodal_noised_trap_population`, `c_evaluate_contiguous_block_population` in
+  `c_problems.pyx`, with a vectorised-NumPy fallback) and stacked-matrix batch braid objectives
+  (`braid_fitness_population`, `braid_min_error_fitness_population`; ~44x at n=40, N=500).
+- `scripts/bench_partial_sampling.py` (positional args, seed first): legacy loop vs batched
+  sampler, per call.
+
+### Measured, not needed
+- `SampleBNWithMPC` Python glue is ~0.1 % of a `jt_scaffold_direct` generation after the
+  sampler is batched (StepTrap7 n=42); `max_product_mpc_cliques` is ~21 % at n=42. Per the
+  roadmap's >10 % rule the glue is not ported; the MPC solver is a target only at n >= 100.
+
 ## [0.4.2] - unreleased (Phase 1b, Round A)
 
 ### Added

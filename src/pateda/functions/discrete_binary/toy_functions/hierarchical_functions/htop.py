@@ -106,4 +106,5 @@ def create_htop_objective_function(p: int = 2) -> Callable:
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

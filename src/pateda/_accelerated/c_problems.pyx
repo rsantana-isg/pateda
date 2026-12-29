@@ -819,6 +819,66 @@ def c_evaluate_hiff_population(const int64_t[:, ::1] pop, double[:] out, int num
 
 
 # ===========================================================================
+# 8b. Noised bimodal deceptive trap (blocks of 10) and ContiguousBlock
+# ===========================================================================
+
+cdef double[11] _NOISED_BIMODAL_TABLE = [4.0, 0.0, 2.0, 1.0, 3.0, 2.0, 3.0, 1.0, 2.0, 0.0, 4.0]
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+cdef inline double _c_eval_bimodal_noised_trap_ind(const int64_t* sol, int64_t n_vars) noexcept nogil:
+    cdef double total = 0.0
+    cdef int64_t i, j, u
+    for i in range(0, n_vars - 9, 10):
+        u = 0
+        for j in range(10):
+            u += sol[i + j]
+        total += _NOISED_BIMODAL_TABLE[u]
+    return total
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+def c_evaluate_bimodal_noised_trap_population(const int64_t[:, ::1] pop, double[:] out, int num_threads=0):
+    """Noised bimodal deceptive trap (blocks of 10, values 0/1 only) for a population."""
+    cdef int64_t N = pop.shape[0]
+    cdef int64_t n_vars = pop.shape[1]
+    cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
+    with nogil:
+        for s in prange(N, num_threads=num_threads, schedule='static'):
+            out[s] = _c_eval_bimodal_noised_trap_ind(&pop[s, 0], n_vars)
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+cdef inline double _c_eval_contiguous_block_ind(const int64_t* sol, int64_t n_vars) noexcept nogil:
+    cdef int64_t best = 0, cur = 0, i
+    for i in range(n_vars):
+        if sol[i] == 1:
+            cur += 1
+            if cur > best:
+                best = cur
+        else:
+            cur = 0
+    return <double>best
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+def c_evaluate_contiguous_block_population(const int64_t[:, ::1] pop, double[:] out, int num_threads=0):
+    """Longest run of ones for every row of ``pop``."""
+    cdef int64_t N = pop.shape[0]
+    cdef int64_t n_vars = pop.shape[1]
+    cdef int64_t s
+    num_threads = _resolve_num_threads(num_threads)
+    with nogil:
+        for s in prange(N, num_threads=num_threads, schedule='static'):
+            out[s] = _c_eval_contiguous_block_ind(&pop[s, 0], n_vars)
+
+
+# ===========================================================================
 # 9. LeadingTraps, Checkerboard, Plateau, HardJump, ParityModular
 # ===========================================================================
 

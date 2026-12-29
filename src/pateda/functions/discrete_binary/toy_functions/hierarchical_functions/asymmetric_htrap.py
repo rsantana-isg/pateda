@@ -95,4 +95,5 @@ def create_asymmetric_hierarchical_trap_objective_function(k: int = 4):
             return np.array([asymmetric_hierarchical_trap(population, k)])
         return np.array([asymmetric_hierarchical_trap(population[i], k)
                          for i in range(population.shape[0])])
+    objective.evaluate_population = objective
     return objective

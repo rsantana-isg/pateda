@@ -16,6 +16,8 @@ Date: 2025
 
 import numpy as np
 
+from pateda._accelerated import has_c_problems, c_problems
+
 
 def contiguous_block(x: np.ndarray, k: int = None) -> float:
     """
@@ -85,12 +87,37 @@ def contiguous_block_with_penalty(x: np.ndarray, k: int) -> float:
     return float(max_block - penalty)
 
 
+def contiguous_block_population(population: np.ndarray) -> np.ndarray:
+    """Longest run of ones of every row of ``population`` (``(N, n)`` -> ``(N,)``)."""
+    pop = np.asarray(population)
+    if pop.ndim == 1:
+        pop = pop.reshape(1, -1)
+    if pop.shape[1] == 0:
+        return np.zeros(pop.shape[0])
+    if has_c_problems():
+        try:
+            out = np.empty(pop.shape[0], dtype=np.float64)
+            c_problems.c_evaluate_contiguous_block_population(
+                np.ascontiguousarray(pop, dtype=np.int64), out)
+            return out
+        except Exception:
+            pass
+    ones = (pop == 1)
+    n = ones.shape[1]
+    idx = np.arange(1, n + 1)
+    # position of the last zero seen so far (0 if none) -> run length = i - last_zero
+    last_zero = np.maximum.accumulate(np.where(ones, 0, idx[None, :]), axis=1)
+    runs = idx[None, :] - last_zero
+    return runs.max(axis=1).astype(float)
+
+
 def create_contiguous_block_function(k: int, with_penalty: bool = False):
     """
     Factory function to create a contiguous block fitness function with fixed k.
 
-    This is useful for creating a fitness function that can be passed to EDA
-    without needing to specify k each time.
+    The returned callable evaluates one vector (``f(x)``); its ``evaluate_population``
+    attribute evaluates a whole ``(N, n)`` population at once (vectorised / compiled),
+    which ``EDA.evaluate_fitness`` uses when present.
 
     Args:
         k: Target number of ones
@@ -105,6 +132,18 @@ def create_contiguous_block_function(k: int, with_penalty: bool = False):
         5.0
     """
     if with_penalty:
-        return lambda x: contiguous_block_with_penalty(x, k)
+        def fitness(x):
+            return contiguous_block_with_penalty(x, k)
+
+        def evaluate_population(population):
+            pop = np.asarray(population)
+            return contiguous_block_population(pop) - np.abs(pop.sum(axis=1) - k)
     else:
-        return lambda x: contiguous_block(x, k)
+        def fitness(x):
+            return contiguous_block(x, k)
+
+        def evaluate_population(population):
+            return contiguous_block_population(population)
+
+    fitness.evaluate_population = evaluate_population
+    return fitness

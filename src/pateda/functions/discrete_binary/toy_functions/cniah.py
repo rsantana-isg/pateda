@@ -75,4 +75,5 @@ def create_cniah_objective_function(k: int = 4) -> Callable:
 
         return fitness
 
+    objective.evaluate_population = objective
     return objective

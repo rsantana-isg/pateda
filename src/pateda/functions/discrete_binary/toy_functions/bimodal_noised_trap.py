@@ -23,6 +23,8 @@ References
 from typing import Callable
 import numpy as np
 
+from pateda._accelerated import has_c_problems, c_problems
+
 # Table 1: Values for order-10 noised bimodal deceptive function
 _NOISED_BIMODAL_TABLE = np.array([4.0, 0.0, 2.0, 1.0, 3.0, 2.0, 3.0, 1.0, 2.0, 0.0, 4.0])
 
@@ -61,23 +63,37 @@ def bimodal_noised_trap_optimum(n_vars: int) -> float:
     return float((n_vars // 10) * 4.0)
 
 
+def bimodal_noised_trap_population(population: np.ndarray) -> np.ndarray:
+    """Vectorised batch evaluation of the noised bimodal trap (``(N, n)`` -> ``(N,)``)."""
+    pop = np.asarray(population)
+    n = pop.shape[1]
+    if n % 10 != 0:
+        raise ValueError(f"bimodal_noised_trap_n requires vector length multiple of 10, got {n}")
+    if has_c_problems():
+        try:
+            out = np.empty(pop.shape[0], dtype=np.float64)
+            c_problems.c_evaluate_bimodal_noised_trap_population(
+                np.ascontiguousarray(pop, dtype=np.int64), out)
+            return out
+        except Exception:
+            pass
+    u = pop.reshape(pop.shape[0], n // 10, 10).sum(axis=2).astype(np.int64)
+    return _NOISED_BIMODAL_TABLE[u].sum(axis=1)
+
+
 def create_bimodal_noised_trap_objective_function() -> Callable:
     """
     Create a noised bimodal deceptive trap objective for use with an EDA.
 
     Returns:
-        Objective function accepting 1D vector or 2D population array.
+        Objective function accepting 1D vector or 2D population array; it also exposes
+        ``evaluate_population`` (batch path used by ``EDA.evaluate_fitness``).
     """
     def objective(population: np.ndarray) -> np.ndarray:
+        population = np.asarray(population)
         if population.ndim == 1:
             return np.array([bimodal_noised_trap_n(population)])
+        return bimodal_noised_trap_population(population)
 
-        pop_size = population.shape[0]
-        fitness = np.zeros(pop_size, dtype=float)
-
-        for i in range(pop_size):
-            fitness[i] = bimodal_noised_trap_n(population[i])
-
-        return fitness
-
+    objective.evaluate_population = objective
     return objective
