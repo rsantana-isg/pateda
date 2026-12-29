@@ -111,74 +111,14 @@ def _greedy_conditional_map(
 
     This is exact for tree models (given topological *var_order*) and a good
     approximation for general factorized models.
-
-    Parameters
-    ----------
-    evidence : dict mapping variable index → fixed value
-    clique_vars_list : list of variable-index arrays (one per clique)
-    tables : list of probability tables (one per clique)
-    cardinality : (n_vars,) array of per-variable cardinalities
-    var_order : processing order for free variables (must respect dependencies)
-
-    Returns
-    -------
-    config : ndarray of shape (n_vars,)
     """
-    n_vars = len(cardinality)
-    config = np.full(n_vars, -1, dtype=int)
-
-    for var, val in evidence.items():
-        config[var] = int(val)
-
-    for var in var_order:
-        if config[var] >= 0:
-            continue  # fixed by evidence
-
-        card_v = int(cardinality[var])
-        log_marginal = np.zeros(card_v)
-
-        for clique_vars, table in zip(clique_vars_list, tables):
-            cv_list = list(clique_vars)
-            if var not in cv_list:
-                continue
-
-            var_pos = cv_list.index(var)
-
-            # Slice on already-fixed variables; if any other variables in this
-            # clique are still unset, maximize over them (max-marginal) rather
-            # than clamping them to 0, which would severely bias parent choices.
-            slicer = []
-            var_axis_after_slice = None
-            cur_axis = 0
-            for v in cv_list:
-                if v == var:
-                    slicer.append(slice(None))
-                    var_axis_after_slice = cur_axis
-                    cur_axis += 1
-                elif config[v] >= 0:
-                    slicer.append(int(config[v]))
-                else:
-                    slicer.append(slice(None))
-                    cur_axis += 1
-
-            try:
-                sub = np.asarray(table[tuple(slicer)], dtype=float)
-                if sub.ndim > 1:
-                    reduce_axes = tuple(
-                        ax for ax in range(sub.ndim) if ax != var_axis_after_slice
-                    )
-                    probs_v = np.max(sub, axis=reduce_axes)
-                else:
-                    probs_v = sub
-                log_marginal += np.log(np.maximum(probs_v[:card_v], 1e-300))
-            except (IndexError, TypeError, ValueError):
-                log_marginal += np.log(1e-300)
-
-        config[var] = int(np.argmax(log_marginal))
-
-    # Fallback: fill any still-unset variables with 0
-    config[config < 0] = 0
-    return config
+    engine = _KMPCPartition(
+        clique_vars_list=clique_vars_list,
+        tables=tables,
+        cardinality=cardinality,
+        var_order=var_order,
+    )
+    return engine._find_map(evidence)
 
 
 def _extract_clique_vars_from_structure(
@@ -683,35 +623,130 @@ class _KMPCPartition:
         self.clique_vars_list = clique_vars_list
         self.tables = tables
         self.cardinality = np.asarray(cardinality, dtype=int)
-        self.var_order = var_order
+        self.var_order = [int(v) for v in var_order]
         self.n_vars = len(cardinality)
         self.method_name = method_name
 
+        # Precompute log-tables, clique tuples, and per-variable incidence lists
+        # once so _find_map runs in O(sum |C|) instead of O(n * |cliques|) and
+        # avoids repeated np.log() / list() allocations inside Nilsson's heap loop.
+        self._clique_tuples: List[Tuple[int, ...]] = [
+            tuple(int(v) for v in cv) for cv in clique_vars_list
+        ]
+        self._log_tables: List[np.ndarray] = [
+            np.log(np.maximum(np.asarray(t, dtype=float), 1e-300)) for t in tables
+        ]
+        # Precomputed max-marginals for 2-var cliques when the partner is unset:
+        # _pair_max[c] = (max over axis 1 -> shape (c0,), max over axis 0 -> shape (c1,))
+        self._pair_max: List[Optional[Tuple[np.ndarray, np.ndarray]]] = []
+        for cv, lt in zip(self._clique_tuples, self._log_tables):
+            if len(cv) == 2 and lt.ndim == 2:
+                self._pair_max.append((lt.max(axis=1), lt.max(axis=0)))
+            else:
+                self._pair_max.append(None)
+
+        self._var_to_cliques: List[List[Tuple[int, int, Tuple[int, ...]]]] = [
+            [] for _ in range(self.n_vars)
+        ]
+        for c_idx, cv in enumerate(self._clique_tuples):
+            for pos, v in enumerate(cv):
+                if 0 <= v < self.n_vars:
+                    self._var_to_cliques[v].append((c_idx, pos, cv))
+        self._log_floor = float(np.log(1e-300))
+
     def _eval_log_prob(self, config: np.ndarray) -> float:
-        return _eval_log_prob_factorized(config, self.clique_vars_list, self.tables)
+        log_p = 0.0
+        for cv, lt in zip(self._clique_tuples, self._log_tables):
+            n_c = len(cv)
+            try:
+                if n_c == 1:
+                    log_p += float(lt[int(config[cv[0]])])
+                elif n_c == 2:
+                    log_p += float(lt[int(config[cv[0]]), int(config[cv[1]])])
+                else:
+                    idx = tuple(int(config[v]) for v in cv)
+                    log_p += float(lt[idx])
+            except (IndexError, TypeError):
+                log_p += self._log_floor
+        return log_p
 
     def _find_map(self, evidence: Dict[int, int]) -> np.ndarray:
-        return _greedy_conditional_map(
-            evidence,
-            self.clique_vars_list,
-            self.tables,
-            self.cardinality,
-            self.var_order,
-        )
+        n_vars = self.n_vars
+        config = [-1] * n_vars
+        for var, val in evidence.items():
+            config[var] = int(val)
+
+        cards = self.cardinality
+        log_tables = self._log_tables
+        pair_max = self._pair_max
+        var_to_cliques = self._var_to_cliques
+        log_floor = self._log_floor
+
+        for var in self.var_order:
+            if config[var] >= 0:
+                continue
+            card_v = int(cards[var])
+            log_marginal = np.zeros(card_v, dtype=float)
+
+            for c_idx, pos, cv in var_to_cliques[var]:
+                lt = log_tables[c_idx]
+                n_c = len(cv)
+                if n_c == 1:
+                    if lt.ndim == 1 and lt.shape[0] >= card_v:
+                        log_marginal += lt[:card_v]
+                    else:
+                        log_marginal += log_floor
+                elif n_c == 2 and lt.ndim == 2:
+                    other_v = cv[1 - pos]
+                    oval = config[other_v]
+                    try:
+                        if oval >= 0:
+                            vec = lt[:, oval] if pos == 0 else lt[oval, :]
+                        else:
+                            vec = pair_max[c_idx][pos]
+                        log_marginal += vec[:card_v]
+                    except (IndexError, TypeError, ValueError):
+                        log_marginal += log_floor
+                else:
+                    slicer = []
+                    var_axis_after_slice = 0
+                    cur_axis = 0
+                    for v in cv:
+                        if v == var:
+                            slicer.append(slice(None))
+                            var_axis_after_slice = cur_axis
+                            cur_axis += 1
+                        elif config[v] >= 0:
+                            slicer.append(config[v])
+                        else:
+                            slicer.append(slice(None))
+                            cur_axis += 1
+                    try:
+                        sub = lt[tuple(slicer)]
+                        if sub.ndim > 1:
+                            reduce_axes = tuple(
+                                ax for ax in range(sub.ndim) if ax != var_axis_after_slice
+                            )
+                            vec = np.max(sub, axis=reduce_axes)
+                        else:
+                            vec = sub
+                        log_marginal += vec[:card_v]
+                    except (IndexError, TypeError, ValueError):
+                        log_marginal += log_floor
+
+            config[var] = int(np.argmax(log_marginal))
+
+        out = np.asarray(config, dtype=int)
+        out[out < 0] = 0
+        return out
 
     def _best_config_for_partition(
         self, prefix_config: np.ndarray, split_pos: int
-    ) -> Optional[np.ndarray]:
-        """Best configuration in partition element defined by split_pos.
+    ) -> Tuple[Optional[np.ndarray], float]:
+        """Best ``(configuration, log_prob)`` in partition element defined by split_pos.
 
         The partition element is:
           {x : x[var_order[0..split_pos-1]] = prefix[…], x[var_order[split_pos]] ≠ prefix[…]}
-
-        Strategy:
-        1. Fix all variables at positions 0..split_pos-1 to prefix values.
-        2. For position split_pos, try all values ≠ prefix value.
-        3. For each alternative, run conditional MAP for positions split_pos+1..n-1.
-        4. Return the overall best.
         """
         fixed_var = self.var_order[split_pos]
         exclude_val = int(prefix_config[fixed_var])
@@ -736,7 +771,7 @@ class _KMPCPartition:
                 best_lp = lp
                 best_config = cand
 
-        return best_config
+        return best_config, best_lp
 
     def compute(self, k: int) -> KMPCResult:
         """Run the partition scheme to find K most probable configurations."""
@@ -761,10 +796,9 @@ class _KMPCPartition:
         def push_partitions(ref: np.ndarray, start_pos: int):
             nonlocal counter
             for i in range(start_pos, n_order):
-                cand = self._best_config_for_partition(ref, i)
+                cand, lp = self._best_config_for_partition(ref, i)
                 if cand is None:
                     continue
-                lp = self._eval_log_prob(cand)
                 heapq.heappush(
                     heap,
                     (-lp, counter, cand.tolist(), i, ref.tolist()),
