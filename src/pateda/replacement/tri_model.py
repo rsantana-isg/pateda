@@ -22,6 +22,11 @@ class TriModelReplacement(ReplacementMethod):
         self.bridge = bridge
         self.threshold_mode = threshold_mode
 
+    @property
+    def last_acceptance_rate(self) -> Optional[float]:
+        """True acceptance rate of the wrapped replacement (None if it does not report one)."""
+        return getattr(self.inner, "last_acceptance_rate", None)
+
     def _compute_threshold(self, s_old: np.ndarray) -> float:
         """Compute the fitness threshold that offspring must exceed to count as an improvement."""
         if len(s_old) == 0:

@@ -209,6 +209,9 @@ def c_restricted_tournament_replace(
       1. Samples window_size distinct candidate indices from pop without replacement.
       2. Finds the candidate with minimum Hamming distance.
       3. Replaces it if new_fit[i] > fit[candidate].
+
+    Returns the number of offspring that replaced a population member (the exact
+    acceptance count; ``count / len(new_pop)`` is the acceptance rate).
     """
     cdef:
         int64_t n_pop = pop.shape[0]
@@ -216,17 +219,29 @@ def c_restricted_tournament_replace(
         int64_t n_new = new_pop.shape[0]
         int w = window_size if window_size <= n_pop else <int>n_pop
         SplitMix64 rng
-        int64_t* cand_buf = <int64_t*>malloc(w * sizeof(int64_t))
-        int64_t* pick_buf = <int64_t*>malloc(w * sizeof(int64_t))
-        int64_t* pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
-        int64_t* pop_ptr = &pop[0, 0]
-        const int64_t* new_ptr = &new_pop[0, 0]
-        double* fit_ptr = &fit[0]
-        const double* new_fit_ptr = &new_fit[0]
+        int64_t* cand_buf
+        int64_t* pick_buf
+        int64_t* pool
+        int64_t* pop_ptr
+        const int64_t* new_ptr
+        double* fit_ptr
+        const double* new_fit_ptr
         const int64_t* new_row
         const int64_t* cand_row
         int64_t* best_row
         int64_t i, k, j, v, cand, best_cand, d, min_d, pick_idx, tmp
+        int64_t n_accepted = 0
+
+    if n_pop <= 0 or n_new <= 0 or w <= 0:
+        return 0
+
+    cand_buf = <int64_t*>malloc(w * sizeof(int64_t))
+    pick_buf = <int64_t*>malloc(w * sizeof(int64_t))
+    pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
+    pop_ptr = &pop[0, 0]
+    new_ptr = &new_pop[0, 0]
+    fit_ptr = &fit[0]
+    new_fit_ptr = &new_fit[0]
 
     if cand_buf == NULL or pick_buf == NULL or pool == NULL:
         if cand_buf != NULL:
@@ -278,6 +293,7 @@ def c_restricted_tournament_replace(
                 for v in range(n_vars):
                     best_row[v] = new_row[v]
                 fit_ptr[best_cand] = new_fit_ptr[i]
+                n_accepted += 1
 
             # Exact O(w) reverse undo to restore pool
             for k in range(w - 1, -1, -1):
@@ -289,5 +305,6 @@ def c_restricted_tournament_replace(
     free(cand_buf)
     free(pick_buf)
     free(pool)
+    return n_accepted
 
 

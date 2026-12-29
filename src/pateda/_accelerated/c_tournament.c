@@ -3992,7 +3992,7 @@ namespace {
     PyObject *__pyx_slice[2];
     PyObject *__pyx_tuple[3];
     PyObject *__pyx_codeobj_tab[3];
-    PyObject *__pyx_string_tab[171];
+    PyObject *__pyx_string_tab[172];
     PyObject *__pyx_number_tab[3];
 /* #### Code section: module_state_contents ### */
 /* PyFrozenDict.module_state_decls */
@@ -4156,63 +4156,64 @@ static __pyx_mstatetype * const __pyx_mstate_global = &__pyx_mstate_global_stati
 #define __pyx_n_u_memview __pyx_string_tab[111]
 #define __pyx_n_u_min_d __pyx_string_tab[112]
 #define __pyx_n_u_mode __pyx_string_tab[113]
-#define __pyx_n_u_n_new __pyx_string_tab[114]
-#define __pyx_n_u_n_pop __pyx_string_tab[115]
-#define __pyx_n_u_n_select __pyx_string_tab[116]
-#define __pyx_n_u_n_vars __pyx_string_tab[117]
-#define __pyx_n_u_name __pyx_string_tab[118]
-#define __pyx_n_u_ndim __pyx_string_tab[119]
-#define __pyx_n_u_new_fit __pyx_string_tab[120]
-#define __pyx_n_u_new_fit_ptr __pyx_string_tab[121]
-#define __pyx_n_u_new_pop __pyx_string_tab[122]
-#define __pyx_n_u_new_ptr __pyx_string_tab[123]
-#define __pyx_n_u_new_row __pyx_string_tab[124]
-#define __pyx_n_u_np __pyx_string_tab[125]
-#define __pyx_n_u_numpy __pyx_string_tab[126]
-#define __pyx_n_u_obj __pyx_string_tab[127]
-#define __pyx_n_u_order __pyx_string_tab[128]
-#define __pyx_n_u_pack __pyx_string_tab[129]
-#define __pyx_n_u_part __pyx_string_tab[130]
-#define __pyx_n_u_pateda__accelerated_c_tournament __pyx_string_tab[131]
-#define __pyx_n_u_pick_buf __pyx_string_tab[132]
-#define __pyx_n_u_pick_idx __pyx_string_tab[133]
-#define __pyx_n_u_pool __pyx_string_tab[134]
-#define __pyx_n_u_pop __pyx_string_tab[135]
-#define __pyx_n_u_pop_ptr __pyx_string_tab[136]
-#define __pyx_n_u_pop_size __pyx_string_tab[137]
-#define __pyx_n_u_pos __pyx_string_tab[138]
-#define __pyx_n_u_pos_buf __pyx_string_tab[139]
-#define __pyx_n_u_register __pyx_string_tab[140]
-#define __pyx_n_u_rem __pyx_string_tab[141]
-#define __pyx_n_u_replacement __pyx_string_tab[142]
-#define __pyx_n_u_return __pyx_string_tab[143]
-#define __pyx_n_u_rng __pyx_string_tab[144]
-#define __pyx_n_u_seed __pyx_string_tab[145]
-#define __pyx_n_u_sel_ptr __pyx_string_tab[146]
-#define __pyx_n_u_selected __pyx_string_tab[147]
-#define __pyx_n_u_setdefault __pyx_string_tab[148]
-#define __pyx_n_u_shape __pyx_string_tab[149]
-#define __pyx_n_u_size __pyx_string_tab[150]
-#define __pyx_n_u_start __pyx_string_tab[151]
-#define __pyx_n_u_step __pyx_string_tab[152]
-#define __pyx_n_u_stop __pyx_string_tab[153]
-#define __pyx_n_u_struct __pyx_string_tab[154]
-#define __pyx_n_u_t __pyx_string_tab[155]
-#define __pyx_n_u_tmp __pyx_string_tab[156]
-#define __pyx_n_u_top_part __pyx_string_tab[157]
-#define __pyx_n_u_tournament_size __pyx_string_tab[158]
-#define __pyx_n_u_unpack __pyx_string_tab[159]
-#define __pyx_n_u_update __pyx_string_tab[160]
-#define __pyx_n_u_v __pyx_string_tab[161]
-#define __pyx_n_u_values __pyx_string_tab[162]
-#define __pyx_n_u_w __pyx_string_tab[163]
-#define __pyx_n_u_window_size __pyx_string_tab[164]
-#define __pyx_n_u_winner __pyx_string_tab[165]
-#define __pyx_n_u_x __pyx_string_tab[166]
-#define __pyx_n_b_O __pyx_string_tab[167]
-#define __pyx_kp_b_iso88591_7_9_N_q_Bc___4BfA_FRTTU_Qa_Q_A __pyx_string_tab[168]
-#define __pyx_kp_b_iso88591_G6_1_r_6_1_r_A_r_b_q_2_SUUV_5T __pyx_string_tab[169]
-#define __pyx_kp_b_iso88591_6_F_1_vQa_3k_a_JfARr_JfARr_r_1C __pyx_string_tab[170]
+#define __pyx_n_u_n_accepted __pyx_string_tab[114]
+#define __pyx_n_u_n_new __pyx_string_tab[115]
+#define __pyx_n_u_n_pop __pyx_string_tab[116]
+#define __pyx_n_u_n_select __pyx_string_tab[117]
+#define __pyx_n_u_n_vars __pyx_string_tab[118]
+#define __pyx_n_u_name __pyx_string_tab[119]
+#define __pyx_n_u_ndim __pyx_string_tab[120]
+#define __pyx_n_u_new_fit __pyx_string_tab[121]
+#define __pyx_n_u_new_fit_ptr __pyx_string_tab[122]
+#define __pyx_n_u_new_pop __pyx_string_tab[123]
+#define __pyx_n_u_new_ptr __pyx_string_tab[124]
+#define __pyx_n_u_new_row __pyx_string_tab[125]
+#define __pyx_n_u_np __pyx_string_tab[126]
+#define __pyx_n_u_numpy __pyx_string_tab[127]
+#define __pyx_n_u_obj __pyx_string_tab[128]
+#define __pyx_n_u_order __pyx_string_tab[129]
+#define __pyx_n_u_pack __pyx_string_tab[130]
+#define __pyx_n_u_part __pyx_string_tab[131]
+#define __pyx_n_u_pateda__accelerated_c_tournament __pyx_string_tab[132]
+#define __pyx_n_u_pick_buf __pyx_string_tab[133]
+#define __pyx_n_u_pick_idx __pyx_string_tab[134]
+#define __pyx_n_u_pool __pyx_string_tab[135]
+#define __pyx_n_u_pop __pyx_string_tab[136]
+#define __pyx_n_u_pop_ptr __pyx_string_tab[137]
+#define __pyx_n_u_pop_size __pyx_string_tab[138]
+#define __pyx_n_u_pos __pyx_string_tab[139]
+#define __pyx_n_u_pos_buf __pyx_string_tab[140]
+#define __pyx_n_u_register __pyx_string_tab[141]
+#define __pyx_n_u_rem __pyx_string_tab[142]
+#define __pyx_n_u_replacement __pyx_string_tab[143]
+#define __pyx_n_u_return __pyx_string_tab[144]
+#define __pyx_n_u_rng __pyx_string_tab[145]
+#define __pyx_n_u_seed __pyx_string_tab[146]
+#define __pyx_n_u_sel_ptr __pyx_string_tab[147]
+#define __pyx_n_u_selected __pyx_string_tab[148]
+#define __pyx_n_u_setdefault __pyx_string_tab[149]
+#define __pyx_n_u_shape __pyx_string_tab[150]
+#define __pyx_n_u_size __pyx_string_tab[151]
+#define __pyx_n_u_start __pyx_string_tab[152]
+#define __pyx_n_u_step __pyx_string_tab[153]
+#define __pyx_n_u_stop __pyx_string_tab[154]
+#define __pyx_n_u_struct __pyx_string_tab[155]
+#define __pyx_n_u_t __pyx_string_tab[156]
+#define __pyx_n_u_tmp __pyx_string_tab[157]
+#define __pyx_n_u_top_part __pyx_string_tab[158]
+#define __pyx_n_u_tournament_size __pyx_string_tab[159]
+#define __pyx_n_u_unpack __pyx_string_tab[160]
+#define __pyx_n_u_update __pyx_string_tab[161]
+#define __pyx_n_u_v __pyx_string_tab[162]
+#define __pyx_n_u_values __pyx_string_tab[163]
+#define __pyx_n_u_w __pyx_string_tab[164]
+#define __pyx_n_u_window_size __pyx_string_tab[165]
+#define __pyx_n_u_winner __pyx_string_tab[166]
+#define __pyx_n_u_x __pyx_string_tab[167]
+#define __pyx_n_b_O __pyx_string_tab[168]
+#define __pyx_kp_b_iso88591_7_9_N_q_Bc___4BfA_FRTTU_Qa_Q_A __pyx_string_tab[169]
+#define __pyx_kp_b_iso88591_G6_1_r_6_1_r_A_r_b_q_2_SUUV_5T __pyx_string_tab[170]
+#define __pyx_kp_b_iso88591_6_F_1_vQa_3k_a_Q_vS_V3b_2S_q_z __pyx_string_tab[171]
 #define __pyx_int_0 __pyx_number_tab[0]
 #define __pyx_int_neg_1 __pyx_number_tab[1]
 #define __pyx_int_136983863 __pyx_number_tab[2]
@@ -4260,7 +4261,7 @@ static CYTHON_SMALL_CODE int __pyx_m_clear(PyObject *m) {
   for (int i=0; i<2; ++i) { Py_CLEAR(clear_module_state->__pyx_slice[i]); }
   for (int i=0; i<3; ++i) { Py_CLEAR(clear_module_state->__pyx_tuple[i]); }
   for (int i=0; i<3; ++i) { Py_CLEAR(clear_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<171; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<172; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
   for (int i=0; i<3; ++i) { Py_CLEAR(clear_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_clear_contents ### */
 /* CommonTypesMetaclass.module_state_clear */
@@ -4314,7 +4315,7 @@ static CYTHON_SMALL_CODE int __pyx_m_traverse(PyObject *m, visitproc visit, void
   for (int i=0; i<2; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_slice[i]); }
   for (int i=0; i<3; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_tuple[i]); }
   for (int i=0; i<3; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<171; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<172; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
   for (int i=0; i<3; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_traverse_contents ### */
 /* CommonTypesMetaclass.module_state_traverse */
@@ -22698,7 +22699,7 @@ PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
 PyObject *__pyx_args, PyObject *__pyx_kwds
 #endif
 ); /*proto*/
-PyDoc_STRVAR(__pyx_doc_6pateda_12_accelerated_12c_tournament_4c_restricted_tournament_replace, "c_restricted_tournament_replace(int64_t[:, ::1] pop, double[::1] fit, const int64_t[:, ::1] new_pop, const double[::1] new_fit, int window_size, uint64_t seed=42)\n\nAccelerated Restricted Tournament Replacement (RTR).\nFor each offspring in new_pop:\n  1. Samples window_size distinct candidate indices from pop without replacement.\n  2. Finds the candidate with minimum Hamming distance.\n  3. Replaces it if new_fit[i] > fit[candidate].");
+PyDoc_STRVAR(__pyx_doc_6pateda_12_accelerated_12c_tournament_4c_restricted_tournament_replace, "c_restricted_tournament_replace(int64_t[:, ::1] pop, double[::1] fit, const int64_t[:, ::1] new_pop, const double[::1] new_fit, int window_size, uint64_t seed=42)\n\nAccelerated Restricted Tournament Replacement (RTR).\nFor each offspring in new_pop:\n  1. Samples window_size distinct candidate indices from pop without replacement.\n  2. Finds the candidate with minimum Hamming distance.\n  3. Replaces it if new_fit[i] > fit[candidate].\n\nReturns the number of offspring that replaced a population member (the exact\nacceptance count; ``count / len(new_pop)`` is the acceptance rate).");
 static PyMethodDef __pyx_mdef_6pateda_12_accelerated_12c_tournament_5c_restricted_tournament_replace = {"c_restricted_tournament_replace", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6pateda_12_accelerated_12c_tournament_5c_restricted_tournament_replace, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_6pateda_12_accelerated_12c_tournament_4c_restricted_tournament_replace};
 static PyObject *__pyx_pw_6pateda_12_accelerated_12c_tournament_5c_restricted_tournament_replace(PyObject *__pyx_self, 
 #if CYTHON_VECTORCALL
@@ -22861,13 +22862,14 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
   int64_t __pyx_v_min_d;
   int64_t __pyx_v_pick_idx;
   int64_t __pyx_v_tmp;
+  int64_t __pyx_v_n_accepted;
   PyObject *__pyx_r = NULL;
   __Pyx_RefNannyDeclarations
   int __pyx_t_1;
   int __pyx_t_2;
-  Py_ssize_t __pyx_t_3;
+  int __pyx_t_3;
   Py_ssize_t __pyx_t_4;
-  int __pyx_t_5;
+  Py_ssize_t __pyx_t_5;
   PyObject *__pyx_t_6 = NULL;
   PyObject *__pyx_t_7 = NULL;
   size_t __pyx_t_8;
@@ -22884,7 +22886,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
   int __pyx_clineno = 0;
   __Pyx_RefNannySetupContext("c_restricted_tournament_replace", 0);
 
-  /* "pateda/_accelerated/c_tournament.pyx":214
+  /* "pateda/_accelerated/c_tournament.pyx":217
  *     """
  *     cdef:
  *         int64_t n_pop = pop.shape[0]             # <<<<<<<<<<<<<<
@@ -22893,7 +22895,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
   __pyx_v_n_pop = (__pyx_v_pop.shape[0]);
 
-  /* "pateda/_accelerated/c_tournament.pyx":215
+  /* "pateda/_accelerated/c_tournament.pyx":218
  *     cdef:
  *         int64_t n_pop = pop.shape[0]
  *         int64_t n_vars = pop.shape[1]             # <<<<<<<<<<<<<<
@@ -22902,7 +22904,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
   __pyx_v_n_vars = (__pyx_v_pop.shape[1]);
 
-  /* "pateda/_accelerated/c_tournament.pyx":216
+  /* "pateda/_accelerated/c_tournament.pyx":219
  *         int64_t n_pop = pop.shape[0]
  *         int64_t n_vars = pop.shape[1]
  *         int64_t n_new = new_pop.shape[0]             # <<<<<<<<<<<<<<
@@ -22911,12 +22913,12 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
   __pyx_v_n_new = (__pyx_v_new_pop.shape[0]);
 
-  /* "pateda/_accelerated/c_tournament.pyx":217
+  /* "pateda/_accelerated/c_tournament.pyx":220
  *         int64_t n_vars = pop.shape[1]
  *         int64_t n_new = new_pop.shape[0]
  *         int w = window_size if window_size <= n_pop else <int>n_pop             # <<<<<<<<<<<<<<
  *         SplitMix64 rng
- *         int64_t* cand_buf = <int64_t*>malloc(w * sizeof(int64_t))
+ *         int64_t* cand_buf
 */
   __pyx_t_2 = (__pyx_v_window_size <= __pyx_v_n_pop);
 
@@ -22930,112 +22932,184 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 
   __pyx_v_w = __pyx_t_1;
 
-  /* "pateda/_accelerated/c_tournament.pyx":219
- *         int w = window_size if window_size <= n_pop else <int>n_pop
- *         SplitMix64 rng
- *         int64_t* cand_buf = <int64_t*>malloc(w * sizeof(int64_t))             # <<<<<<<<<<<<<<
- *         int64_t* pick_buf = <int64_t*>malloc(w * sizeof(int64_t))
- *         int64_t* pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
-*/
-  __pyx_v_cand_buf = ((int64_t *)malloc((__pyx_v_w * (sizeof(int64_t)))));
-
-  /* "pateda/_accelerated/c_tournament.pyx":220
- *         SplitMix64 rng
- *         int64_t* cand_buf = <int64_t*>malloc(w * sizeof(int64_t))
- *         int64_t* pick_buf = <int64_t*>malloc(w * sizeof(int64_t))             # <<<<<<<<<<<<<<
- *         int64_t* pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
- *         int64_t* pop_ptr = &pop[0, 0]
-*/
-  __pyx_v_pick_buf = ((int64_t *)malloc((__pyx_v_w * (sizeof(int64_t)))));
-
-  /* "pateda/_accelerated/c_tournament.pyx":221
- *         int64_t* cand_buf = <int64_t*>malloc(w * sizeof(int64_t))
- *         int64_t* pick_buf = <int64_t*>malloc(w * sizeof(int64_t))
- *         int64_t* pool = <int64_t*>malloc(n_pop * sizeof(int64_t))             # <<<<<<<<<<<<<<
- *         int64_t* pop_ptr = &pop[0, 0]
- *         const int64_t* new_ptr = &new_pop[0, 0]
-*/
-  __pyx_v_pool = ((int64_t *)malloc((__pyx_v_n_pop * (sizeof(int64_t)))));
-
-  /* "pateda/_accelerated/c_tournament.pyx":222
- *         int64_t* pick_buf = <int64_t*>malloc(w * sizeof(int64_t))
- *         int64_t* pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
- *         int64_t* pop_ptr = &pop[0, 0]             # <<<<<<<<<<<<<<
- *         const int64_t* new_ptr = &new_pop[0, 0]
- *         double* fit_ptr = &fit[0]
-*/
-  __pyx_t_3 = 0;
-  __pyx_t_4 = 0;
-  __pyx_v_pop_ptr = (&(*((int64_t *) ( /* dim=1 */ ((char *) (((int64_t *) ( /* dim=0 */ (__pyx_v_pop.data + __pyx_t_3 * __pyx_v_pop.strides[0]) )) + __pyx_t_4)) ))));
-
-  /* "pateda/_accelerated/c_tournament.pyx":223
- *         int64_t* pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
- *         int64_t* pop_ptr = &pop[0, 0]
- *         const int64_t* new_ptr = &new_pop[0, 0]             # <<<<<<<<<<<<<<
- *         double* fit_ptr = &fit[0]
- *         const double* new_fit_ptr = &new_fit[0]
-*/
-  __pyx_t_4 = 0;
-  __pyx_t_3 = 0;
-  __pyx_v_new_ptr = (&(*((int64_t const  *) ( /* dim=1 */ ((char *) (((int64_t const  *) ( /* dim=0 */ (__pyx_v_new_pop.data + __pyx_t_4 * __pyx_v_new_pop.strides[0]) )) + __pyx_t_3)) ))));
-
-  /* "pateda/_accelerated/c_tournament.pyx":224
- *         int64_t* pop_ptr = &pop[0, 0]
- *         const int64_t* new_ptr = &new_pop[0, 0]
- *         double* fit_ptr = &fit[0]             # <<<<<<<<<<<<<<
- *         const double* new_fit_ptr = &new_fit[0]
- *         const int64_t* new_row
-*/
-  __pyx_t_3 = 0;
-  __pyx_v_fit_ptr = (&(*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_fit.data) + __pyx_t_3)) ))));
-
-  /* "pateda/_accelerated/c_tournament.pyx":225
- *         const int64_t* new_ptr = &new_pop[0, 0]
- *         double* fit_ptr = &fit[0]
- *         const double* new_fit_ptr = &new_fit[0]             # <<<<<<<<<<<<<<
- *         const int64_t* new_row
- *         const int64_t* cand_row
-*/
-  __pyx_t_3 = 0;
-  __pyx_v_new_fit_ptr = (&(*((double const  *) ( /* dim=0 */ ((char *) (((double const  *) __pyx_v_new_fit.data) + __pyx_t_3)) ))));
-
-  /* "pateda/_accelerated/c_tournament.pyx":231
+  /* "pateda/_accelerated/c_tournament.pyx":233
+ *         int64_t* best_row
  *         int64_t i, k, j, v, cand, best_cand, d, min_d, pick_idx, tmp
+ *         int64_t n_accepted = 0             # <<<<<<<<<<<<<<
  * 
- *     if cand_buf == NULL or pick_buf == NULL or pool == NULL:             # <<<<<<<<<<<<<<
- *         if cand_buf != NULL:
- *             free(cand_buf)
+ *     if n_pop <= 0 or n_new <= 0 or w <= 0:
 */
-  __pyx_t_5 = (__pyx_v_cand_buf == NULL);
+  __pyx_v_n_accepted = 0;
 
-  if (!__pyx_t_5) {
+  /* "pateda/_accelerated/c_tournament.pyx":235
+ *         int64_t n_accepted = 0
+ * 
+ *     if n_pop <= 0 or n_new <= 0 or w <= 0:             # <<<<<<<<<<<<<<
+ *         return 0
+ * 
+*/
+  __pyx_t_3 = (__pyx_v_n_pop <= 0);
+
+  if (!__pyx_t_3) {
 
   } else {
 
-    __pyx_t_2 = __pyx_t_5;
+    __pyx_t_2 = __pyx_t_3;
 
     goto __pyx_L4_bool_binop_done;
   }
-  __pyx_t_5 = (__pyx_v_pick_buf == NULL);
+  __pyx_t_3 = (__pyx_v_n_new <= 0);
 
-  if (!__pyx_t_5) {
+  if (!__pyx_t_3) {
 
   } else {
 
-    __pyx_t_2 = __pyx_t_5;
+    __pyx_t_2 = __pyx_t_3;
 
     goto __pyx_L4_bool_binop_done;
   }
-  __pyx_t_5 = (__pyx_v_pool == NULL);
+  __pyx_t_3 = (__pyx_v_w <= 0);
 
 
-  __pyx_t_2 = __pyx_t_5;
+  __pyx_t_2 = __pyx_t_3;
 
   __pyx_L4_bool_binop_done:;
   if (__pyx_t_2) {
 
 
-    /* "pateda/_accelerated/c_tournament.pyx":232
+    /* "pateda/_accelerated/c_tournament.pyx":236
+ * 
+ *     if n_pop <= 0 or n_new <= 0 or w <= 0:
+ *         return 0             # <<<<<<<<<<<<<<
+ * 
+ *     cand_buf = <int64_t*>malloc(w * sizeof(int64_t))
+*/
+    {
+      PyObject *__pyx_temp;
+      {
+        __pyx_temp = __pyx_r;
+        __Pyx_INCREF(__pyx_mstate_global->__pyx_int_0);
+        __pyx_r = __pyx_mstate_global->__pyx_int_0;
+      }
+      __Pyx_XDECREF(__pyx_temp);
+    }
+    goto __pyx_L0;
+
+    /* "pateda/_accelerated/c_tournament.pyx":235
+ *         int64_t n_accepted = 0
+ * 
+ *     if n_pop <= 0 or n_new <= 0 or w <= 0:             # <<<<<<<<<<<<<<
+ *         return 0
+ * 
+*/
+  }
+
+  /* "pateda/_accelerated/c_tournament.pyx":238
+ *         return 0
+ * 
+ *     cand_buf = <int64_t*>malloc(w * sizeof(int64_t))             # <<<<<<<<<<<<<<
+ *     pick_buf = <int64_t*>malloc(w * sizeof(int64_t))
+ *     pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
+*/
+  __pyx_v_cand_buf = ((int64_t *)malloc((__pyx_v_w * (sizeof(int64_t)))));
+
+  /* "pateda/_accelerated/c_tournament.pyx":239
+ * 
+ *     cand_buf = <int64_t*>malloc(w * sizeof(int64_t))
+ *     pick_buf = <int64_t*>malloc(w * sizeof(int64_t))             # <<<<<<<<<<<<<<
+ *     pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
+ *     pop_ptr = &pop[0, 0]
+*/
+  __pyx_v_pick_buf = ((int64_t *)malloc((__pyx_v_w * (sizeof(int64_t)))));
+
+  /* "pateda/_accelerated/c_tournament.pyx":240
+ *     cand_buf = <int64_t*>malloc(w * sizeof(int64_t))
+ *     pick_buf = <int64_t*>malloc(w * sizeof(int64_t))
+ *     pool = <int64_t*>malloc(n_pop * sizeof(int64_t))             # <<<<<<<<<<<<<<
+ *     pop_ptr = &pop[0, 0]
+ *     new_ptr = &new_pop[0, 0]
+*/
+  __pyx_v_pool = ((int64_t *)malloc((__pyx_v_n_pop * (sizeof(int64_t)))));
+
+  /* "pateda/_accelerated/c_tournament.pyx":241
+ *     pick_buf = <int64_t*>malloc(w * sizeof(int64_t))
+ *     pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
+ *     pop_ptr = &pop[0, 0]             # <<<<<<<<<<<<<<
+ *     new_ptr = &new_pop[0, 0]
+ *     fit_ptr = &fit[0]
+*/
+  __pyx_t_4 = 0;
+  __pyx_t_5 = 0;
+  __pyx_v_pop_ptr = (&(*((int64_t *) ( /* dim=1 */ ((char *) (((int64_t *) ( /* dim=0 */ (__pyx_v_pop.data + __pyx_t_4 * __pyx_v_pop.strides[0]) )) + __pyx_t_5)) ))));
+
+  /* "pateda/_accelerated/c_tournament.pyx":242
+ *     pool = <int64_t*>malloc(n_pop * sizeof(int64_t))
+ *     pop_ptr = &pop[0, 0]
+ *     new_ptr = &new_pop[0, 0]             # <<<<<<<<<<<<<<
+ *     fit_ptr = &fit[0]
+ *     new_fit_ptr = &new_fit[0]
+*/
+  __pyx_t_5 = 0;
+  __pyx_t_4 = 0;
+  __pyx_v_new_ptr = (&(*((int64_t const  *) ( /* dim=1 */ ((char *) (((int64_t const  *) ( /* dim=0 */ (__pyx_v_new_pop.data + __pyx_t_5 * __pyx_v_new_pop.strides[0]) )) + __pyx_t_4)) ))));
+
+  /* "pateda/_accelerated/c_tournament.pyx":243
+ *     pop_ptr = &pop[0, 0]
+ *     new_ptr = &new_pop[0, 0]
+ *     fit_ptr = &fit[0]             # <<<<<<<<<<<<<<
+ *     new_fit_ptr = &new_fit[0]
+ * 
+*/
+  __pyx_t_4 = 0;
+  __pyx_v_fit_ptr = (&(*((double *) ( /* dim=0 */ ((char *) (((double *) __pyx_v_fit.data) + __pyx_t_4)) ))));
+
+  /* "pateda/_accelerated/c_tournament.pyx":244
+ *     new_ptr = &new_pop[0, 0]
+ *     fit_ptr = &fit[0]
+ *     new_fit_ptr = &new_fit[0]             # <<<<<<<<<<<<<<
+ * 
+ *     if cand_buf == NULL or pick_buf == NULL or pool == NULL:
+*/
+  __pyx_t_4 = 0;
+  __pyx_v_new_fit_ptr = (&(*((double const  *) ( /* dim=0 */ ((char *) (((double const  *) __pyx_v_new_fit.data) + __pyx_t_4)) ))));
+
+  /* "pateda/_accelerated/c_tournament.pyx":246
+ *     new_fit_ptr = &new_fit[0]
+ * 
+ *     if cand_buf == NULL or pick_buf == NULL or pool == NULL:             # <<<<<<<<<<<<<<
+ *         if cand_buf != NULL:
+ *             free(cand_buf)
+*/
+  __pyx_t_3 = (__pyx_v_cand_buf == NULL);
+
+  if (!__pyx_t_3) {
+
+  } else {
+
+    __pyx_t_2 = __pyx_t_3;
+
+    goto __pyx_L8_bool_binop_done;
+  }
+  __pyx_t_3 = (__pyx_v_pick_buf == NULL);
+
+  if (!__pyx_t_3) {
+
+  } else {
+
+    __pyx_t_2 = __pyx_t_3;
+
+    goto __pyx_L8_bool_binop_done;
+  }
+  __pyx_t_3 = (__pyx_v_pool == NULL);
+
+
+  __pyx_t_2 = __pyx_t_3;
+
+  __pyx_L8_bool_binop_done:;
+  if (__pyx_t_2) {
+
+
+    /* "pateda/_accelerated/c_tournament.pyx":247
  * 
  *     if cand_buf == NULL or pick_buf == NULL or pool == NULL:
  *         if cand_buf != NULL:             # <<<<<<<<<<<<<<
@@ -23047,7 +23121,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
     if (__pyx_t_2) {
 
 
-      /* "pateda/_accelerated/c_tournament.pyx":233
+      /* "pateda/_accelerated/c_tournament.pyx":248
  *     if cand_buf == NULL or pick_buf == NULL or pool == NULL:
  *         if cand_buf != NULL:
  *             free(cand_buf)             # <<<<<<<<<<<<<<
@@ -23056,7 +23130,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
       free(__pyx_v_cand_buf);
 
-      /* "pateda/_accelerated/c_tournament.pyx":232
+      /* "pateda/_accelerated/c_tournament.pyx":247
  * 
  *     if cand_buf == NULL or pick_buf == NULL or pool == NULL:
  *         if cand_buf != NULL:             # <<<<<<<<<<<<<<
@@ -23065,7 +23139,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
     }
 
-    /* "pateda/_accelerated/c_tournament.pyx":234
+    /* "pateda/_accelerated/c_tournament.pyx":249
  *         if cand_buf != NULL:
  *             free(cand_buf)
  *         if pick_buf != NULL:             # <<<<<<<<<<<<<<
@@ -23077,7 +23151,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
     if (__pyx_t_2) {
 
 
-      /* "pateda/_accelerated/c_tournament.pyx":235
+      /* "pateda/_accelerated/c_tournament.pyx":250
  *             free(cand_buf)
  *         if pick_buf != NULL:
  *             free(pick_buf)             # <<<<<<<<<<<<<<
@@ -23086,7 +23160,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
       free(__pyx_v_pick_buf);
 
-      /* "pateda/_accelerated/c_tournament.pyx":234
+      /* "pateda/_accelerated/c_tournament.pyx":249
  *         if cand_buf != NULL:
  *             free(cand_buf)
  *         if pick_buf != NULL:             # <<<<<<<<<<<<<<
@@ -23095,7 +23169,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
     }
 
-    /* "pateda/_accelerated/c_tournament.pyx":236
+    /* "pateda/_accelerated/c_tournament.pyx":251
  *         if pick_buf != NULL:
  *             free(pick_buf)
  *         if pool != NULL:             # <<<<<<<<<<<<<<
@@ -23107,7 +23181,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
     if (__pyx_t_2) {
 
 
-      /* "pateda/_accelerated/c_tournament.pyx":237
+      /* "pateda/_accelerated/c_tournament.pyx":252
  *             free(pick_buf)
  *         if pool != NULL:
  *             free(pool)             # <<<<<<<<<<<<<<
@@ -23116,7 +23190,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
       free(__pyx_v_pool);
 
-      /* "pateda/_accelerated/c_tournament.pyx":236
+      /* "pateda/_accelerated/c_tournament.pyx":251
  *         if pick_buf != NULL:
  *             free(pick_buf)
  *         if pool != NULL:             # <<<<<<<<<<<<<<
@@ -23125,7 +23199,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
     }
 
-    /* "pateda/_accelerated/c_tournament.pyx":238
+    /* "pateda/_accelerated/c_tournament.pyx":253
  *         if pool != NULL:
  *             free(pool)
  *         raise MemoryError("Failed to allocate RTR buffers")             # <<<<<<<<<<<<<<
@@ -23138,15 +23212,15 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
       PyObject *__pyx_callargs[2] = {__pyx_t_7, __pyx_mstate_global->__pyx_kp_u_Failed_to_allocate_RTR_buffers};
       __pyx_t_6 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_MemoryError)), __pyx_callargs+__pyx_t_8, (2-__pyx_t_8) | (__pyx_t_8*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
       __Pyx_XDECREF(__pyx_t_7); __pyx_t_7 = 0;
-      if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 238, __pyx_L1_error)
+      if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 253, __pyx_L1_error)
       __Pyx_GOTREF(__pyx_t_6);
     }
     __Pyx_Raise(__pyx_t_6, 0, 0, 0);
     __Pyx_DECREF(__pyx_t_6); __pyx_t_6 = 0;
-    __PYX_ERR(0, 238, __pyx_L1_error)
+    __PYX_ERR(0, 253, __pyx_L1_error)
 
-    /* "pateda/_accelerated/c_tournament.pyx":231
- *         int64_t i, k, j, v, cand, best_cand, d, min_d, pick_idx, tmp
+    /* "pateda/_accelerated/c_tournament.pyx":246
+ *     new_fit_ptr = &new_fit[0]
  * 
  *     if cand_buf == NULL or pick_buf == NULL or pool == NULL:             # <<<<<<<<<<<<<<
  *         if cand_buf != NULL:
@@ -23154,7 +23228,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
   }
 
-  /* "pateda/_accelerated/c_tournament.pyx":240
+  /* "pateda/_accelerated/c_tournament.pyx":255
  *         raise MemoryError("Failed to allocate RTR buffers")
  * 
  *     sm64_seed(&rng, seed)             # <<<<<<<<<<<<<<
@@ -23163,7 +23237,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
   __pyx_f_6pateda_12_accelerated_12c_tournament_sm64_seed((&__pyx_v_rng), __pyx_v_seed);
 
-  /* "pateda/_accelerated/c_tournament.pyx":242
+  /* "pateda/_accelerated/c_tournament.pyx":257
  *     sm64_seed(&rng, seed)
  * 
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -23176,7 +23250,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
       __Pyx_FastGIL_Remember();
       /*try:*/ {
 
-        /* "pateda/_accelerated/c_tournament.pyx":243
+        /* "pateda/_accelerated/c_tournament.pyx":258
  * 
  *     with nogil:
  *         for j in range(n_pop):             # <<<<<<<<<<<<<<
@@ -23190,7 +23264,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
         for (__pyx_t_11 = 0; __pyx_t_11 < __pyx_t_10; __pyx_t_11+=1) {
           __pyx_v_j = __pyx_t_11;
 
-          /* "pateda/_accelerated/c_tournament.pyx":244
+          /* "pateda/_accelerated/c_tournament.pyx":259
  *     with nogil:
  *         for j in range(n_pop):
  *             pool[j] = j             # <<<<<<<<<<<<<<
@@ -23201,7 +23275,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
         }
 
 
-        /* "pateda/_accelerated/c_tournament.pyx":246
+        /* "pateda/_accelerated/c_tournament.pyx":261
  *             pool[j] = j
  * 
  *         for i in range(n_new):             # <<<<<<<<<<<<<<
@@ -23215,7 +23289,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
         for (__pyx_t_11 = 0; __pyx_t_11 < __pyx_t_10; __pyx_t_11+=1) {
           __pyx_v_i = __pyx_t_11;
 
-          /* "pateda/_accelerated/c_tournament.pyx":247
+          /* "pateda/_accelerated/c_tournament.pyx":262
  * 
  *         for i in range(n_new):
  *             new_row = new_ptr + i * n_vars             # <<<<<<<<<<<<<<
@@ -23224,7 +23298,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
           __pyx_v_new_row = (__pyx_v_new_ptr + (__pyx_v_i * __pyx_v_n_vars));
 
-          /* "pateda/_accelerated/c_tournament.pyx":250
+          /* "pateda/_accelerated/c_tournament.pyx":265
  * 
  *             # Partial Fisher-Yates shuffle to sample w distinct candidates
  *             for k in range(w):             # <<<<<<<<<<<<<<
@@ -23238,7 +23312,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
           for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
             __pyx_v_k = __pyx_t_13;
 
-            /* "pateda/_accelerated/c_tournament.pyx":251
+            /* "pateda/_accelerated/c_tournament.pyx":266
  *             # Partial Fisher-Yates shuffle to sample w distinct candidates
  *             for k in range(w):
  *                 pick_idx = k + sm64_bounded(&rng, n_pop - k)             # <<<<<<<<<<<<<<
@@ -23247,7 +23321,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             __pyx_v_pick_idx = (__pyx_v_k + __pyx_f_6pateda_12_accelerated_12c_tournament_sm64_bounded((&__pyx_v_rng), (__pyx_v_n_pop - __pyx_v_k)));
 
-            /* "pateda/_accelerated/c_tournament.pyx":252
+            /* "pateda/_accelerated/c_tournament.pyx":267
  *             for k in range(w):
  *                 pick_idx = k + sm64_bounded(&rng, n_pop - k)
  *                 cand = pool[pick_idx]             # <<<<<<<<<<<<<<
@@ -23256,7 +23330,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             __pyx_v_cand = (__pyx_v_pool[__pyx_v_pick_idx]);
 
-            /* "pateda/_accelerated/c_tournament.pyx":253
+            /* "pateda/_accelerated/c_tournament.pyx":268
  *                 pick_idx = k + sm64_bounded(&rng, n_pop - k)
  *                 cand = pool[pick_idx]
  *                 pool[pick_idx] = pool[k]             # <<<<<<<<<<<<<<
@@ -23265,7 +23339,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             (__pyx_v_pool[__pyx_v_pick_idx]) = (__pyx_v_pool[__pyx_v_k]);
 
-            /* "pateda/_accelerated/c_tournament.pyx":254
+            /* "pateda/_accelerated/c_tournament.pyx":269
  *                 cand = pool[pick_idx]
  *                 pool[pick_idx] = pool[k]
  *                 pool[k] = cand             # <<<<<<<<<<<<<<
@@ -23274,7 +23348,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             (__pyx_v_pool[__pyx_v_k]) = __pyx_v_cand;
 
-            /* "pateda/_accelerated/c_tournament.pyx":255
+            /* "pateda/_accelerated/c_tournament.pyx":270
  *                 pool[pick_idx] = pool[k]
  *                 pool[k] = cand
  *                 cand_buf[k] = cand             # <<<<<<<<<<<<<<
@@ -23283,7 +23357,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             (__pyx_v_cand_buf[__pyx_v_k]) = __pyx_v_cand;
 
-            /* "pateda/_accelerated/c_tournament.pyx":256
+            /* "pateda/_accelerated/c_tournament.pyx":271
  *                 pool[k] = cand
  *                 cand_buf[k] = cand
  *                 pick_buf[k] = pick_idx             # <<<<<<<<<<<<<<
@@ -23294,7 +23368,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
           }
 
 
-          /* "pateda/_accelerated/c_tournament.pyx":259
+          /* "pateda/_accelerated/c_tournament.pyx":274
  * 
  *             # Find candidate with minimum Hamming distance
  *             best_cand = cand_buf[0]             # <<<<<<<<<<<<<<
@@ -23303,7 +23377,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
           __pyx_v_best_cand = (__pyx_v_cand_buf[0]);
 
-          /* "pateda/_accelerated/c_tournament.pyx":260
+          /* "pateda/_accelerated/c_tournament.pyx":275
  *             # Find candidate with minimum Hamming distance
  *             best_cand = cand_buf[0]
  *             cand_row = pop_ptr + best_cand * n_vars             # <<<<<<<<<<<<<<
@@ -23312,7 +23386,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
           __pyx_v_cand_row = (__pyx_v_pop_ptr + (__pyx_v_best_cand * __pyx_v_n_vars));
 
-          /* "pateda/_accelerated/c_tournament.pyx":261
+          /* "pateda/_accelerated/c_tournament.pyx":276
  *             best_cand = cand_buf[0]
  *             cand_row = pop_ptr + best_cand * n_vars
  *             min_d = 0             # <<<<<<<<<<<<<<
@@ -23321,7 +23395,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
           __pyx_v_min_d = 0;
 
-          /* "pateda/_accelerated/c_tournament.pyx":262
+          /* "pateda/_accelerated/c_tournament.pyx":277
  *             cand_row = pop_ptr + best_cand * n_vars
  *             min_d = 0
  *             for v in range(n_vars):             # <<<<<<<<<<<<<<
@@ -23335,7 +23409,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
           for (__pyx_t_15 = 0; __pyx_t_15 < __pyx_t_14; __pyx_t_15+=1) {
             __pyx_v_v = __pyx_t_15;
 
-            /* "pateda/_accelerated/c_tournament.pyx":263
+            /* "pateda/_accelerated/c_tournament.pyx":278
  *             min_d = 0
  *             for v in range(n_vars):
  *                 min_d += (cand_row[v] != new_row[v])             # <<<<<<<<<<<<<<
@@ -23346,7 +23420,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
           }
 
 
-          /* "pateda/_accelerated/c_tournament.pyx":265
+          /* "pateda/_accelerated/c_tournament.pyx":280
  *                 min_d += (cand_row[v] != new_row[v])
  * 
  *             for k in range(1, w):             # <<<<<<<<<<<<<<
@@ -23360,7 +23434,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
           for (__pyx_t_13 = 1; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
             __pyx_v_k = __pyx_t_13;
 
-            /* "pateda/_accelerated/c_tournament.pyx":266
+            /* "pateda/_accelerated/c_tournament.pyx":281
  * 
  *             for k in range(1, w):
  *                 cand = cand_buf[k]             # <<<<<<<<<<<<<<
@@ -23369,7 +23443,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             __pyx_v_cand = (__pyx_v_cand_buf[__pyx_v_k]);
 
-            /* "pateda/_accelerated/c_tournament.pyx":267
+            /* "pateda/_accelerated/c_tournament.pyx":282
  *             for k in range(1, w):
  *                 cand = cand_buf[k]
  *                 cand_row = pop_ptr + cand * n_vars             # <<<<<<<<<<<<<<
@@ -23378,7 +23452,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             __pyx_v_cand_row = (__pyx_v_pop_ptr + (__pyx_v_cand * __pyx_v_n_vars));
 
-            /* "pateda/_accelerated/c_tournament.pyx":268
+            /* "pateda/_accelerated/c_tournament.pyx":283
  *                 cand = cand_buf[k]
  *                 cand_row = pop_ptr + cand * n_vars
  *                 d = 0             # <<<<<<<<<<<<<<
@@ -23387,7 +23461,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             __pyx_v_d = 0;
 
-            /* "pateda/_accelerated/c_tournament.pyx":269
+            /* "pateda/_accelerated/c_tournament.pyx":284
  *                 cand_row = pop_ptr + cand * n_vars
  *                 d = 0
  *                 for v in range(n_vars):             # <<<<<<<<<<<<<<
@@ -23401,7 +23475,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
             for (__pyx_t_16 = 0; __pyx_t_16 < __pyx_t_15; __pyx_t_16+=1) {
               __pyx_v_v = __pyx_t_16;
 
-              /* "pateda/_accelerated/c_tournament.pyx":270
+              /* "pateda/_accelerated/c_tournament.pyx":285
  *                 d = 0
  *                 for v in range(n_vars):
  *                     d += (cand_row[v] != new_row[v])             # <<<<<<<<<<<<<<
@@ -23412,7 +23486,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
             }
 
 
-            /* "pateda/_accelerated/c_tournament.pyx":271
+            /* "pateda/_accelerated/c_tournament.pyx":286
  *                 for v in range(n_vars):
  *                     d += (cand_row[v] != new_row[v])
  *                 if d < min_d:             # <<<<<<<<<<<<<<
@@ -23424,7 +23498,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
             if (__pyx_t_2) {
 
 
-              /* "pateda/_accelerated/c_tournament.pyx":272
+              /* "pateda/_accelerated/c_tournament.pyx":287
  *                     d += (cand_row[v] != new_row[v])
  *                 if d < min_d:
  *                     min_d = d             # <<<<<<<<<<<<<<
@@ -23433,7 +23507,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
               __pyx_v_min_d = __pyx_v_d;
 
-              /* "pateda/_accelerated/c_tournament.pyx":273
+              /* "pateda/_accelerated/c_tournament.pyx":288
  *                 if d < min_d:
  *                     min_d = d
  *                     best_cand = cand             # <<<<<<<<<<<<<<
@@ -23442,7 +23516,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
               __pyx_v_best_cand = __pyx_v_cand;
 
-              /* "pateda/_accelerated/c_tournament.pyx":271
+              /* "pateda/_accelerated/c_tournament.pyx":286
  *                 for v in range(n_vars):
  *                     d += (cand_row[v] != new_row[v])
  *                 if d < min_d:             # <<<<<<<<<<<<<<
@@ -23453,7 +23527,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
           }
 
 
-          /* "pateda/_accelerated/c_tournament.pyx":276
+          /* "pateda/_accelerated/c_tournament.pyx":291
  * 
  *             # Replace if strictly fitter
  *             if new_fit_ptr[i] > fit_ptr[best_cand]:             # <<<<<<<<<<<<<<
@@ -23465,7 +23539,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
           if (__pyx_t_2) {
 
 
-            /* "pateda/_accelerated/c_tournament.pyx":277
+            /* "pateda/_accelerated/c_tournament.pyx":292
  *             # Replace if strictly fitter
  *             if new_fit_ptr[i] > fit_ptr[best_cand]:
  *                 best_row = pop_ptr + best_cand * n_vars             # <<<<<<<<<<<<<<
@@ -23474,7 +23548,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             __pyx_v_best_row = (__pyx_v_pop_ptr + (__pyx_v_best_cand * __pyx_v_n_vars));
 
-            /* "pateda/_accelerated/c_tournament.pyx":278
+            /* "pateda/_accelerated/c_tournament.pyx":293
  *             if new_fit_ptr[i] > fit_ptr[best_cand]:
  *                 best_row = pop_ptr + best_cand * n_vars
  *                 for v in range(n_vars):             # <<<<<<<<<<<<<<
@@ -23488,27 +23562,36 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
             for (__pyx_t_15 = 0; __pyx_t_15 < __pyx_t_14; __pyx_t_15+=1) {
               __pyx_v_v = __pyx_t_15;
 
-              /* "pateda/_accelerated/c_tournament.pyx":279
+              /* "pateda/_accelerated/c_tournament.pyx":294
  *                 best_row = pop_ptr + best_cand * n_vars
  *                 for v in range(n_vars):
  *                     best_row[v] = new_row[v]             # <<<<<<<<<<<<<<
  *                 fit_ptr[best_cand] = new_fit_ptr[i]
- * 
+ *                 n_accepted += 1
 */
               (__pyx_v_best_row[__pyx_v_v]) = (__pyx_v_new_row[__pyx_v_v]);
             }
 
 
-            /* "pateda/_accelerated/c_tournament.pyx":280
+            /* "pateda/_accelerated/c_tournament.pyx":295
  *                 for v in range(n_vars):
  *                     best_row[v] = new_row[v]
  *                 fit_ptr[best_cand] = new_fit_ptr[i]             # <<<<<<<<<<<<<<
+ *                 n_accepted += 1
  * 
- *             # Exact O(w) reverse undo to restore pool
 */
             (__pyx_v_fit_ptr[__pyx_v_best_cand]) = (__pyx_v_new_fit_ptr[__pyx_v_i]);
 
-            /* "pateda/_accelerated/c_tournament.pyx":276
+            /* "pateda/_accelerated/c_tournament.pyx":296
+ *                     best_row[v] = new_row[v]
+ *                 fit_ptr[best_cand] = new_fit_ptr[i]
+ *                 n_accepted += 1             # <<<<<<<<<<<<<<
+ * 
+ *             # Exact O(w) reverse undo to restore pool
+*/
+            __pyx_v_n_accepted = (__pyx_v_n_accepted + 1);
+
+            /* "pateda/_accelerated/c_tournament.pyx":291
  * 
  *             # Replace if strictly fitter
  *             if new_fit_ptr[i] > fit_ptr[best_cand]:             # <<<<<<<<<<<<<<
@@ -23517,7 +23600,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
           }
 
-          /* "pateda/_accelerated/c_tournament.pyx":283
+          /* "pateda/_accelerated/c_tournament.pyx":299
  * 
  *             # Exact O(w) reverse undo to restore pool
  *             for k in range(w - 1, -1, -1):             # <<<<<<<<<<<<<<
@@ -23527,7 +23610,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
           for (__pyx_t_13 = (__pyx_v_w - 1); __pyx_t_13 > -1L; __pyx_t_13-=1) {
             __pyx_v_k = __pyx_t_13;
 
-            /* "pateda/_accelerated/c_tournament.pyx":284
+            /* "pateda/_accelerated/c_tournament.pyx":300
  *             # Exact O(w) reverse undo to restore pool
  *             for k in range(w - 1, -1, -1):
  *                 pick_idx = pick_buf[k]             # <<<<<<<<<<<<<<
@@ -23536,7 +23619,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             __pyx_v_pick_idx = (__pyx_v_pick_buf[__pyx_v_k]);
 
-            /* "pateda/_accelerated/c_tournament.pyx":285
+            /* "pateda/_accelerated/c_tournament.pyx":301
  *             for k in range(w - 1, -1, -1):
  *                 pick_idx = pick_buf[k]
  *                 tmp = pool[k]             # <<<<<<<<<<<<<<
@@ -23545,7 +23628,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             __pyx_v_tmp = (__pyx_v_pool[__pyx_v_k]);
 
-            /* "pateda/_accelerated/c_tournament.pyx":286
+            /* "pateda/_accelerated/c_tournament.pyx":302
  *                 pick_idx = pick_buf[k]
  *                 tmp = pool[k]
  *                 pool[k] = pool[pick_idx]             # <<<<<<<<<<<<<<
@@ -23554,7 +23637,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
             (__pyx_v_pool[__pyx_v_k]) = (__pyx_v_pool[__pyx_v_pick_idx]);
 
-            /* "pateda/_accelerated/c_tournament.pyx":287
+            /* "pateda/_accelerated/c_tournament.pyx":303
  *                 tmp = pool[k]
  *                 pool[k] = pool[pick_idx]
  *                 pool[pick_idx] = tmp             # <<<<<<<<<<<<<<
@@ -23567,7 +23650,7 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 
       }
 
-      /* "pateda/_accelerated/c_tournament.pyx":242
+      /* "pateda/_accelerated/c_tournament.pyx":257
  *     sm64_seed(&rng, seed)
  * 
  *     with nogil:             # <<<<<<<<<<<<<<
@@ -23578,13 +23661,13 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
         /*normal exit:*/{
           __Pyx_FastGIL_Forget();
           PyEval_RestoreThread(_save);
-          goto __pyx_L12;
+          goto __pyx_L16;
         }
-        __pyx_L12:;
+        __pyx_L16:;
       }
   }
 
-  /* "pateda/_accelerated/c_tournament.pyx":289
+  /* "pateda/_accelerated/c_tournament.pyx":305
  *                 pool[pick_idx] = tmp
  * 
  *     free(cand_buf)             # <<<<<<<<<<<<<<
@@ -23593,23 +23676,43 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
   free(__pyx_v_cand_buf);
 
-  /* "pateda/_accelerated/c_tournament.pyx":290
+  /* "pateda/_accelerated/c_tournament.pyx":306
  * 
  *     free(cand_buf)
  *     free(pick_buf)             # <<<<<<<<<<<<<<
  *     free(pool)
- * 
+ *     return n_accepted
 */
   free(__pyx_v_pick_buf);
 
-  /* "pateda/_accelerated/c_tournament.pyx":291
+  /* "pateda/_accelerated/c_tournament.pyx":307
  *     free(cand_buf)
  *     free(pick_buf)
  *     free(pool)             # <<<<<<<<<<<<<<
- * 
+ *     return n_accepted
  * 
 */
   free(__pyx_v_pool);
+
+  /* "pateda/_accelerated/c_tournament.pyx":308
+ *     free(pick_buf)
+ *     free(pool)
+ *     return n_accepted             # <<<<<<<<<<<<<<
+ * 
+ * 
+*/
+  __pyx_t_6 = __Pyx_PyLong_From_int64_t(__pyx_v_n_accepted); if (unlikely(!__pyx_t_6)) __PYX_ERR(0, 308, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_6);
+  {
+    PyObject *__pyx_temp;
+    {
+      __pyx_temp = __pyx_r;
+      __pyx_r = __pyx_t_6;
+    }
+    __Pyx_XDECREF(__pyx_temp);
+  }
+  __pyx_t_6 = 0;
+  goto __pyx_L0;
 
   /* "pateda/_accelerated/c_tournament.pyx":196
  * 
@@ -23620,14 +23723,13 @@ static PyObject *__pyx_pf_6pateda_12_accelerated_12c_tournament_4c_restricted_to
 */
 
   /* function exit code */
-  __pyx_r = Py_None; __Pyx_INCREF(Py_None);
-  goto __pyx_L0;
   __pyx_L1_error:;
   __Pyx_XDECREF(__pyx_t_6);
   __Pyx_XDECREF(__pyx_t_7);
   __Pyx_AddTraceback("pateda._accelerated.c_tournament.c_restricted_tournament_replace", __pyx_clineno, __pyx_lineno, __pyx_filename);
   __pyx_r = NULL;
   __pyx_L0:;
+
 
 
 
@@ -26266,38 +26368,38 @@ static int __Pyx_InitConstants(__pyx_mstatetype *__pyx_mstate) {
   int __pyx_clineno = 0;
   CYTHON_UNUSED_VAR(__pyx_mstate);
   {
-    const struct { const unsigned int length: 8; } str_length_index[] = {{6},{8},{1},{2},{15},{23},{25},{32},{20},{22},{1},{1},{37},{30},{43},{49},{45},{22},{179},{8},{11},{15},{7},{6},{2},{9},{50},{39},{34},{40},{30},{37},{5},{8},{8},{15},{20},{12},{9},{17},{8},{8},{12},{10},{8},{10},{8},{7},{14},{11},{10},{19},{14},{12},{10},{17},{13},{12},{12},{19},{8},{13},{3},{13},{15},{12},{7},{7},{6},{18},{9},{4},{9},{8},{8},{8},{1},{31},{19},{19},{4},{8},{8},{18},{5},{7},{1},{5},{15},{9},{5},{6},{9},{5},{3},{7},{7},{7},{5},{7},{6},{7},{1},{2},{5},{5},{5},{8},{1},{1},{7},{7},{5},{4},{5},{5},{8},{6},{4},{4},{7},{11},{7},{7},{7},{2},{5},{3},{5},{4},{4},{32},{8},{8},{4},{3},{7},{8},{3},{7},{8},{3},{11},{6},{3},{4},{7},{8},{10},{5},{4},{5},{4},{4},{6},{1},{3},{8},{15},{6},{6},{1},{6},{1},{11},{6},{1}};
-    const struct { const unsigned int length: 10; } bytes_length_index[] = {{1},{867},{138},{670}};
+    const struct { const unsigned int length: 8; } str_length_index[] = {{6},{8},{1},{2},{15},{23},{25},{32},{20},{22},{1},{1},{37},{30},{43},{49},{45},{22},{179},{8},{11},{15},{7},{6},{2},{9},{50},{39},{34},{40},{30},{37},{5},{8},{8},{15},{20},{12},{9},{17},{8},{8},{12},{10},{8},{10},{8},{7},{14},{11},{10},{19},{14},{12},{10},{17},{13},{12},{12},{19},{8},{13},{3},{13},{15},{12},{7},{7},{6},{18},{9},{4},{9},{8},{8},{8},{1},{31},{19},{19},{4},{8},{8},{18},{5},{7},{1},{5},{15},{9},{5},{6},{9},{5},{3},{7},{7},{7},{5},{7},{6},{7},{1},{2},{5},{5},{5},{8},{1},{1},{7},{7},{5},{4},{10},{5},{5},{8},{6},{4},{4},{7},{11},{7},{7},{7},{2},{5},{3},{5},{4},{4},{32},{8},{8},{4},{3},{7},{8},{3},{7},{8},{3},{11},{6},{3},{4},{7},{8},{10},{5},{4},{5},{4},{4},{6},{1},{3},{8},{15},{6},{6},{1},{6},{1},{11},{6},{1}};
+    const struct { const unsigned int length: 10; } bytes_length_index[] = {{1},{867},{138},{715}};
     #ifndef CYTHON_COMPRESS_STRINGS
       #define CYTHON_COMPRESS_STRINGS 90
     #endif
-    #if (CYTHON_COMPRESS_STRINGS) == 1 /* compression: zlib (2033 bytes) */
-static const char cstring[] = "x\332\215UMs\323\326\032\306\220\200\241\004bp\202\003\341\242\004h\312\\0u\022(t\332\336q\323P\350\314\345\342\204\264\323^\356h\216\245cGD\226d\351(\261\271]t\351\245\226Zj\251\245\226^f\231e\226Z\372\047\360\023\356\363\036\331\216\241\314\235fl\237\257\367\353y\336\217(L(_v\024\273\376\226k\342\273\362\327\3127\377\344-\333\355\376l\360\003\305n(\337h\266%\214\246o\373\236\302,]\321\r\227\004?\2766\254\321\203\047\\C\347\372\204\260b\273\377\367\375\303\273\261\344w\377\330`\226e\013\205y\236\321\264\024a+.g\372\003\3332\273JK\006\271\217 \2371\303\204*^\231i\332\032\023\\\331z\275\245\324\375F\203\273\336\047^\331>\356X\335\344\322\225\306\275\241\354\047D\205\355\273\026kqK(\016s\205\241\031\016\303~h\373\205\265\317LCWZ\266\316\357+\274\343 j\030X\321V\010\361J\303v\205\313\254\225\373J\023 F\302\336.s\310\263\302:\206\247\274\264\311\313.r\260\321\025\273\266\245\340N\347\246Q\347.\374\003\0471\003\253.\tY\312\253\315W\017\326\237\254K\236\\N\031\363\024\317\257k&(\002\016\244\253\356\033\246\200u\321u\270WV^4\224\256\355+\026\317\2009\220\233T\020\273\334R<.h\243\254H\266\2310lK\205\272a5W\206\t2\366\211\n\345\0313=^f\272\256B\216k\226S\266t\346\272\254\253\331\246Ib\266\345\225Y]\323\r\217\350\345\026\37565\303\313v\272e\003[\203\371\246PT\325\345\272\257qUUt_\032\267l\353\001\260\356\033\314\304\253fX\206PU\313o9\335\262\252\331./\267\240gHwJc\234)\243\345\200\345I1\277\305\304\356\237$<W{\350\200Q\235=T\231\246qS\362\253?\324\324\223\024\227\235n\307\227\221~X.\322\245\316\004+\177\3425K\047\345#\253a\257\\\335\336x\361b\3234\r\3073\274m\336\366\271\245q\352\246\362Ic\251\352\253n\007\337\037\220[\365%\357\210-\336P\325!\377 \005\004P\206N6M.\014\301[t\241\223\016\376\032\276\245\321\212\047o\244\225\201\245]\213\031\226\\m\3357\345\033\201\224+\271WU\200U\265]\256\355y~+;\r\255\320\226\252\047\333\371\226ch{\260\260i\215\344\366\005\261@6\332>3GfG\371\034\3574Y\320\023\027\274C\007T\3338\024o\"\364\361\376DOp\217\260\030\036e\326\366Q\326\034\325\3054""\001\267\220\247\222\033\345A\315Z\222\271M\331\247T\212\330{ \203y2\201\314#L\314\353Z\232a\227\307\366\274\3610\2503\217\327\311\241\206d\312M\303\020rulO\256\256}\240i\0003lI}\242tp\353\230L\343\223\3454\214\020W.2\225\265\325\360\n\036\350KA\313\225,\233\210FE\316024\004\243\355i\266o\t\315w)\016]\247\350\345\017\321\221\rk\335wL\203\300\363\226#\272\2502\214!\216,\311\322\346\256k\273\320\304G\005\001\2648\202\026`\366\032&k\342\307f\342\361:\246\024:f8\253\014C\307L\344\035\303\302\013\025\234\227\375\274\343o\367\3662l\030\2744u[\010U\247\301gQAY \311\031\301\263\324}\346z\222\004\335hQ\271I\267r\241 hK\342\264d\047\340\267\034\331\304@f\273:w\035\020@\231\314z\266<\331\263\345I\222\2518\211F\271\032z\307\261m\023\266\361!\333\264P\360\310 >$\347\362\246\341a\234\272\2745L\031Yq\271\200A\327jz\230\223\000A\272\031\026:\212\341\320\222\255N\346P\247\230(\202;\236\260\361u}M\010\201\034\220S\274L\226\000\244\321A\000\343;\230 |\037\377\003|\356\035\034\200e\373@>ckq\267\363\257?r\357/\234\232>\233N\237}\277|\352\374b\370U\364y\234\213\013i~\376x\376\336\361\275\247\375\253\375\227Gw\217\332i^\211f\34278~\337\327\016\027\216n\037\251\307o\376\223\346\327\223\357\223F\277\332W\217\236\035o\275>~\275\223\346o\204\337\3063I-a\244\223\213\256\221\275A\376fXK\363\213a\225\336+\3443\377G78\023\254\006\333\341\245H#\217\227{n0\037\264\3033\341\343\350JT\031L\315\364j=\326\363\203\352`\352r\357]8\037\266\243||:^J\247.\365\336\206gC\026v\"\027\232S\347\244\251G\320|\022\255E\360\373Y\357i\260\021\264\323\213\263A.(\320\371I\260\026\260\361\371Ro/,\204K\003h\376.\037f.\321\333t\260\023.\205\225\301l1\330\014\347`\277\235\026\347\322\322\255\360\367\270\022W\343\235d)-\335\211\252ii1\334\214\346\"\026\265\323\305[\010\242\035\237\211\327b\226*\367\343j\252@\350F\370u\264\035\347\322EHG;\210x\361\346\373\263\247\n7\303\3478\327\322\331\033\340y)\252\244cG^\264\224\026\377\0266\243Z\264\033\263\030~\257\005\235\320\215\ni\3516\344\340\3659\002\250\rf\257\201\240\351\260\006k""\347\347\202\237\302\006\354\375\032\327\223\034a\374\032\\\346F\030G\313\225\340\357a-d\203\017\020\246\263\013\300\177\027\370\360\2764\230|\270\032\254\007\036\250)\336\"\364\267\302\003\300\354&\271\244\220\026K\360\274\203\270\211\342\322r\264\022\027\342{I%\251\022\336\047\321*\200-\256\020%\364S\274\031\376*\t*\"\335`\253@7\265\320\224\032?\364O\367\227\344\013p\314-\014\315\002\346B\272\270\034\335\047\002\222\351\004\346\276 \016\225h\2328\214+\251r;\372\n\233\265XC8w\276\004\352;w)\003\357\342\253D<\374\306\323q\r\031\030\014\003\377\213\010~\354W\372\237@q@\201\014\376\"\222A\376b\257\332\253\r\246\362\275\\\0175)\227\301\324g\275\nZ\354\342\251\351\233\341\217\321c\370C\365.\204\013p}=\251\244S\267\220\343\222\214\342q\377J\277B\005\351\366\256\366\252Y7\224\220\244/\242;Q=>\007FN\047K\240kz5\271\222|{\230C\017\336;\336\3369\336\3719\235z\224\274\356\027\372\367\016W\017k\351\324j\262\234<GG\376rX=\374\355H\034o\277N\247\250\376+A\025\221\314\242\331\337\027O\235_\220mV@\331\345\027\302\253\3413\311\177\276\024\236\013\367Q\203h\241\331\3402\312~-\336\353\317\365\331\000\235\373S\324@\tn\305.\210\374\370X\n/\310\2711\237\035\211\250\rt\353\031\262\271\004/D\364md&\177\035E\266&\033+O\255\361\013\0255\261\223\037w\360\323h#\362\343\215\330O6\222\366\247:\371\343\363#(V\376\334\331\047\303\343\374\205\024\271\331\014\346\0026R\304v0y7\037\354\206\365\350t\264\034UA\361L\341\244\035n\204\253\341\326\270\377?\227\351F\023\n \254R\373V\2037QQ2&\017\320JgKa\216\232z\274!\223\013a\036\263\020\375\230\365\365\365x\025t\\\204\312\007]y\035\351\246\352\324\342kT\260\047\215\271F\346H\265\035\345((*\324\235x9\316bH\047\007\326G6\250\243W\203-\240,\322\364-b$S<\263\275\377J\263\365\350\034\272fl\3637\231\300IsPB\313\254\310\312\225\323g&\3727\331\235\344\211(\022\321:zD\232\251`D\316\316\007z\206)\243\345\216\2646$\254\360a\227\014\227\377\001+\246\204\003";
-    PyObject *data = __Pyx_DecompressString(cstring, 2033, 1);
+    #if (CYTHON_COMPRESS_STRINGS) == 1 /* compression: zlib (2056 bytes) */
+static const char cstring[] = "x\332\215UKs\023W\026F`\203H0X\370\201\r\006\332\006\342P\003\"\262\315\263\222L)\216\tLU\010\362\203\251d\230\352\272\352\276\222\033\267\272[\375\260%&\213,\265\354\345]\366\262\227\275\324\322K/\275\354\245~\002?!\337\271-\311\202PSqI\272\317s\356\371\276s\276c\205\371\3127-\305\256\276\343\232\377}\361\231\362\355\317\274a\273\3557\006?P\354\232\362\255f[\276Q\017\354\300S\230\245+\272\341\322\305O\267\rkp\340\371\256\241s}\344\262b\273\377\367\374\343\275\341\315\357\377\271\316,\313\366\025\346yF\335R|[q9\323\357\333\226\331V\0322\310}\004\371\234\031&Lq\312L\323\326\230\317\225\315\355M\245\032\324j\334\365>s\312\366\261\307\252&\227Oi\334\353\337\375\314U\337\016\\\2135\270\345+\016s}C3\034\206y\337\367Kk\237\231\206\2564l\235\337Sx\313A\324p\260\254-\023\342\345\232\355\372.\263\226\357)u\200\030\\\366v\231C/+\254ex\312+\233^\331E\016\326\333\376\256m)\330\323\271iT\271\213\367\201\223\230\201W\227.Y\312\353\215\327\367\327\236\254I\236\\N\031\363\024/\250j&(\002\016\244\253\032\030\246\017\357~\333\341^QyYS\332v\240X<\003\346\340\336\250\201\277\313-\305\343>M\224e\3116\363\r\333RanX\365\345~\202\214}\242By\316L\217\027\231\256\253\270\3075\313)Z:s]\326\326l\323\244k\266\345\025YU\323\r\217\350\345\026\375\3265\303\313f\272e\003[\215\005\246\257\250\252\313\365@\343\252\252\350\201tn\331\326}`\3357\230\211S\315\260\014_U\255\240\341\264\213\252f\273\274\330\200\235!\237Sj\303L\031\r\007,\217^\013\032\314\337\375\313\r\317\325\0368`Tg\017T\246i\334\224\374\352\0174\365$\305E\247\335\nd\244\037\227\213|Rg>+~\3464K\047\345#\253a\257X\336Z\177\371r\3034\r\3073\274-\336\014\270\245qRS\361DX\252\372\272\335\302\367G\344V}\305[\376&\257\251j\237\177\220\002\002(C\047\223:\367\r\2377hC\047\033\374\325\002K\243\021G\336\300*\003K\263\0063,9\332z`\3123\002)Gz^U\001V\325v\271\266\347\005\215l\325\367BS\252\236l\026X\216\241\355\301\303\2065\270\267\357\023\013\344\243\0310s\340v\220\317\341L\223\005=\262\301[\264@\265\rC\361FB\037\316O\354|\356\021\026\303\243\314""\332\001\312\232\243\272\230\346\343Y\334\247\222\033\344A\315$\311\334\272\324)\225\"\346\036\310`\236L \363\010\023\363\332\226f\330\305\241?o\330\014\252\314\343UzPC2\345\244f\370rtlO\216\256}\240i\000\323\227\244>R:\330uL\246\361\321r\352G\210-\027\231\312d\325\337\302\013\364\245\240\345H\236MD\243\"gh\031\032\202\321\3664;\260|-p)\016]\247\350\345\017\321\2215k=pL\203\300\363\206\343\267QehC\034Y\222\245\315]\327va\211\217\n\002hp|\032\200\331\253\231\254\216\037\233\371\217\326\320\245\240\230~\2572\014\035=\221\267\014\013\047Tp^\366\363\236\277\333\333\313\260\241\361R\327m T\235\032\237%\365\344\200\017\213J\313\002]\316\000\250\245\3563\327\223t\350F\203\nO\006 \007\n\207\246t\235\206l\005&,G\312\031\030mW\347\256\003*(\247\231z\213\243\352-\216\322MeJ\204\312\321\320[\216m\233\360\215\017\371\246\201` \227\370\320=\227\327\r\017\215\325\345\215~\362\310\213\313}8t\255\272\207\216\t\020d\233a\241\245\337o_R\364\344\016\025\213\336\342s\307\363m|\335@\363}\037\331\240Gq2Z\014\270\r-\001L\340\240\227\360}\3747\010\270wp\000\276\355\003y\214\251\305\335\326/\177\344>|qj\374l:~\366\303\322\251\363\013\342q\364U\234\213\013i~\366x\366\356\361\335\247\335\251\356\253\243;G\3154\257D\023\361[,\177\350j\207\363G\267\216\324\343\267\377M\363k\311\017I\255[\356\252G\317\2177\267\217\267w\322\3745\361]<\221T\022F6\271\350\n\371\353\345\257\213J\232_\020e:/\321\233\371?\332\341\231p%\334\022\027#\215^\274\324q\303\331\260)\316\210G\321\345\250\324\033\233\350T:\254\023\204\345\336\330\245\316{1+\232Q>>\035/\246c\027;\357\304Y\301D+ra9vN\272z\010\313\047\321j\204w\277\354<\r\327\303fza2\314\205\005Z?\tWC6\\_\354\354\211\202X\354\301\362wy0q\221\316\306\303\035\261(J\275\311\351pC\314\300\1773\235\236I\347n\212\337\343R\\\216w\222\305t\356vTN\347\026\304F4\023\261\250\231.\334D\020\315\370L\274\032\263T\271\027\227S\005\227\256\211g\321V\234K\027p;\332A\304\013\327?\234=U\270.^`]I\047\257\201\347\305\250\224\016\037\362\242\305t\372\206\250G\225h7f1\336\275\022\266""\204\033\025\322\271[\270\207W_ \200Jo\362\n\010\032\027\025x;?\023\376K\324\340\357\327\270\232\344\010\3433p\231\033`\034\014\227\303\177\210\212`\275\217\020\246\223\363\300\177\007\370p\276\330\033=\230\n\327B\017\324L\337$\3647\305\001`\266\223\\RH\247\347\360\362\016\342&\212\347\226\242\345\270\020\337MJI\231\360>\211V\000la\231(\241\237\351\353\342WI\3204\322\r\266\n\264S\021\246\264\370\261{\272\273(O\200cf\276\357\0260\347\323\205\245\350\036\021\220\214\047p\3675q\250D\343\304a\\J\225[\321cLVc\r\341\334\376\006\250o\337\241\014\274\217\247\210x\274\033\217\307\025d\240\327\017\374o\"\370\251[\352~\006\305\001\005\322\373\233Hz\371\013\235r\247\322\033\313wr\035\324\244\034zc_vJ\220\330\205S\343\327\305O\321#\274\207\352\235\027\363x\372jRJ\307n\"\307s2\212G\335\313\335\022\025\244\333\231\352\22435\314!I_G\267\243j|\016\214\234N\026A\327\370Jr9\371\3560\007\r\336=\336\3329\336y\223\216=L\266\273\205\356\335\303\225\303J:\266\222,%/\240\310\177\037\226\017\177;\362\217\267\266\3231\252\377RXF$\223\020\373\207\253\247\316\317K\231\025Pv\371y1%\236K\376\363s\342\234\330G\rBB\223\341%\224\375j\274\327\235\3512\262\270!*\024\336~g+<\035\336\n\337\210UQ\215\316\2000*t\204\333<Q\351\351h\t*\371tI\005\372\006\024>\317\226\027\241m/\\\224\362\223\213\203\220Q\345\235\234\200\037Tg\370XjrD\344O\243\365(\210\327\343 YO\232\237\023\373\247\353\2070,\375U\374\047\375\345\374\027)\322\267\021\316 \204\276!\246\275\321\275\331p\027x%\024da\242p\242\230kbEl\016[\304W\262\"\240S\037P\313\244\360r\3706\232\226\244\312\005\254\322\3119\221#\335\017\047\344r^\344\321.!\331L\372W\343\025\324\362\005\230|$\334\253\250\010*`-\276B5}\242\335UrG\246\315(GAQ-\357\304Kq\026C:\332\323>\361A\242_\t7\201r\232\032\3644\2726\3053\331\371\237t[\215\316AXC\237\277\305.\231\214\270\203\021T\265,\213[6\250\211\350?\231\337\033\031\262\001Y\304\223\037\255AK\322W\te09\033\352\031\260\214\233\333\322e\237\265\302\307j\032\016\020\325\237\377\231\227\236";
+    PyObject *data = __Pyx_DecompressString(cstring, 2056, 1);
     #define __Pyx_DecompressString_LZSS_UNUSED
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #elif (CYTHON_COMPRESS_STRINGS) > 0 && (CYTHON_COMPRESS_STRINGS) <= 90 /* compression: lzss (2677 bytes) */
-static const char cstring[] = "\377 at 0x o\377bject>.:\377 <Memory\377View of \377<contigu\377ous and gdir%\001\007\rin\021\005\177strided\"\010o or \004\031><(\t\376A\006>?Canno\377t assign\377 to read\177-only m\240\002=v\242\000Faill\000\033\000\377allocate\377 RTR bufofers\013\020av/\000\357able\220\002ces\374%\0046\020tourna\377ment par?ticipa\t\000U\004\377Invalid \377mode, ex\271p\277 \366\000\047c\047\356\001\047\377fortran\047\347, g\302\000%\005sha\375pv\001 axis \333No\254\000th\201@Cy\337thon \021\000de\037liber\306\000\345\000\312!\337cter \"\000n \177PEP-484\204B\373re\256As sub\343cl\240 \305\000\254@bui\367lti\252 ypes\377. If you\227 ne\234#p\310 %\tt\177hen set[\000\367e \047\351\"atio\377n_typing\335\047\347Dive\372!Fa\377lse.add_\376\223@ecnp.nd\377arraycol\371l\273`6\000s.abc\267dis\333!en\341!g\367cis\004\003dno \377default \377__reduce\337__ duX\002no{n-\267`vial\033\000\377cinit__n\377umpy._co\257re.m5\000ij\002 \235f\352Fimp\343 \033\tu\357math\021\016src\373/p\230`da/_a\357ccel\333\"d/c}_\331G.pyxu\257\002\371 \301im\003data.\360\013\020\311C\225\205\001\362\204\003s.AS\377CIIEllip\377sisSeque\327nce\312\205\001.\317\205\007__\367Pyx\001\000Dict\377_NextRef\263__\371$\222 __\316B_\375_\001\005getite\345m\r\001d0\001\027\000funyc\035\001\030\000stat1\002\274\211#3\001main\003\002o\307dulM\002\304\204\001M\001ne\371wT\001\352\000_chec\007ksuT\000\n\001?\004\025\001\374@\374\230@\037\001unpick6?\000En \005vt\271\205\001\230\001\217qualO\005\310E\321Fc\230\314\204\002\277\001\344Dex\314\001\353`_\340\203\005\367`\262\006\003\006.\007tes\356\201`_is\375Aoutwine\333`actt\000[_s\301@ct\353\206\005_\351\206\003\307arg\243\206\002\300\204\001\t\000soortas\236\204\002as\320\001\377asyncio.\364\316`J\003s\204\207\006base\275bm\001cand\004\002f\273it\014\002pos\024\002r\177owcc_re\214\206\004\375d\260h_repla#ce\303i\233\004\337`r\247@\321\205\003@\257\003^\001b\001\261\001\003\002V\001l\333\000\355_\261@trE\000bac\377kcountcu\033r_\205\000dd\216A\000\002\213!\276\247\212\003dupli""\354\210\001e\357mpty\343`ode\357enum\266\207\002errsor\277\000\302\000_ar\006\001\367_pt\r\001ness\357flag\002\000oat\37764format\376\245\210\004iidinde\247xin\027\000\355as\000\002i\337zejkk\245\205\003me\325m\362\211\001m\334`d\365\210\001n_~\316`n_popn\215D\277n_vars\262\211\002d\003im\353a\307 \000\004\201\001\375a+\001\263ew\006\005\327 np\347\206\002o\377bjorderp(\376\000\356\211\001\256\206\003.\250\206\t.\250\206\t\231\204\001\374\370A\003\002idxpoo!l\210\000\213\000\353\001\003\001s\272\000\277@\374\302@\240aregist\346\232 em\254D\331\212\001ret\377urnrngseCed\326`\247!\332c\013\001t\256\210\004|\265\212\002K\001startC\000\357psto\001\000rucwttt\201@op_\242\213\001\332\253\213\007_y\001un\311\001up\377datevval\377ueswwind\363ow\032\002\010\000nerx\377O\200\001\360\n\000\005\006\377\330\005\006\360\"\000\t\034\377\2307\240&\250\001\250\021\377\330\010\026\320\026)\320)\3779\270\023\270N\310%\310\377q\330\010 \240\r\250\\\376\014\000B\270c\300\031\310#\377\310_\320\\]\330\0104\377\260B\260f\270A\270_\377\310F\320RT\320TU\377\330\010\033\230=\250\r\260wQ\260a0\001\001\240\027L\001\377\340\010\035\230Q\330\010\034\353\230A\034\0011p\001\010\200y\377\220\003\2202\220S\230\016\373\240cn\001\017\210r\220\026\377\220q\230\003\2306\240\022\377\2401\340\004\r\210Q\210\377a\210u\220A\340\004\017\377\210z\230\026\230q\240\010\377\250\002\250!\330\004\016\210\377j\230\006\230a\230x\240\255r\251\000\004\007F\00257\0008\367\2403\240u\000\013\2109\220\377C\220q\330\014\020\220\001\375\220\312\000\013\2108\2203\220\375a\007\006\016\210k\230\021\230k!\3407\000|\024\002\r\016(\001\377\005\220U\230!\2301\340\277\020\024\220E\230\025]\000q\377\330\024\025\330\030\037\230|\377\2501\250A\250U\260!\377\330\030$\240A\330\030\034\377\230E\240\025\240a\240q\367\330\034\037\202\000q\250\003\250\3773\250a\330 ,\250A\373\330 \"\000\033\230:\240So\250\001\330\034+\000\240U\257\000\377\034\035\360\006\000\021\035\230\377H\240A\240Q\330\020\033\336\345 !\2401\330`\006s\240\377!\330\024""\036\230g\240Q\337\240h\250a\250u\000\027\220\377x\230r\240\021\330\030#\364%\000s\000H~\000Q\340\020\027\356\236 \005\230QK\000\t\025\220\367J\230fM\000Y\250b\260\277\001\330\010\013\210:\311 \001\374\354\005\364\004\014\022\220+\230Qw\230a\340\325\n\330\020\031\375\000{%\230\237 \022\220!\340\244 \376\364\004\330\020\023\2204\220s\246\230 \024\037\033\000\002\000w\344\000y\377\260\001\260\021\330\024\030\230\337\005\230U\240!\336\"\030\"\377\240\047\250\021\250)\2601}\260\215 \033\2308\2402\326\000\363\034\047\217!\001\001\024\035\230Y\036\234\"\024\033\2301\253 <\000\377@{\230l-\002D\270\002\270\355\000\354\027\000\223 \025\031P\0041\330\030\277\031\330\034\"\240,\375\001\260\277\005\260Q\330\034(\300! \373\240\005\300!\2501\330 #\257\2407\250!\350 c\214\000$\3550\363\000$%\376!z\250\023\274\365!z\000\250\005\250Q\377 \340\354\262\004\275@\037\230\240\037G\2701\325\270\263\020w\206A\340\243\200$\340\010\377\014\210A\210Q\340\004\010\337\210\001\210\021\330\001\003\340\004\377\013\2101\200\001\360\014\000\277\005\035\230G\2406\257 !\337\330\004\031\230\031\272 \032\260\2571\330\004\037\341@\030\303\"6\357\270\022\2701\215\204\001r\210\023\357\210A\330\010\212\205\001\030\230\021\377\230(\240$\240b\250\007\277\250q\260\002\260!\302`\005\3772\260\022\260=\300\001\300\377\031\310)\320SU\320U\377V\330\0045\260T\270\021\377\270)\3002\300Q\330\004\3772\260\"\260H\270A\270\377W\300A\300Z\310t\320\367ST\330\203\0008\2201\220\377A\200\001\360\020\000\005\006_\360\024\000\t\031\342\205\002\021\364`\277\010\031\230\023\230F\324@1\377\330\010\030\230\007\230v\240\375Q\277\205\001\020\220\017\230|\250\3773\250k\270\025\270a\340\377\010\034\230J\240f\250A\217\250R\250r\210`\000\0145\000\n\362\263\207\002\026\030\003\357AC\230q\240\273\003\240Q\000!\240\021\246b#~\227@\010\032\230!\2303\324\205\002\245\010\227\205\001W\321\204\001\232!\010\271\206\0069\377\240C\240u\250C\250u\217\260C\260q\322\204\001\272\206\r\312\206\r5\317\220\003\2201\310\206\017\263\207\007\t\n}\330\231@E""\220\025\220a\213\207\005\372\010\000\340\010\t\026\220h\230b\377\240\002\240\"\240A\360\006\357\000\r\021\220\206\205\006\033\2302\353\230R\367\206\006&\264\204\002\020\027\220\337t\2301\230A\273\206\001A\220\367\\\240\024\255\"\020\024\220A>\274\207\001\330\020\030\230\001\272\207\001\000\006\376O\001\031\230\010\240\001\240\021\373\330\014\322\206\003\032\2502\250Qs\330\0140\000\355\207\010\330\020\032\354@\216\334\205\001c\250\027\357\205\001\217\206\007\261 \330\235\020\217\207\001q\240\001\273\207\001\353\205\001U\027\250\"\250~\003\330\245\210\t5\014\316\206\001\1772\220R\220q\330\024\372\211\001\357\024 \240\001\337\001\020\210{~\206Bb\240\007\240q\250K\006\371Z\332B\364\210\t\034\230A\230U\372\347\206\002!~\001q\230\r\240[\370\213\207\001\234)\237!t\2404\240qv\225\0031\240\230 \026\220d\310\211\001\316\236#U\230$\311\211\002\237\"\\\240\001\021\230\205\013\246\205\004";
-    PyObject *data = __Pyx_DecompressString_LZSS(cstring, 2677, 3603);
+    #elif (CYTHON_COMPRESS_STRINGS) > 0 && (CYTHON_COMPRESS_STRINGS) <= 90 /* compression: lzss (2717 bytes) */
+static const char cstring[] = "\377 at 0x o\377bject>.:\377 <Memory\377View of \377<contigu\377ous and gdir%\001\007\rin\021\005\177strided\"\010o or \004\031><(\t\376A\006>?Canno\377t assign\377 to read\177-only m\240\002=v\242\000Faill\000\033\000\377allocate\377 RTR bufofers\013\020av/\000\357able\220\002ces\374%\0046\020tourna\377ment par?ticipa\t\000U\004\377Invalid \377mode, ex\271p\277 \366\000\047c\047\356\001\047\377fortran\047\347, g\302\000%\005sha\375pv\001 axis \333No\254\000th\201@Cy\337thon \021\000de\037liber\306\000\345\000\312!\337cter \"\000n \177PEP-484\204B\373re\256As sub\343cl\240 \305\000\254@bui\367lti\252 ypes\377. If you\227 ne\234#p\310 %\tt\177hen set[\000\367e \047\351\"atio\377n_typing\335\047\347Dive\372!Fa\377lse.add_\376\223@ecnp.nd\377arraycol\371l\273`6\000s.abc\267dis\333!en\341!g\367cis\004\003dno \377default \377__reduce\337__ duX\002no{n-\267`vial\033\000\377cinit__n\377umpy._co\257re.m5\000ij\002 \235f\352Fimp\343 \033\tu\357math\021\016src\373/p\230`da/_a\357ccel\333\"d/c}_\331G.pyxu\257\002\371 \301im\003data.\360\013\020\311C\225\205\001\362\204\003s.AS\377CIIEllip\377sisSeque\327nce\312\205\001.\317\205\007__\367Pyx\001\000Dict\377_NextRef\263__\371$\222 __\316B_\375_\001\005getite\345m\r\001d0\001\027\000funyc\035\001\030\000stat1\002\274\211#3\001main\003\002o\307dulM\002\304\204\001M\001ne\371wT\001\352\000_chec\007ksuT\000\n\001?\004\025\001\374@\374\230@\037\001unpick6?\000En \005vt\271\205\001\230\001\217qualO\005\310E\321Fc\230\314\204\002\277\001\344Dex\314\001\353`_\340\203\005\367`\262\006\003\006.\007tes\356\201`_is\375Aoutwine\333`actt\000[_s\301@ct\353\206\005_\351\206\003\307arg\243\206\002\300\204\001\t\000soortas\236\204\002as\320\001\377asyncio.\364\316`J\003s\204\207\006base\275bm\001cand\004\002f\273it\014\002pos\024\002r\177owcc_re\214\206\004\375d\260h_repla#ce\303i\233\004\337`r\247@\321\205\003@\257\003^\001b\001\261\001\003\002V\001l\333\000\355_\261@trE\000bac\377kcountcu\033r_\205\000dd\216A\000\002\213!\276\247\212\003dupli""\354\210\001e\357mpty\343`ode\357enum\266\207\002errsor\277\000\302\000_ar\006\001\367_pt\r\001ness\357flag\002\000oat\37764format\376\245\210\004iidinde\247xin\027\000\355as\000\002i\337zejkk\245\205\003meUm\362\211\001m\334`d\365\210\001n\313\205\002\277ptedn_\330`n\337_popn\227Dn_\357vars\274\211\002dim\300\365a\321 \000\004\213\001\207\204\001+\001ew\354\006\005\341 np\361\206\002obj?orderp\210 \370\211\001\n\270\206\003.\262\206\t.\262\206\t\243\204\001\202a\003\002\177idxpool\210\000\010\213\000\365\001\003\001s\304\000\311@\314@\252a\277regist\244 e\371m\266D\343\212\001retur\377nrngseed\020\340`\261!\344c\013\001t\270\210\004\277\212\002K\001\337startC\000ps\373to\001\000ructt\235t\213@op_\254\213\001\265\213\007_\366y\001un\311\001upda\377tevvalue\377swwindow\374\032\002\010\000nerxO\200\377\001\360\n\000\005\006\330\005\377\006\360\"\000\t\034\2307\377\240&\250\001\250\021\330\010\377\026\320\026)\320)9\270\377\023\270N\310%\310q\330\277\010 \240\r\250\\\014\000B\377\270c\300\031\310#\310_\377\320\\]\330\0104\260B\377\260f\270A\270_\310F\377\320RT\320TU\330\010\377\033\230=\250\r\260Q\260\335a0\001\001\240\027L\001\340\010\377\035\230Q\330\010\034\230A\372\034\0011p\001\010\200y\220\003\377\2202\220S\230\016\240c\376n\001\017\210r\220\026\220q\377\230\003\2306\240\022\2401\377\340\004\r\210Q\210a\210\377u\220A\340\004\017\210z\377\230\026\230q\240\010\250\002\377\250!\330\004\016\210j\230\177\006\230a\230x\240r\251\000\353\004\007F\00257\0008\2403\375\240u\000\013\2109\220C\220\177q\330\014\020\220\001\220\312\000\177\013\2108\2203\220a\007\006\377\016\210k\230\021\230!\340\3327\000|\024\002\r\016(\001\005\220\377U\230!\2301\340\020\024\357\220E\230\025]\000q\330\024\377\025\330\030\037\230|\2501\377\250A\250U\260!\330\030\377$\240A\330\030\034\230E\377\240\025\240a\240q\330\034\375\037\202\000q\250\003\2503\250\377a\330 ,\250A\330 \376\"\000\033\230:\240S\250\001\333\330\034+\000\240U\257\000\034\035\377\360\006\000\021\035\230H\240\277A\240Q\330\020\033""\345 !\367\2401\330`\006s\240!\330\377\024\036\230g\240Q\240h\367\250a\250u\000\027\220x\230?r\240\021\330\030#%\000s\000\275H~\000Q\340\020\027\236 \005\373\230QK\000\t\025\220J\230\375fM\000Y\250b\260\001\330/\010\013\210:\311 \001\354\005\364\004\377\014\022\220+\230Q\230a\335\340\325\n\330\020\031\375\000%\230\236\237 \022\220!\340\244 \364\004\330\277\020\023\2204\220s\230 \024\351\037\033\000\002\000w\344\000y\260\001\377\260\021\330\024\030\230\005\230\367U\240!\336\"\030\"\240\047\177\250\021\250)\2601\260\215 \337\033\2308\2402\326\000\034\047\274\217!\001\001\024\035\230Y\234\"\024\307\033\2301\253 <\000\377@\230l\036-\002D\270\002\270\355\000\027\000\223 \373\025\031P\0041\330\030\031\330\357\034\"\240,\375\001\260\005\260\357Q\330\034(\300! \240\005\376\300!\2501\330 #\2407k\250!\350 c\214\000$0\363\000;$%\376!z\250\023\365!z\000/\250\005\250Q\377 \340\262\004\275@{\037\230\240\037G\2701\270\263\020\365w\206A\340\243\200$\340\010\014\210\377A\210Q\340\004\010\210\001\367\210\021\330\001\003\340\004\013\210\3771\200\001\360\014\000\005\035\357\230G\2406\257 !\330\004\367\031\230\031\272 \032\2601\330\353\004\037\341@\030\303\"6\270\022\373\2701\215\204\001r\210\023\210A\373\330\010\212\205\001\030\230\021\230(\377\240$\240b\250\007\250q\357\260\002\260!\302`\0052\260\377\022\260=\300\001\300\031\310\377)\320SU\320UV\330\377\0045\260T\270\021\270)\377\3002\300Q\330\0042\260\377\"\260H\270A\270W\300\377A\300Z\310t\320ST\375\330\203\0008\2201\220A\200\377\001\360\020\000\005\006\360\032\327\000\t\031\342\205\002\021\364`\010\031\357\230\023\230F\324@1\330\010\177\030\230\007\230v\240Q\277\205\001\377\020\220\017\230|\2503\250\337k\270\025\270a.\001\036\230\376\332\000\007\200v\210S\220\002\377\220#\220V\2303\230b\243\240\003\364@\345\204\001\254\000q\234\206\007\002\037\240\"\240A\330\254\206\006\010\004\235\204\001\365V\212`F\030\003\016\210a\210\327s\220!\223\206\002\004\t\001w\220\241a\366a\332\206\001\024\003\235 \022\036\0007\374\217\206\002\332\206""\0109\240C\240u\250\177C\250u\260C\260q\365\204\001|\335\206\r\355\206\r5\220\003\2201\353\206\017\356\326\207\007\t\n\330\274@E\220\025\350\200\000\257\207\004\010\000\340\010\t\026\220h\374\355\000\325\002\360\006\000\r\021\220\276\251\205\006\033\2302\230R\232\207\006&\376\327\204\002\020\027\220t\2301\230}A\336\206\001A\220\\\240\024\320\"\357\020\024\220A\337\207\001\330\020\030\343\230\001\335\207\001\000\006O\001\031\230\010\277\240\001\240\021\330\014\365\206\003\032?\2502\250Q\330\0140\000\220\210\010\347\330\020\032\217`\377\205\001c\250\027|\222\206\001\262\206\0073\230a\330\020\262\207\001\347q\240\001\336\207\001\216\206\001U\250\"\305\250~\003\330\310\210\t5\014\361\206\0012\220\337R\220q\330\024\235\212\001\024 \373\240\001\337\001\020\210{\230!\336\341B\007\240q\250K\006Z\250\367r\260\021B\n\034\230A\230\365U\212\207\002!~\001q\230\r\240=[\255\207\002\020\036\230a\241)\244!\337t\2404\240q\232\0031\240\316\235 \026\220d\360\211\001\243#U\2309$\361\211\002\244\"\\\240\021\300\205\013\316\205\004\002\313\204\0011";
+    PyObject *data = __Pyx_DecompressString_LZSS(cstring, 2717, 3658);
     #define __Pyx_DecompressString_UNUSED
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #else /* compression: none (3603 bytes) */
-static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and direct><contiguous and indirect><strided and direct or indirect><strided and direct><strided and indirect>>?Cannot assign to read-only memoryviewFailed to allocate RTR buffersFailed to allocate available indices bufferFailed to allocate tournament participant buffersInvalid mode, expected \047c\047 or \047fortran\047, got Invalid shape in axis Note that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the \047annotation_typing\047 directive to False.add_notecnp.ndarraycollections.abcdisableenablegcisenabledno default __reduce__ due to non-trivial __cinit__numpy._core.multiarray failed to importnumpy._core.umath failed to importsrc/pateda/_accelerated/c_tournament.pyxunable to allocate array data.unable to allocate shape and strides.ASCIIEllipsisSequenceView.MemoryView__Pyx_PyDict_NextRef__annotate____class____class_getitem____dict____func____getstate____import____main____module____name____new____pyx_checksum__pyx_state__pyx_type__pyx_unpickle_Enum__pyx_vtable____qualname____reduce____reduce_cython____reduce_ex____set_name____setstate____setstate_cython____test___is_coroutineabcactual_selectallocate_bufferargpartitionargsortasarrayastypeasyncio.coroutinesavailablebasebest_candbest_fitbest_posbest_rowcc_restricted_tournament_replacec_tournament_selectc_truncation_selectcandcand_bufcand_rowcline_in_tracebackcountcur_fitddtypedtype_is_objectduplicateemptyencodeenumerateerrorfitfit_arrfit_ptrfitnessflagsfloat64formatfortraniidindexint64itemsitemsizejkk_tournmemviewmin_dmoden_newn_popn_selectn_varsnamendimnew_fitnew_fit_ptrnew_popnew_ptrnew_rownpnumpyobjorderpackpartpateda._accelerated.c_tournamentpick_bufpick_idxpoolpoppop_ptrpop_sizepospos_bufregisterremreplacementreturnrngseedsel_ptrselectedsetdefaultshapesizestartstepstopstructttmptop_parttournament_sizeunpackupdatevvalueswwindow_sizewinnerxO\200\001\360\n\000\005\006\330\005\006\360\"\000\t""\034\2307\240&\250\001\250\021\330\010\026\320\026)\320)9\270\023\270N\310%\310q\330\010 \240\r\250\\\270\023\270B\270c\300\031\310#\310_\320\\]\330\0104\260B\260f\270A\270_\310F\320RT\320TU\330\010\033\230=\250\r\260Q\260a\330\010 \240\001\240\027\250\001\250\021\340\010\035\230Q\330\010\034\230A\330\010\033\2301\360\n\000\005\010\200y\220\003\2202\220S\230\016\240c\250\021\330\010\017\210r\220\026\220q\230\003\2306\240\022\2401\340\004\r\210Q\210a\210u\220A\340\004\017\210z\230\026\230q\240\010\250\002\250!\330\004\016\210j\230\006\230a\230x\240r\250\021\330\004\007\200y\220\003\2205\230\003\2308\2403\240a\330\010\013\2109\220C\220q\330\014\020\220\001\220\021\330\010\013\2108\2203\220a\330\014\020\220\001\220\021\330\010\016\210k\230\021\230!\340\004\007\200|\2203\220a\330\r\016\330\014\020\220\005\220U\230!\2301\340\020\024\220E\230\025\230a\230q\330\024\025\330\030\037\230|\2501\250A\250U\260!\330\030$\240A\330\030\034\230E\240\025\240a\240q\330\034\037\230x\240q\250\003\2503\250a\330 ,\250A\330 !\330\030\033\230:\240S\250\001\330\034$\240A\240U\250!\330\034\035\360\006\000\021\035\230H\240A\240Q\330\020\033\2307\240!\2401\330\020\024\220E\230\025\230a\230s\240!\330\024\036\230g\240Q\240h\250a\250q\330\024\027\220x\230r\240\021\330\030#\2401\330\030$\240H\250A\250Q\340\020\027\220q\230\005\230Q\360\006\000\t\025\220J\230f\240A\240Y\250b\260\001\330\010\013\210:\220S\230\001\330\014\020\220\001\220\021\330\014\020\220\001\220\021\330\014\022\220+\230Q\230a\340\r\016\330\014\020\220\005\220U\230!\2301\330\020\031\230\021\230%\230q\330\014\022\220!\340\014\020\220\005\220U\230!\2301\330\020\023\2204\220s\230!\340\024\037\230q\330\024\037\230w\240a\240y\260\001\260\021\330\024\030\230\005\230U\240!\2403\240a\330\030\"\240\047\250\021\250)\2601\260A\330\030\033\2308\2402\240Q\330\034\047\240q\330\034\047\240q\330\024\035\230Y\240a\240q\330\024\033\2301\230E\240\021\330\024\035\230Q\230l\250)\2601\260D\270\002\270!\330\024\033\2301\360\006\000\025\031\230\005\230U""\240!\2401\330\030\031\330\034\"\240,\250a\250q\260\005\260Q\330\034(\250\001\330\034 \240\005\240U\250!\2501\330 #\2407\250!\2503\250c\260\021\330$0\260\001\330$%\330\034\037\230z\250\023\250A\330 \047\240q\250\005\250Q\330 !\340\024\037\230w\240a\240q\330\024\037\230w\240a\240y\260\001\260\021\330\024\030\230\005\230U\240!\2403\240a\330\030\"\240\047\250\021\250)\2601\260G\2701\270A\330\030\033\2308\2402\240Q\330\034\047\240q\330\034\047\240w\250a\250q\340\024\035\230Y\240a\240q\330\024\033\2301\230E\240\021\330\024\035\230Q\230l\250)\2601\260D\270\002\270!\330\024\033\2301\340\010\014\210A\210Q\340\004\010\210\001\210\021\330\004\010\210\001\210\021\340\004\013\2101\200\001\360\014\000\005\035\230G\2406\250\021\250!\330\004\031\230\031\240\047\250\032\2601\330\004\037\230r\240\030\250\021\250)\2606\270\022\2701\340\004\007\200r\210\023\210A\330\010\017\210r\220\030\230\021\230(\240$\240b\250\007\250q\260\002\260!\360\006\000\0052\260\022\260=\300\001\300\031\310)\320SU\320UV\330\0045\260T\270\021\270)\3002\300Q\330\0042\260\"\260H\270A\270W\300A\300Z\310t\320ST\330\004\013\2108\2201\220A\200\001\360\020\000\005\006\360\024\000\t\031\230\003\2306\240\021\240!\330\010\031\230\023\230F\240!\2401\330\010\030\230\007\230v\240Q\240a\330\010\020\220\017\230|\2503\250k\270\025\270a\340\010\034\230J\240f\250A\250R\250r\260\021\330\010\034\230J\240f\250A\250R\250r\260\021\330\010\030\230\n\240&\250\001\250\026\250r\260\021\330\010\033\2301\230C\230q\240\003\2401\330\010!\240\021\240\047\250\021\250#\250Q\330\010\032\230!\2303\230a\230q\330\010$\240A\240W\250A\250Q\360\014\000\005\010\200y\220\003\2205\230\003\2309\240C\240u\250C\250u\260C\260q\330\010\013\2109\220C\220q\330\014\020\220\001\220\021\330\010\013\2109\220C\220q\330\014\020\220\001\220\021\330\010\013\2105\220\003\2201\330\014\020\220\001\220\021\330\010\016\210k\230\021\230!\340\004\r\210Q\210a\210u\220A\340\t\n\330\010\014\210E\220\025\220a\220q\330\014\020\220\001\220\025\220a\340\010\014\210E\220\025\220a""\220q\330\014\026\220h\230b\240\002\240\"\240A\360\006\000\r\021\220\005\220U\230!\2301\330\020\033\2302\230R\230|\2501\250A\250U\260&\270\002\270!\330\020\027\220t\2301\230A\330\020\024\220A\220\\\240\024\240Q\240a\330\020\024\220A\220U\230!\330\020\030\230\001\230\025\230a\330\020\030\230\001\230\025\230a\360\006\000\r\031\230\010\240\001\240\021\330\014\027\220x\230r\240\032\2502\250Q\330\014\024\220A\330\014\020\220\005\220U\230!\2301\330\020\032\230(\240!\2403\240c\250\027\260\001\260\021\340\014\020\220\005\220U\230!\2303\230a\330\020\027\220x\230q\240\001\330\020\033\2308\2402\240U\250\"\250A\330\020\024\220A\330\020\024\220E\230\025\230a\230q\330\024\032\230(\240!\2403\240c\250\027\260\001\260\021\330\020\023\2202\220R\220q\330\024\034\230A\330\024 \240\001\360\006\000\r\020\210{\230!\2303\230b\240\007\240q\250\001\330\020\033\2308\2402\240Z\250r\260\021\330\020\024\220E\230\025\230a\230q\330\024\034\230A\230U\240\047\250\021\250!\330\020\027\220q\230\r\240[\260\001\260\021\360\006\000\r\021\220\005\220U\230!\2302\230R\230t\2404\240q\330\020\033\2308\2401\240A\330\020\026\220d\230!\2301\330\020\024\220A\220U\230$\230a\230q\330\020\024\220A\220\\\240\021\340\004\010\210\001\210\021\330\004\010\210\001\210\021\330\004\010\210\001\210\021";
+    #else /* compression: none (3658 bytes) */
+static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and direct><contiguous and indirect><strided and direct or indirect><strided and direct><strided and indirect>>?Cannot assign to read-only memoryviewFailed to allocate RTR buffersFailed to allocate available indices bufferFailed to allocate tournament participant buffersInvalid mode, expected \047c\047 or \047fortran\047, got Invalid shape in axis Note that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the \047annotation_typing\047 directive to False.add_notecnp.ndarraycollections.abcdisableenablegcisenabledno default __reduce__ due to non-trivial __cinit__numpy._core.multiarray failed to importnumpy._core.umath failed to importsrc/pateda/_accelerated/c_tournament.pyxunable to allocate array data.unable to allocate shape and strides.ASCIIEllipsisSequenceView.MemoryView__Pyx_PyDict_NextRef__annotate____class____class_getitem____dict____func____getstate____import____main____module____name____new____pyx_checksum__pyx_state__pyx_type__pyx_unpickle_Enum__pyx_vtable____qualname____reduce____reduce_cython____reduce_ex____set_name____setstate____setstate_cython____test___is_coroutineabcactual_selectallocate_bufferargpartitionargsortasarrayastypeasyncio.coroutinesavailablebasebest_candbest_fitbest_posbest_rowcc_restricted_tournament_replacec_tournament_selectc_truncation_selectcandcand_bufcand_rowcline_in_tracebackcountcur_fitddtypedtype_is_objectduplicateemptyencodeenumerateerrorfitfit_arrfit_ptrfitnessflagsfloat64formatfortraniidindexint64itemsitemsizejkk_tournmemviewmin_dmoden_acceptedn_newn_popn_selectn_varsnamendimnew_fitnew_fit_ptrnew_popnew_ptrnew_rownpnumpyobjorderpackpartpateda._accelerated.c_tournamentpick_bufpick_idxpoolpoppop_ptrpop_sizepospos_bufregisterremreplacementreturnrngseedsel_ptrselectedsetdefaultshapesizestartstepstopstructttmptop_parttournament_sizeunpackupdatevvalueswwindow_sizewinnerxO\200\001\360\n\000\005\006\330\005\006\360""\"\000\t\034\2307\240&\250\001\250\021\330\010\026\320\026)\320)9\270\023\270N\310%\310q\330\010 \240\r\250\\\270\023\270B\270c\300\031\310#\310_\320\\]\330\0104\260B\260f\270A\270_\310F\320RT\320TU\330\010\033\230=\250\r\260Q\260a\330\010 \240\001\240\027\250\001\250\021\340\010\035\230Q\330\010\034\230A\330\010\033\2301\360\n\000\005\010\200y\220\003\2202\220S\230\016\240c\250\021\330\010\017\210r\220\026\220q\230\003\2306\240\022\2401\340\004\r\210Q\210a\210u\220A\340\004\017\210z\230\026\230q\240\010\250\002\250!\330\004\016\210j\230\006\230a\230x\240r\250\021\330\004\007\200y\220\003\2205\230\003\2308\2403\240a\330\010\013\2109\220C\220q\330\014\020\220\001\220\021\330\010\013\2108\2203\220a\330\014\020\220\001\220\021\330\010\016\210k\230\021\230!\340\004\007\200|\2203\220a\330\r\016\330\014\020\220\005\220U\230!\2301\340\020\024\220E\230\025\230a\230q\330\024\025\330\030\037\230|\2501\250A\250U\260!\330\030$\240A\330\030\034\230E\240\025\240a\240q\330\034\037\230x\240q\250\003\2503\250a\330 ,\250A\330 !\330\030\033\230:\240S\250\001\330\034$\240A\240U\250!\330\034\035\360\006\000\021\035\230H\240A\240Q\330\020\033\2307\240!\2401\330\020\024\220E\230\025\230a\230s\240!\330\024\036\230g\240Q\240h\250a\250q\330\024\027\220x\230r\240\021\330\030#\2401\330\030$\240H\250A\250Q\340\020\027\220q\230\005\230Q\360\006\000\t\025\220J\230f\240A\240Y\250b\260\001\330\010\013\210:\220S\230\001\330\014\020\220\001\220\021\330\014\020\220\001\220\021\330\014\022\220+\230Q\230a\340\r\016\330\014\020\220\005\220U\230!\2301\330\020\031\230\021\230%\230q\330\014\022\220!\340\014\020\220\005\220U\230!\2301\330\020\023\2204\220s\230!\340\024\037\230q\330\024\037\230w\240a\240y\260\001\260\021\330\024\030\230\005\230U\240!\2403\240a\330\030\"\240\047\250\021\250)\2601\260A\330\030\033\2308\2402\240Q\330\034\047\240q\330\034\047\240q\330\024\035\230Y\240a\240q\330\024\033\2301\230E\240\021\330\024\035\230Q\230l\250)\2601\260D\270\002\270!\330\024\033\2301\360\006\000\025\031\230""\005\230U\240!\2401\330\030\031\330\034\"\240,\250a\250q\260\005\260Q\330\034(\250\001\330\034 \240\005\240U\250!\2501\330 #\2407\250!\2503\250c\260\021\330$0\260\001\330$%\330\034\037\230z\250\023\250A\330 \047\240q\250\005\250Q\330 !\340\024\037\230w\240a\240q\330\024\037\230w\240a\240y\260\001\260\021\330\024\030\230\005\230U\240!\2403\240a\330\030\"\240\047\250\021\250)\2601\260G\2701\270A\330\030\033\2308\2402\240Q\330\034\047\240q\330\034\047\240w\250a\250q\340\024\035\230Y\240a\240q\330\024\033\2301\230E\240\021\330\024\035\230Q\230l\250)\2601\260D\270\002\270!\330\024\033\2301\340\010\014\210A\210Q\340\004\010\210\001\210\021\330\004\010\210\001\210\021\340\004\013\2101\200\001\360\014\000\005\035\230G\2406\250\021\250!\330\004\031\230\031\240\047\250\032\2601\330\004\037\230r\240\030\250\021\250)\2606\270\022\2701\340\004\007\200r\210\023\210A\330\010\017\210r\220\030\230\021\230(\240$\240b\250\007\250q\260\002\260!\360\006\000\0052\260\022\260=\300\001\300\031\310)\320SU\320UV\330\0045\260T\270\021\270)\3002\300Q\330\0042\260\"\260H\270A\270W\300A\300Z\310t\320ST\330\004\013\2108\2201\220A\200\001\360\020\000\005\006\360\032\000\t\031\230\003\2306\240\021\240!\330\010\031\230\023\230F\240!\2401\330\010\030\230\007\230v\240Q\240a\330\010\020\220\017\230|\2503\250k\270\025\270a\360\032\000\t\036\230Q\340\004\007\200v\210S\220\002\220#\220V\2303\230b\240\003\2402\240S\250\001\330\010\017\210q\340\004\017\210z\230\026\230q\240\002\240\"\240A\330\004\017\210z\230\026\230q\240\002\240\"\240A\330\004\013\210:\220V\2301\230F\240\"\240A\330\004\016\210a\210s\220!\2203\220a\330\004\016\210a\210w\220a\220s\230!\330\004\016\210a\210s\220!\2201\330\004\022\220!\2207\230!\2301\340\004\007\200y\220\003\2205\230\003\2309\240C\240u\250C\250u\260C\260q\330\010\013\2109\220C\220q\330\014\020\220\001\220\021\330\010\013\2109\220C\220q\330\014\020\220\001\220\021\330\010\013\2105\220\003\2201\330\014\020\220\001\220\021\330\010\016\210k\230\021\230!\340\004\r\210Q\210a\210u""\220A\340\t\n\330\010\014\210E\220\025\220a\220q\330\014\020\220\001\220\025\220a\340\010\014\210E\220\025\220a\220q\330\014\026\220h\230b\240\002\240\"\240A\360\006\000\r\021\220\005\220U\230!\2301\330\020\033\2302\230R\230|\2501\250A\250U\260&\270\002\270!\330\020\027\220t\2301\230A\330\020\024\220A\220\\\240\024\240Q\240a\330\020\024\220A\220U\230!\330\020\030\230\001\230\025\230a\330\020\030\230\001\230\025\230a\360\006\000\r\031\230\010\240\001\240\021\330\014\027\220x\230r\240\032\2502\250Q\330\014\024\220A\330\014\020\220\005\220U\230!\2301\330\020\032\230(\240!\2403\240c\250\027\260\001\260\021\340\014\020\220\005\220U\230!\2303\230a\330\020\027\220x\230q\240\001\330\020\033\2308\2402\240U\250\"\250A\330\020\024\220A\330\020\024\220E\230\025\230a\230q\330\024\032\230(\240!\2403\240c\250\027\260\001\260\021\330\020\023\2202\220R\220q\330\024\034\230A\330\024 \240\001\360\006\000\r\020\210{\230!\2303\230b\240\007\240q\250\001\330\020\033\2308\2402\240Z\250r\260\021\330\020\024\220E\230\025\230a\230q\330\024\034\230A\230U\240\047\250\021\250!\330\020\027\220q\230\r\240[\260\001\260\021\330\020\036\230a\360\006\000\r\021\220\005\220U\230!\2302\230R\230t\2404\240q\330\020\033\2308\2401\240A\330\020\026\220d\230!\2301\330\020\024\220A\220U\230$\230a\230q\330\020\024\220A\220\\\240\021\340\004\010\210\001\210\021\330\004\010\210\001\210\021\330\004\010\210\001\210\021\330\004\013\2101";
     PyObject *data = NULL;
     #define __Pyx_DecompressString_UNUSED
     #define __Pyx_DecompressString_LZSS_UNUSED
     #endif
     PyObject **stringtab = __pyx_mstate->__pyx_string_tab;
     Py_ssize_t pos = 0;
-    for (int i = 0; i < 167; i++) {
+    for (int i = 0; i < 168; i++) {
       Py_ssize_t bytes_length = str_length_index[i].length;
       PyObject *string = PyUnicode_DecodeUTF8(bytes + pos, bytes_length, NULL);
       if (likely(string) && i >= 32) PyUnicode_InternInPlace(&string);
@@ -26308,8 +26410,8 @@ static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and dir
       stringtab[i] = string;
       pos += bytes_length;
     }
-    for (int i = 167; i < 171; i++) {
-      Py_ssize_t bytes_length = bytes_length_index[i-167].length;
+    for (int i = 168; i < 172; i++) {
+      Py_ssize_t bytes_length = bytes_length_index[i-168].length;
       PyObject *string = PyBytes_FromStringAndSize(bytes + pos, bytes_length);
       stringtab[i] = string;
       pos += bytes_length;
@@ -26319,14 +26421,14 @@ static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and dir
       }
     }
     Py_XDECREF(data);
-    for (Py_ssize_t i = 0; i < 171; i++) {
+    for (Py_ssize_t i = 0; i < 172; i++) {
       if (unlikely(PyObject_Hash(stringtab[i]) == -1)) {
         __PYX_ERR(0, 1, __pyx_L1_error)
       }
     }
     #if CYTHON_IMMORTAL_CONSTANTS
     {
-      PyObject **table = stringtab + 167;
+      PyObject **table = stringtab + 168;
       for (Py_ssize_t i=0; i<4; ++i) {
         #if PY_VERSION_HEX >= 0x030F0000
         PyUnstable_SetImmortal(table[i]);
@@ -26392,7 +26494,7 @@ typedef struct {
     unsigned int argcount : 3;
     unsigned int num_posonly_args : 1;
     unsigned int num_kwonly_args : 1;
-    unsigned int nlocals : 5;
+    unsigned int nlocals : 6;
     unsigned int flags : 10;
     unsigned int first_line : 8;
 } __Pyx_PyCode_New_function_description;
@@ -26424,9 +26526,9 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
     __pyx_mstate_global->__pyx_codeobj_tab[1] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_src_pateda__accelerated_c_tourna, __pyx_mstate->__pyx_n_u_c_truncation_select, __pyx_mstate->__pyx_kp_b_iso88591_G6_1_r_6_1_r_A_r_b_q_2_SUUV_5T, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[1])) goto bad;
   }
   {
-    const __Pyx_PyCode_New_function_description descr = {6, 0, 0, 31, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 196};
-    PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_pop, __pyx_mstate->__pyx_n_u_fit, __pyx_mstate->__pyx_n_u_new_pop, __pyx_mstate->__pyx_n_u_new_fit, __pyx_mstate->__pyx_n_u_window_size, __pyx_mstate->__pyx_n_u_seed, __pyx_mstate->__pyx_n_u_n_pop, __pyx_mstate->__pyx_n_u_n_vars, __pyx_mstate->__pyx_n_u_n_new, __pyx_mstate->__pyx_n_u_w, __pyx_mstate->__pyx_n_u_rng, __pyx_mstate->__pyx_n_u_cand_buf, __pyx_mstate->__pyx_n_u_pick_buf, __pyx_mstate->__pyx_n_u_pool, __pyx_mstate->__pyx_n_u_pop_ptr, __pyx_mstate->__pyx_n_u_new_ptr, __pyx_mstate->__pyx_n_u_fit_ptr, __pyx_mstate->__pyx_n_u_new_fit_ptr, __pyx_mstate->__pyx_n_u_new_row, __pyx_mstate->__pyx_n_u_cand_row, __pyx_mstate->__pyx_n_u_best_row, __pyx_mstate->__pyx_n_u_i, __pyx_mstate->__pyx_n_u_k, __pyx_mstate->__pyx_n_u_j, __pyx_mstate->__pyx_n_u_v, __pyx_mstate->__pyx_n_u_cand, __pyx_mstate->__pyx_n_u_best_cand, __pyx_mstate->__pyx_n_u_d, __pyx_mstate->__pyx_n_u_min_d, __pyx_mstate->__pyx_n_u_pick_idx, __pyx_mstate->__pyx_n_u_tmp};
-    __pyx_mstate_global->__pyx_codeobj_tab[2] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_src_pateda__accelerated_c_tourna, __pyx_mstate->__pyx_n_u_c_restricted_tournament_replace, __pyx_mstate->__pyx_kp_b_iso88591_6_F_1_vQa_3k_a_JfARr_JfARr_r_1C, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[2])) goto bad;
+    const __Pyx_PyCode_New_function_description descr = {6, 0, 0, 32, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 196};
+    PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_pop, __pyx_mstate->__pyx_n_u_fit, __pyx_mstate->__pyx_n_u_new_pop, __pyx_mstate->__pyx_n_u_new_fit, __pyx_mstate->__pyx_n_u_window_size, __pyx_mstate->__pyx_n_u_seed, __pyx_mstate->__pyx_n_u_n_pop, __pyx_mstate->__pyx_n_u_n_vars, __pyx_mstate->__pyx_n_u_n_new, __pyx_mstate->__pyx_n_u_w, __pyx_mstate->__pyx_n_u_rng, __pyx_mstate->__pyx_n_u_cand_buf, __pyx_mstate->__pyx_n_u_pick_buf, __pyx_mstate->__pyx_n_u_pool, __pyx_mstate->__pyx_n_u_pop_ptr, __pyx_mstate->__pyx_n_u_new_ptr, __pyx_mstate->__pyx_n_u_fit_ptr, __pyx_mstate->__pyx_n_u_new_fit_ptr, __pyx_mstate->__pyx_n_u_new_row, __pyx_mstate->__pyx_n_u_cand_row, __pyx_mstate->__pyx_n_u_best_row, __pyx_mstate->__pyx_n_u_i, __pyx_mstate->__pyx_n_u_k, __pyx_mstate->__pyx_n_u_j, __pyx_mstate->__pyx_n_u_v, __pyx_mstate->__pyx_n_u_cand, __pyx_mstate->__pyx_n_u_best_cand, __pyx_mstate->__pyx_n_u_d, __pyx_mstate->__pyx_n_u_min_d, __pyx_mstate->__pyx_n_u_pick_idx, __pyx_mstate->__pyx_n_u_tmp, __pyx_mstate->__pyx_n_u_n_accepted};
+    __pyx_mstate_global->__pyx_codeobj_tab[2] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_src_pateda__accelerated_c_tourna, __pyx_mstate->__pyx_n_u_c_restricted_tournament_replace, __pyx_mstate->__pyx_kp_b_iso88591_6_F_1_vQa_3k_a_Q_vS_V3b_2S_q_z, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[2])) goto bad;
   }
   Py_DECREF(tuple_dedup_map);
   return 0;

@@ -94,10 +94,22 @@ class RestrictedTournamentReplacement(ReplacementMethod):
     in the window and replaces it if strictly fitter. A robust, ``rng``-aware
     version of :class:`~pateda.replacement.elitist.RTRReplacement` that supports
     ``(N, 1)`` and multi-objective fitness.
+
+    After every call ``last_acceptance_rate`` is the exact fraction of the offspring that
+    replaced a population member and ``last_n_accepted`` / ``last_n_offspring`` the counts
+    (read by the adaptive-beta RTR controller; ``None`` before the first call).
     """
 
     def __init__(self, window_size: int = 20):
         self.window_size = int(window_size)
+        self.last_acceptance_rate: Optional[float] = None
+        self.last_n_accepted: Optional[int] = None
+        self.last_n_offspring: Optional[int] = None
+
+    def _record_acceptance(self, n_accepted: int, n_offspring: int) -> None:
+        self.last_n_accepted = int(n_accepted)
+        self.last_n_offspring = int(n_offspring)
+        self.last_acceptance_rate = float(n_accepted) / max(1, int(n_offspring))
 
     def replace(
         self,
@@ -130,11 +142,18 @@ class RestrictedTournamentReplacement(ReplacementMethod):
             new_pop_c = np.ascontiguousarray(new_pop, dtype=np.int64)
             new_fit_c = np.ascontiguousarray(new_fitness, dtype=np.float64)
             seed = int(rng.integers(1, 2**62))
-            c_tournament.c_restricted_tournament_replace(
+            n_acc = c_tournament.c_restricted_tournament_replace(
                 pop_c, fit_c, new_pop_c, new_fit_c, w, seed
             )
+            if n_acc is not None:          # older builds of the extension return nothing
+                self._record_acceptance(n_acc, new_pop.shape[0])
+            else:
+                self.last_acceptance_rate = None
+                self.last_n_accepted = None
+                self.last_n_offspring = None
             return pop_c.astype(old_pop.dtype, copy=False), fit_c.astype(old_fitness.dtype, copy=False)
 
+        n_acc = 0
         for i in range(new_pop.shape[0]):
             idx = rng.choice(n, size=w, replace=False)
             d = _distances(new_pop[i], pop[idx])
@@ -143,6 +162,8 @@ class RestrictedTournamentReplacement(ReplacementMethod):
                 pop[j] = new_pop[i]
                 fit[j] = new_fitness[i]
                 s_old[j] = s_new[i]
+                n_acc += 1
+        self._record_acceptance(n_acc, new_pop.shape[0])
         return pop, fit
 
 
