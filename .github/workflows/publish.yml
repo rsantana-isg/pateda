@@ -44,6 +44,11 @@ jobs:
         uses: pypa/cibuildwheel@v2.21
         env:
           CIBW_ARCHS_LINUX: "${{ matrix.arch }}"
+          # manylinux2014 (glibc 2.17, the cibuildwheel v2 default) has no
+          # wheels for recent Pillow/SciPy, so the test env tried to build
+          # Pillow from source and failed (v0.4.1 release run). Use 2_28.
+          CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
+          CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
           CIBW_BUILD: "cp310-manylinux* cp311-manylinux* cp312-manylinux*"
           CIBW_SKIP: "*-musllinux_* *-manylinux_i686"
           # Smoke test on every built wheel: all 10 extensions must load and the

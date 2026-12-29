@@ -71,3 +71,12 @@ After committing, restore from the previous commit with:
 `git show <pre-0.4.0-commit>:.github/workflows/publish.yml > .github/workflows/publish.yml`
 (or `git revert`). It publishes a pure-Python wheel again (slow fallbacks, no
 compiled extensions).
+
+## Note: manylinux image (added after the v0.4.1 release run)
+
+The first tag run failed in the cp310 test environment: pip tried to build
+Pillow (a matplotlib dependency) from source because the default
+`manylinux2014` image (glibc 2.17) has no compatible Pillow wheel.
+`publish.yml` now sets `CIBW_MANYLINUX_{X86_64,AARCH64}_IMAGE: manylinux_2_28`.
+Consequence: wheels are tagged `manylinux_2_28`, so systems with glibc < 2.28
+(CentOS 7, Ubuntu 18.04) install from the sdist instead.
