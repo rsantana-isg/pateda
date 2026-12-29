@@ -286,8 +286,12 @@ class EDA:
         per_model = _deep_sizeof(model)
         projected = per_model * max(1, int(n_stored))
 
+        class _NullWriter:
+            def write(self, data):
+                return len(data)
+
         try:
-            pickle.dumps(model)
+            pickle.Pickler(_NullWriter()).dump(model)
         except Exception:
             warnings.warn(
                 f"CacheConfig: cached model of type {type(model).__name__} is not "
@@ -309,6 +313,19 @@ class EDA:
         warnings.warn(msg + "; skipping model caching from now on "
                       f"(on_exceed='{cache_config.on_exceed}').", stacklevel=2)
         return True
+
+    def _repair_kwargs(self) -> dict:
+        """Repairing params, plus the EDA's ``rng`` when the repairing method
+        accepts one (so seeded runs reproduce)."""
+        kwargs = dict(self.components.repairing_params or {})
+        if "rng" not in kwargs:
+            import inspect
+            try:
+                if "rng" in inspect.signature(self.components.repairing.repair).parameters:
+                    kwargs["rng"] = self.rng
+            except (TypeError, ValueError):
+                pass
+        return kwargs
 
     def run(
         self,
@@ -432,7 +449,7 @@ class EDA:
                     self.population = self.components.repairing.repair(
                         self.population,
                         self.cardinality,
-                        **self.components.repairing_params,
+                        **self._repair_kwargs(),
                     )
 
                 # Evaluate fitness.  A BudgetExhausted here means the evaluation
@@ -485,7 +502,7 @@ class EDA:
                 # Repair if needed
                 if self.components.repairing is not None:
                     new_pop = self.components.repairing.repair(
-                        new_pop, self.cardinality, **self.components.repairing_params
+                        new_pop, self.cardinality, **self._repair_kwargs()
                     )
 
                 # Apply mutation if specified

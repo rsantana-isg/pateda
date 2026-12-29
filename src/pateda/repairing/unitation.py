@@ -15,7 +15,8 @@ from typing import Tuple, Optional
 def unitation_repairing(
     pop: np.ndarray,
     range_values: Tuple[int, int],
-    repairing_params: Optional[dict] = None
+    repairing_params: Optional[dict] = None,
+    rng: Optional[np.random.Generator] = None,
 ) -> np.ndarray:
     """
     Repair binary solutions to ensure the number of ones is within specified bounds.
@@ -35,6 +36,9 @@ def unitation_repairing(
         - range_values[1]: Maximum number of ones allowed
     repairing_params : Optional[dict], default=None
         Not used for this function. Included for API consistency.
+    rng : Optional[np.random.Generator], default=None
+        Random generator used to pick the flipped variables.  Pass one for
+        reproducible repairs; ``None`` uses a fresh unseeded generator.
 
     Returns
     -------
@@ -57,6 +61,8 @@ def unitation_repairing(
     - Random selection is used when multiple variables could be flipped
     - Original version: MATEDA 2.0 (8/26/2008)
     """
+    if rng is None:
+        rng = np.random.default_rng()
     n_individuals, n_variables = pop.shape
     new_pop = pop.copy()
 
@@ -70,7 +76,7 @@ def unitation_repairing(
             pos_zeros = np.where(pop[i, :] == 0)[0]
 
             # Randomly select which zeros to flip to ones
-            selected_zeros = np.random.choice(pos_zeros, size=n_new_ones, replace=False)
+            selected_zeros = rng.choice(pos_zeros, size=n_new_ones, replace=False)
             new_pop[i, selected_zeros] = 1
 
         elif n_ones > range_values[1]:
@@ -79,7 +85,7 @@ def unitation_repairing(
             pos_ones = np.where(pop[i, :] == 1)[0]
 
             # Randomly select which ones to flip to zeros
-            selected_ones = np.random.choice(pos_ones, size=n_new_zeros, replace=False)
+            selected_ones = rng.choice(pos_ones, size=n_new_zeros, replace=False)
             new_pop[i, selected_ones] = 0
 
     return new_pop

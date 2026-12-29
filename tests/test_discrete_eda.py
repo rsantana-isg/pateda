@@ -213,9 +213,14 @@ class TestEBNA:
             fitness = deceptive_function(population)
             idx = np.argsort(-fitness)[:60]
 
-            learner = LearnEBNA()
+            # Order-4 traps need parents of up to 3 variables per node; the
+            # default max_parents=2 cannot represent a 4-way block and stalls
+            # at the deceptive attractor (fitness 16).
+            learner = LearnEBNA(max_parents=3)
             model = learner.learn(gen, n_vars, card, population[idx], fitness[idx])
+            best_x, best_f = population[idx[0]].copy(), fitness[idx[0]]
             population = SampleBayesianNetwork(n_samples=pop_size).sample(n_vars, model, card)
+            population[0] = best_x  # elitism: keep the best individual found
 
         final_fitness = deceptive_function(population)
         assert np.max(final_fitness) > n_vars

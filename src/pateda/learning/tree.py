@@ -111,6 +111,7 @@ class LearnTreeModel(LearningMethod):
         alpha: float = 1.0,
         mi_threshold: float = 1e-4,
         fast_mi: bool = True,
+        min_smooth: float = 1.0,
     ):
         """
         Initialize Tree Model learning
@@ -118,6 +119,10 @@ class LearnTreeModel(LearningMethod):
         Args:
             alpha: Smoothing parameter for Laplace estimation (default: 1.0)
             mi_threshold: Minimum mutual information threshold for creating edges
+            min_smooth: Floor of the Dirichlet pseudo-count used for the clique
+                tables, ``smooth = max(alpha, min_smooth)``.  The default 1.0
+                keeps the historical behaviour (at least add-one smoothing);
+                large-n users can pass ``alpha=0.01, min_smooth=0.0``.
             fast_mi: If True (default) the mutual-information matrix is computed
                 with :func:`pateda.learning.utils.fast_mi.normalized_mi_matrix`
                 (vectorised, no dense bivariate tables, O(m) memory per pair)
@@ -129,6 +134,7 @@ class LearnTreeModel(LearningMethod):
         self.alpha = alpha
         self.mi_threshold = mi_threshold
         self.fast_mi = fast_mi
+        self.min_smooth = float(min_smooth)
 
     def _compute_mutual_information_matrix(
         self,
@@ -297,7 +303,7 @@ class LearnTreeModel(LearningMethod):
         """
         n_samples = population.shape[0]
         # smooth: pseudo-count concentration for the Dirichlet prior
-        smooth = max(self.alpha, 1.0)
+        smooth = max(self.alpha, self.min_smooth)
         w = None if weights is None else np.asarray(weights, dtype=float)
         tables = []
 

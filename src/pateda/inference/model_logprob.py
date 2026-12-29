@@ -319,6 +319,10 @@ def build_factor_graph(model: Model, cardinality: Optional[np.ndarray] = None):
             return _kikuchi_graph(model, card)
         if md.get("model_type") == "MOA" or "neighbors" in md:
             return _moa_graph(model, card)
+        if md.get("fda_structure") is not None:
+            # MN-FDA family in undirected form: the exact (normalized) FDA
+            # factorization is kept in metadata next to the clique potentials.
+            return _fda_graph(md["fda_structure"], md["fda_tables"], card)
         return _fda_graph(model.structure, model.parameters, card)
     if isinstance(model, (FactorizedModel, TreeModel)):
         return _fda_graph(model.structure, model.parameters, card)

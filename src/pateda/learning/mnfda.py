@@ -36,6 +36,7 @@ import numpy as np
 
 from pateda.core.components import LearningMethod
 from pateda.core.models import MarkovNetworkModel, FactorizedModel
+from pateda.learning.utils.markov_network import fda_to_markov_network, as_object_array as _as_object_array
 from pateda.learning.utils.weights import count_weights_from_p
 from pateda.learning.utils.mnfda_fast import (
     compute_mi_matrix_fast,
@@ -256,5 +257,11 @@ class LearnMNFDA(LearningMethod):
         if self.return_factorized:
             return FactorizedModel(
                 structure=structure, parameters=tables, metadata=metadata)
+        # Undirected-clique form: clique variable lists + N-d potentials whose
+        # product equals the factorized distribution (see fda_to_markov_network).
+        cliques_mn, potentials = fda_to_markov_network(structure, tables, cardinality)
+        metadata["fda_structure"] = structure
+        metadata["fda_tables"] = tables
         return MarkovNetworkModel(
-            structure=structure, parameters=tables, metadata=metadata)
+            structure=_as_object_array(cliques_mn), parameters=potentials,
+            metadata=metadata)

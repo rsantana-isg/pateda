@@ -188,12 +188,12 @@ def find_k_neighbors(
     """
     n_vars = mi_matrix.shape[0]
 
-    # Compute threshold: average of all positive MI values * threshold_factor
-    positive_mi = mi_matrix[np.triu_indices(n_vars, k=1)]
-    positive_mi = positive_mi[positive_mi > 0]
+    # Compute threshold: average of all pairwise MI values * threshold_factor
+    # (Shakya & Santana 2008, Eq. TR = avg(MI) * sig; C++ FDA.cpp:1369)
+    upper_mi = mi_matrix[np.triu_indices(n_vars, k=1)]
 
-    if len(positive_mi) > 0:
-        avg_mi = np.mean(positive_mi)
+    if len(upper_mi) > 0:
+        avg_mi = float(np.mean(upper_mi))
         threshold = avg_mi * threshold_factor
     else:
         threshold = 0.0
@@ -429,3 +429,47 @@ def convert_cliques_to_factorized_structure(
         sampled_vars.update(new_list)
 
     return structure
+
+
+def fda_to_markov_network(structure: np.ndarray, tables, cardinality: np.ndarray):
+    """Convert an FDA-format factorization into undirected-clique form.
+
+    The FDA format stores rows ``[n_overlap, n_new, overlap..., new...]`` with
+    conditional tables ``P(new | overlap)`` indexed ``[overlap_cfg, new_cfg]``
+    (mixed radix, first variable fastest).  ``MarkovNetworkModel`` consumers
+    (``MAPInference``, ``SampleInsertMAP``/``SampleTemplateMAP``, KMPC, Gibbs)
+    expect instead a list of clique *variable-index arrays* and N-d potential
+    tables whose axes follow the clique's variable order.
+
+    Each conditional table is expanded to the potential
+    ``psi_C(x_C) = P(new | overlap)`` over ``C = overlap + new``.  The product
+    of the potentials is exactly the original FDA distribution, so MAP / KMPC
+    over the converted model agree with the factorized model.
+
+    Returns:
+        ``(cliques, potentials)``: list of ``int`` arrays and list of N-d arrays.
+    """
+    cardinality = np.asarray(cardinality, dtype=int)
+    cliques, potentials = [], []
+    for c in range(structure.shape[0]):
+        no, nn = int(structure[c, 0]), int(structure[c, 1])
+        ov = [int(v) for v in structure[c, 2:2 + no]]
+        nw = [int(v) for v in structure[c, 2 + no:2 + no + nn]]
+        shape_f = ([int(cardinality[v]) for v in reversed(ov)]
+                   + [int(cardinality[v]) for v in reversed(nw)])
+        tab = np.asarray(tables[c], dtype=float).reshape(shape_f)
+        # axes (rev(ov), rev(new)) -> clique order (ov..., new...)
+        no_ax = list(range(no - 1, -1, -1))
+        nw_ax = [no + k for k in range(nn - 1, -1, -1)]
+        tab = np.transpose(tab, no_ax + nw_ax) if (no + nn) > 0 else tab
+        cliques.append(np.array(ov + nw, dtype=int))
+        potentials.append(np.ascontiguousarray(tab))
+    return cliques, potentials
+
+
+def as_object_array(cliques) -> np.ndarray:
+    """Ragged list of clique arrays -> 1-D object array (never a 2-D array)."""
+    out = np.empty(len(cliques), dtype=object)
+    for i, c in enumerate(cliques):
+        out[i] = np.asarray(c, dtype=int)
+    return out

@@ -32,6 +32,8 @@ import numpy as np
 from pateda.core.components import LearningMethod
 from pateda.core.models import MarkovNetworkModel, FactorizedModel
 from pateda.learning.utils.markov_network import (
+    fda_to_markov_network,
+    as_object_array,
     find_maximal_cliques_greedy,
     convert_cliques_to_factorized_structure,
 )
@@ -160,8 +162,11 @@ class LearnMNFDAG(LearningMethod):
                 structure=structure, parameters=tables, metadata=metadata
             )
         # MarkovNetworkModel over the same cliques (alternative sampling paths).
+        cliques_mn, potentials = fda_to_markov_network(structure, tables, cardinality)
+        metadata["fda_structure"] = structure
+        metadata["fda_tables"] = tables
         return MarkovNetworkModel(
-            structure=np.array(cliques, dtype=object),
-            parameters=tables,
+            structure=as_object_array(cliques_mn),
+            parameters=potentials,
             metadata=metadata,
         )

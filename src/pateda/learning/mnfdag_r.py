@@ -34,6 +34,7 @@ import numpy as np
 from pateda.core.components import LearningMethod
 from pateda.core.models import MarkovNetworkModel, FactorizedModel
 from pateda.learning.utils.markov_network import (
+    as_object_array,
     find_maximal_cliques_greedy,
     convert_cliques_to_factorized_structure,
     cliques_to_neighborhoods,
@@ -41,6 +42,7 @@ from pateda.learning.utils.markov_network import (
 from pateda.learning.utils.mnfda_fast import (
     compute_mi_matrix_fast,
     chi2_adjacency,
+    chi2_adjacency_masked,
     order_cliques_for_sampling_fast,
     compute_clique_tables_fast,
 )
@@ -78,7 +80,7 @@ class LearnMNFDAGR(LearningMethod):
         interaction_matrix: np.ndarray,
         max_clique_size: int = 3,
         max_n_cliques: Optional[int] = None,
-        alpha: float = 1.05,
+        alpha: float = 0.05,
         prior: bool = True,
         return_factorized: bool = True,
         max_neighborhood: Optional[int] = 8,
@@ -107,11 +109,29 @@ class LearnMNFDAGR(LearningMethod):
         self.return_factorized = return_factorized
         self.max_neighborhood = max_neighborhood
 
+    def _build_restricted_graph_and_mi(
+        self,
+        population: np.ndarray,
+        n_samples: int,
+        cardinality: np.ndarray,
+        weights: Optional[np.ndarray] = None,
+    ):
+        """Compute masked MI matrix and G-test adjacency on interacting pairs."""
+        mask = np.asarray(self.interaction_matrix) != 0
+        mi_matrix = compute_mi_matrix_fast(
+            population, cardinality, weights=weights, pair_mask=mask
+        )
+        adjacency = chi2_adjacency_masked(
+            mi_matrix, n_samples, cardinality, self.alpha, mask
+        )
+        return adjacency, mi_matrix
+
     def _build_restricted_dependency_graph_gtest(
         self,
         population: np.ndarray,
         n_samples: int,
         cardinality: np.ndarray,
+        weights: Optional[np.ndarray] = None,
     ) -> np.ndarray:
         """
         Build dependency graph restricted to interacting pairs using G-test
@@ -125,27 +145,14 @@ class LearnMNFDAGR(LearningMethod):
             population: Population array (n_samples, n_vars)
             n_samples: Number of samples
             cardinality: Variable cardinalities
+            weights: Optional count-scale sample weights
 
         Returns:
             Adjacency matrix (binary) with self-loops on diagonal
         """
-        n_vars = population.shape[1]
-        # Vectorized G-test over the whole matrix (identical rule to the former
-        # per-pair Python loop: G = 2*N*MI*ln2 vs chi-square with exact
-        # df = (r_i-1)(r_j-1), edge iff p < alpha), then restricted to the
-        # interacting pairs.  The MI matrix uses the C kernel; the old double
-        # loop was the O(n^2)-Python bottleneck of MN-FDAg_r learning.
-        mi_matrix = compute_mi_matrix_fast(population, cardinality)
-        adjacency = chi2_adjacency(
-            mi_matrix, n_samples, cardinality=cardinality, threshold=self.alpha
+        adjacency, _ = self._build_restricted_graph_and_mi(
+            population, n_samples, cardinality, weights=weights
         )
-        # Keep only edges permitted by the interaction matrix.
-        mask = np.asarray(self.interaction_matrix) != 0
-        adjacency = (adjacency * mask).astype(int)
-
-        # Self-loops
-        np.fill_diagonal(adjacency, 1)
-
         return adjacency
 
     def learn(
@@ -192,8 +199,8 @@ class LearnMNFDAGR(LearningMethod):
             weights = count_weights_from_p(params.get("p"), n_samples)
 
         # Step 1: Build restricted dependency graph using G-test
-        adjacency = self._build_restricted_dependency_graph_gtest(
-            population, n_samples, cardinality
+        adjacency, mi_matrix = self._build_restricted_graph_and_mi(
+            population, n_samples, cardinality, weights=weights
         )
 
         # Step 2: Find maximal cliques
@@ -227,7 +234,6 @@ class LearnMNFDAGR(LearningMethod):
         # tables so SampleGibbs uses the fast direct-table lookup.  Neighbors
         # are sorted by mutual information (highest first) before being capped
         # at ``max_neighborhood`` so the most informative ones are kept.
-        mi_matrix = adjacency.astype(float)
         neighbors_list = cliques_to_neighborhoods(
             cliques, n_vars,
             mi_matrix=mi_matrix,
@@ -244,7 +250,7 @@ class LearnMNFDAGR(LearningMethod):
         )
         metadata["neighbors"] = neighbors_list
         return MarkovNetworkModel(
-            structure=np.array(per_var_cliques, dtype=object),
+            structure=as_object_array(per_var_cliques),
             parameters=tables,
             metadata=metadata,
         )

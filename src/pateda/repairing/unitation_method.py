@@ -5,7 +5,7 @@ This module provides a RepairingMethod wrapper for the unitation repairing
 function, allowing it to be used in the EDA component framework.
 """
 
-from typing import Any
+from typing import Any, Optional
 import numpy as np
 
 from pateda.core.components import RepairingMethod
@@ -57,6 +57,7 @@ class UnitationRepairing(RepairingMethod):
         self,
         population: np.ndarray,
         cardinality: np.ndarray,
+        rng: Optional[np.random.Generator] = None,
         **params: Any,
     ) -> np.ndarray:
         """
@@ -65,6 +66,8 @@ class UnitationRepairing(RepairingMethod):
         Args:
             population: Population to repair (pop_size, n_vars)
             cardinality: Variable cardinalities (not used for binary)
+            rng: Random generator (the EDA passes its own, making runs
+                reproducible for a fixed ``random_seed``)
             **params: Additional parameters
                 min_ones: Override minimum number of ones
                 max_ones: Override maximum number of ones
@@ -80,7 +83,7 @@ class UnitationRepairing(RepairingMethod):
         range_values = (min_ones, max_ones)
 
         # Apply unitation repairing
-        repaired_pop = unitation_repairing(population, range_values)
+        repaired_pop = unitation_repairing(population, range_values, rng=rng)
 
         return repaired_pop
 

@@ -24,7 +24,7 @@ References:
 - Baker, J. E. (1987). "Reducing bias and inefficiency in the selection algorithm."
 """
 
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 import numpy as np
 
 from pateda.core.components import SamplingMethod
@@ -42,18 +42,79 @@ class SampleCUMDA(SamplingMethod):
     Attributes:
         n_samples: Number of individuals to sample
         n_ones: Number of ones each solution should have (r in the paper)
+        method: How the ``n_ones`` variables are drawn:
+
+            * ``"sus"`` (default): Stochastic Universal Sampling over the
+              variables in their fixed index order (original behaviour).  With
+              many variables of similar probability the fixed order makes the
+              pointer pattern reuse the same neighbourhoods, which collapses
+              diversity (coverage 0.64 vs 0.97 at n=1802, k=10).
+            * ``"permuted_sus"``: SUS over a fresh random permutation of the
+              variables for every individual (variable-order independent).
+            * ``"choice"``: ``rng.choice(n, n_ones, replace=False, p=q)``,
+              exact sampling without replacement.
+
+        In every mode, if a draw returns duplicates (possible with SUS when
+        some ``q_i * n_ones > 1``) the missing ones are drawn without
+        replacement among the remaining variables, so each individual has
+        *exactly* ``n_ones`` ones.  ``"permuted_sus"`` and ``"choice"`` are
+        deterministic for a given ``rng`` seed.
     """
 
-    def __init__(self, n_samples: int, n_ones: int):
+    _METHODS = ("sus", "permuted_sus", "choice")
+
+    def __init__(
+        self,
+        n_samples: int,
+        n_ones: int,
+        method: Literal["sus", "permuted_sus", "choice"] = "sus",
+    ):
         """
         Initialize CUMDA sampling
 
         Args:
             n_samples: Number of individuals to sample
             n_ones: Number of variables to set to 1 in each solution (unitation value)
+            method: ``"sus"`` (default), ``"permuted_sus"`` or ``"choice"``.
         """
+        if method not in self._METHODS:
+            raise ValueError(f"method must be one of {self._METHODS}, got {method!r}")
         self.n_samples = n_samples
         self.n_ones = n_ones
+        self.method = method
+
+    def _draw(self, q_probs: np.ndarray, n_ones: int, rng: np.random.Generator) -> np.ndarray:
+        """Return ``n_ones`` distinct variable indices for one individual."""
+        n_vars = q_probs.shape[0]
+        if n_ones == 0:
+            return np.zeros(0, dtype=int)
+        if self.method == "choice":
+            nz = int(np.count_nonzero(q_probs))
+            if nz >= n_ones:
+                return rng.choice(n_vars, size=n_ones, replace=False, p=q_probs)
+            first = np.flatnonzero(q_probs)
+            rest = np.setdiff1d(np.arange(n_vars), first)
+            extra = rng.choice(rest, size=n_ones - nz, replace=False)
+            return np.concatenate([first, extra])
+        if self.method == "permuted_sus":
+            perm = rng.permutation(n_vars)
+            cum = np.cumsum(q_probs[perm])
+            idx = np.unique(perm[np.minimum(stochastic_universal_sampling(n_ones, cum, rng), n_vars - 1)])
+        else:
+            cum = np.cumsum(q_probs)
+            idx = np.unique(np.minimum(stochastic_universal_sampling(n_ones, cum, rng), n_vars - 1))
+        if idx.shape[0] < n_ones:  # duplicates: top up without replacement
+            mask = np.ones(n_vars, dtype=bool)
+            mask[idx] = False
+            rest = np.flatnonzero(mask)
+            w = q_probs[rest]
+            if w.sum() > 0 and np.count_nonzero(w) >= n_ones - idx.shape[0]:
+                w = w / w.sum()
+                extra = rng.choice(rest, size=n_ones - idx.shape[0], replace=False, p=w)
+            else:
+                extra = rng.choice(rest, size=n_ones - idx.shape[0], replace=False)
+            idx = np.concatenate([idx, extra])
+        return idx
 
     def sample(
         self,
@@ -118,20 +179,12 @@ class SampleCUMDA(SamplingMethod):
         else:
             q_probs = p_ones / S
 
-        # Create cumulative probabilities for SUS
-        cum_probs = np.cumsum(q_probs)
-
         # Initialize population (all zeros)
         new_pop = np.zeros((n_samples, n_vars), dtype=int)
 
-        # Sample each individual
+        # Sample each individual (exactly n_ones distinct variables set to 1)
         for i in range(n_samples):
-            # Use Stochastic Universal Sampling to select n_ones variables
-            # SUS returns indices of selected variables
-            selected_indices = stochastic_universal_sampling(n_ones, cum_probs, rng)
-
-            # Set selected variables to 1
-            new_pop[i, selected_indices] = 1
+            new_pop[i, self._draw(q_probs, n_ones, rng)] = 1
 
         return new_pop
 
@@ -150,7 +203,13 @@ class SampleCUMDARange(SamplingMethod):
         max_ones: Maximum number of ones (inclusive)
     """
 
-    def __init__(self, n_samples: int, min_ones: int, max_ones: int):
+    def __init__(
+        self,
+        n_samples: int,
+        min_ones: int,
+        max_ones: int,
+        method: Literal["sus", "permuted_sus", "choice"] = "sus",
+    ):
         """
         Initialize CUMDA range sampling
 
@@ -158,10 +217,14 @@ class SampleCUMDARange(SamplingMethod):
             n_samples: Number of individuals to sample
             min_ones: Minimum number of ones (inclusive)
             max_ones: Maximum number of ones (inclusive)
+            method: ``"sus"`` (default), ``"permuted_sus"`` or ``"choice"``.
         """
+        if method not in SampleCUMDA._METHODS:
+            raise ValueError(f"method must be one of {SampleCUMDA._METHODS}, got {method!r}")
         self.n_samples = n_samples
         self.min_ones = min_ones
         self.max_ones = max_ones
+        self.method = method
 
     def sample(
         self,
@@ -229,20 +292,15 @@ class SampleCUMDARange(SamplingMethod):
         else:
             q_probs = p_ones / S
 
-        # Create cumulative probabilities for SUS
-        cum_probs = np.cumsum(q_probs)
-
         # Initialize population (all zeros)
         new_pop = np.zeros((n_samples, n_vars), dtype=int)
+        drawer = SampleCUMDA(n_samples=1, n_ones=0, method=self.method)
 
-        # Sample each individual
+        # Sample each individual with exact chosen unitation in [min_ones, max_ones]
         for i in range(n_samples):
-            # Randomly choose number of ones within range
-            n_ones_this = rng.integers(min_ones, max_ones + 1)
-
-            # Use SUS to select variables
+            n_ones_this = int(rng.integers(min_ones, max_ones + 1))
             if n_ones_this > 0:
-                selected_indices = stochastic_universal_sampling(n_ones_this, cum_probs, rng)
+                selected_indices = drawer._draw(q_probs, n_ones_this, rng)
                 new_pop[i, selected_indices] = 1
 
         return new_pop

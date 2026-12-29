@@ -51,7 +51,9 @@ register_configurator(
     "rl",
     _lazy_factory("rl_eda.autoconfig_adapter:RLAutoConfigurator"),
     kind="dynamic",
-    description="RL policy selecting EDA operator recipes per generation (rl_eda).",
+    description=("RL policy selecting EDA operator recipes per generation. "
+                 "Requires the optional companion package rl_eda (not in the PyPI "
+                 "wheel; planned as pateda[rl]) plus torch and gymnasium."),
     requires=("torch", "gymnasium", "rl_eda"),
 )
 

@@ -71,6 +71,7 @@ class LearnTreeModelR(LearningMethod):
         alpha: float = 1.0,
         mi_threshold: float = 1e-4,
         fast_mi: bool = True,
+        min_smooth: float = 1.0,
     ):
         """
         Initialize Tree-EDA_r
@@ -82,6 +83,10 @@ class LearnTreeModelR(LearningMethod):
                 The matrix should be symmetric; only the upper triangle is used.
             alpha: Smoothing parameter for Laplace estimation (default: 0.0)
             mi_threshold: Minimum mutual information threshold for creating edges
+            min_smooth: Floor of the Dirichlet pseudo-count used for the clique
+                tables, ``smooth = max(alpha, min_smooth)``.  The default 1.0
+                keeps the historical behaviour (at least add-one smoothing);
+                large-n users can pass ``alpha=0.01, min_smooth=0.0``.
             fast_mi: If True (default) MI is computed only for the pairs allowed
                 by ``interaction_matrix`` without building the dense bivariate
                 tables, and the tree is built with the O(n^2) vectorised Prim
@@ -92,6 +97,7 @@ class LearnTreeModelR(LearningMethod):
         self.alpha = alpha
         self.mi_threshold = mi_threshold
         self.fast_mi = fast_mi
+        self.min_smooth = float(min_smooth)
 
     def _compute_restricted_mi_matrix(
         self,
@@ -257,7 +263,7 @@ class LearnTreeModelR(LearningMethod):
             List of probability tables (conditional or marginal)
         """
         n_samples = population.shape[0]
-        smooth = max(self.alpha, 1.0)
+        smooth = max(self.alpha, self.min_smooth)
         w = None if weights is None else np.asarray(weights, dtype=float)
         tables = []
 

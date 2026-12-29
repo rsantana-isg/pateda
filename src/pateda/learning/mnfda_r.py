@@ -32,16 +32,20 @@ import numpy as np
 
 from pateda.core.components import LearningMethod
 from pateda.core.models import MarkovNetworkModel, FactorizedModel
+from pateda.learning.utils.mnfda_fast import compute_mi_matrix_fast, chi2_adjacency_masked
 from pateda.learning.utils.mutual_information import (
     compute_pairwise_mi,
     chi_square_test,
 )
 from pateda.learning.utils.markov_network import (
+    fda_to_markov_network,
+    as_object_array,
     find_maximal_cliques_greedy,
     order_cliques_for_sampling,
     convert_cliques_to_factorized_structure,
 )
 from pateda.learning.utils.probability_tables import compute_clique_tables
+from pateda.learning.utils.table_size import joint_table_size, split_variables_by_table_limit
 from pateda.learning.utils.weights import count_weights_from_p
 
 
@@ -99,6 +103,7 @@ class LearnMNFDAR(LearningMethod):
         population: np.ndarray,
         n_samples: int,
         cardinality: np.ndarray,
+        weights: Optional[np.ndarray] = None,
     ) -> np.ndarray:
         """
         Build dependency graph restricted to interacting variable pairs
@@ -113,34 +118,20 @@ class LearnMNFDAR(LearningMethod):
             population: Population array (n_samples, n_vars)
             n_samples: Number of samples
             cardinality: Variable cardinalities
+            weights: Optional count-scale sample weights
 
         Returns:
             Adjacency matrix (binary) with self-loops on diagonal
         """
-        n_vars = population.shape[1]
-        adjacency = np.zeros((n_vars, n_vars), dtype=int)
-
-        for i in range(n_vars):
-            for j in range(i + 1, n_vars):
-                # Only test pairs that interact
-                if self.interaction_matrix[i, j] == 0:
-                    continue
-
-                mi = compute_pairwise_mi(
-                    population, i, j,
-                    int(cardinality[i]), int(cardinality[j])
-                )
-
-                _, is_dependent = chi_square_test(mi, n_samples, self.threshold)
-
-                if is_dependent:
-                    adjacency[i, j] = 1
-                    adjacency[j, i] = 1
-
-        # Self-loops
-        np.fill_diagonal(adjacency, 1)
-
-        return adjacency
+        # MI only on the allowed pairs (compiled kernel with pair_mask), then
+        # the simplified chi-square test (df=1) vectorized over those pairs.
+        mask = np.asarray(self.interaction_matrix) != 0
+        mi_matrix = compute_mi_matrix_fast(
+            population, cardinality, weights=weights, pair_mask=mask
+        )
+        return chi2_adjacency_masked(
+            mi_matrix, n_samples, cardinality, self.threshold, mask, legacy_df1=True
+        )
 
     def learn(
         self,
@@ -187,13 +178,20 @@ class LearnMNFDAR(LearningMethod):
 
         # Step 1: Build restricted dependency graph
         adjacency = self._build_restricted_dependency_graph(
-            population, n_samples, cardinality
+            population, n_samples, cardinality, weights=weights
         )
 
-        # Step 2: Find maximal cliques
-        cliques = find_maximal_cliques_greedy(
+        # Step 2: Find maximal cliques and enforce joint table size <= n_samples
+        raw_cliques = find_maximal_cliques_greedy(
             adjacency, self.max_clique_size, self.max_n_cliques
         )
+        cliques = []
+        for clique in raw_cliques:
+            if joint_table_size(cardinality, clique) <= n_samples:
+                cliques.append(clique)
+            else:
+                for chunk in split_variables_by_table_limit(clique, cardinality, n_samples):
+                    cliques.append(chunk)
 
         # Step 3: Order cliques for sampling
         clique_order = order_cliques_for_sampling(cliques)
@@ -222,8 +220,11 @@ class LearnMNFDAR(LearningMethod):
                 structure=structure, parameters=tables, metadata=metadata
             )
         else:
+            cliques_mn, potentials = fda_to_markov_network(structure, tables, cardinality)
+            metadata["fda_structure"] = structure
+            metadata["fda_tables"] = tables
             return MarkovNetworkModel(
-                structure=np.array(cliques, dtype=object),
-                parameters=tables,
+                structure=as_object_array(cliques_mn),
+                parameters=potentials,
                 metadata=metadata,
             )

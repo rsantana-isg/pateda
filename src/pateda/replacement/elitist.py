@@ -4,7 +4,8 @@ Elitist replacement
 Equivalent to MATEDA's elitist replacement strategies
 """
 
-from typing import Any, Optional, Tuple
+import warnings
+from typing import Any, Literal, Optional, Tuple
 import numpy as np
 
 from pateda.core.components import ReplacementMethod
@@ -16,18 +17,56 @@ class ElitistReplacement(ReplacementMethod):
 
     The best n_elite individuals from the old population are preserved
     and the rest is replaced by the new population.
+
+    Multi-objective fitness (``fitness.shape[1] > 1``):
+
+    * ``mode="scalar"`` (default, historical behaviour) ranks individuals by the
+      *row mean* of the objectives.  This is rarely what is wanted for
+      conflicting or differently-scaled objectives, so a ``UserWarning`` is
+      emitted (once per instance).
+    * ``mode="pareto"`` ranks by non-dominated front (maximization) and breaks
+      ties inside a front by crowding distance (larger = better), for both the
+      elite of the old population and the survivors of the new one.
     """
 
-    def __init__(self, n_elite: Optional[int] = None, elite_ratio: float = 0.1):
+    def __init__(
+        self,
+        n_elite: Optional[int] = None,
+        elite_ratio: float = 0.1,
+        mode: Literal["scalar", "pareto"] = "scalar",
+    ):
         """
         Initialize elitist replacement
 
         Args:
             n_elite: Number of elite individuals to preserve (None = use ratio)
             elite_ratio: Fraction of population to preserve (used if n_elite is None)
+            mode: ``"scalar"`` (row-mean ranking) or ``"pareto"`` (front rank +
+                crowding distance); only matters for multi-objective fitness.
         """
+        if mode not in ("scalar", "pareto"):
+            raise ValueError(f"mode must be 'scalar' or 'pareto', got {mode!r}")
         self.n_elite = n_elite
         self.elite_ratio = elite_ratio
+        self.mode = mode
+        self._warned_mo = False
+
+    @staticmethod
+    def _pareto_order(fit: np.ndarray) -> np.ndarray:
+        """Indices sorted from worst to best (front rank, then crowding)."""
+        from pateda.selection.utils.pareto import pareto_ranking
+        from pateda.multiobjective.crowding import crowding_distance
+
+        fit = np.asarray(fit, dtype=float)
+        ranks, _ = pareto_ranking(fit, maximize=True)
+        crowd = np.zeros(fit.shape[0])
+        for r in np.unique(ranks):
+            idx = np.flatnonzero(ranks == r)
+            crowd[idx] = crowding_distance(fit[idx])
+        crowd = np.where(np.isinf(crowd), np.finfo(float).max, crowd)
+        # best first: low rank, high crowding; reverse -> worst first
+        best_first = np.lexsort((-crowd, ranks))
+        return best_first[::-1]
 
     def replace(
         self,
@@ -61,20 +100,36 @@ class ElitistReplacement(ReplacementMethod):
             elite_ratio = params.get("elite_ratio", self.elite_ratio)
             n_elite = max(1, int(old_pop_size * elite_ratio))
 
-        # Ensure we don't select more elite than available
-        n_elite = min(n_elite, old_pop_size)
+        # Ensure n_elite is within [0, old_pop_size]
+        n_elite = max(0, min(n_elite, old_pop_size))
 
         # Handle multi-objective fitness by using mean fitness for selection
         # For single-objective, this just flattens if needed
-        if old_fitness.ndim == 2 and old_fitness.shape[1] > 1:
-            old_fitness_flat = np.mean(old_fitness, axis=1)
-            new_fitness_flat = np.mean(new_fitness, axis=1)
+        is_mo = old_fitness.ndim == 2 and old_fitness.shape[1] > 1
+        mode = params.get("mode", self.mode)
+        if is_mo and mode == "pareto":
+            old_order = self._pareto_order(old_fitness)
+            new_order = self._pareto_order(new_fitness)
+        elif is_mo:
+            if not self._warned_mo:
+                self._warned_mo = True
+                warnings.warn(
+                    "ElitistReplacement received multi-objective fitness "
+                    f"({old_fitness.shape[1]} objectives) with mode='scalar': "
+                    "individuals are ranked by the row MEAN of the objectives. "
+                    "Use mode='pareto' for non-dominated/crowding elitism.",
+                    UserWarning, stacklevel=2)
+            old_order = np.argsort(np.mean(old_fitness, axis=1))
+            new_order = np.argsort(np.mean(new_fitness, axis=1))
         else:
-            old_fitness_flat = old_fitness.flatten()
-            new_fitness_flat = new_fitness.flatten()
+            old_order = np.argsort(old_fitness.flatten())
+            new_order = np.argsort(new_fitness.flatten())
+
+        if n_elite == 0:
+            return new_pop.copy(), new_fitness.copy()
 
         # Get best individuals from old population
-        elite_indices = np.argsort(old_fitness_flat)[-n_elite:]
+        elite_indices = old_order[-n_elite:]
         elite_pop = old_pop[elite_indices]
         elite_fitness = old_fitness[elite_indices]
 
@@ -83,7 +138,7 @@ class ElitistReplacement(ReplacementMethod):
 
         if n_from_new > 0:
             # Sort new population and take best n_from_new
-            new_sorted_indices = np.argsort(new_fitness_flat)[-n_from_new:]
+            new_sorted_indices = new_order[-n_from_new:]
             selected_new_pop = new_pop[new_sorted_indices]
             selected_new_fitness = new_fitness[new_sorted_indices]
 

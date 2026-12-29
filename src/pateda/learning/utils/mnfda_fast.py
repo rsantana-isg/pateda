@@ -111,13 +111,41 @@ def _mi_matrix_homogeneous(population, c, weights):
     return mi
 
 
-def compute_mi_matrix_fast(population, cardinality, weights=None):
+def compute_mi_matrix_fast(population, cardinality, weights=None, pair_mask=None):
     """Vectorized pairwise mutual-information matrix (bits).
 
     Numerically identical to
     ``mutual_information.compute_mutual_information_matrix`` (proposal B).
+
+    ``pair_mask`` (optional ``(n, n)`` boolean/0-1 array): only pairs with
+    ``pair_mask[i, j] != 0`` (i < j) are evaluated, the rest stay 0.  With the
+    compiled kernel the masked pairs are the only ones touched, so the cost
+    scales with the number of allowed pairs instead of ``n^2`` (``C8`` in
+    ``Changes_To_Pateda_From_covid_vaccine.md``).
     """
     card = np.asarray(cardinality).astype(int)
+    if pair_mask is not None:
+        mask = np.asarray(pair_mask) != 0
+        mask = mask | mask.T
+        from pateda._accelerated import has_c_mutual_info, c_mutual_info
+        if has_c_mutual_info() and hasattr(c_mutual_info, "c_compute_smoothed_mi_matrix"):
+            N = population.shape[0]
+            if weights is None:
+                w = np.ones(N, dtype=np.float64)
+            else:
+                w = np.ascontiguousarray(weights, dtype=np.float64)
+                if float(w.sum()) <= 0.0:
+                    return np.zeros((population.shape[1], population.shape[1]), dtype=np.float64)
+            out = c_mutual_info.c_compute_smoothed_mi_matrix(
+                np.ascontiguousarray(population, dtype=np.int64),
+                np.ascontiguousarray(cardinality, dtype=np.int64),
+                w, 0.0, False,
+                np.ascontiguousarray(mask, dtype=np.uint8), True,
+            )
+            out = np.triu(out, 1)
+            return out + out.T
+        full = compute_mi_matrix_fast(population, cardinality, weights)
+        return np.where(mask, full, 0.0)
     if card.min() == card.max() and population.shape[0] > 1500:
         return _mi_matrix_homogeneous(population, int(card[0]), weights)
 
@@ -175,6 +203,36 @@ def chi2_adjacency(mi_matrix, n_samples, cardinality=None, threshold=0.05):
         rows, cols = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
         df = _pair_dof(cardinality, rows, cols)
         adjacency = (chi2_stat > scipy_stats.chi2.ppf(1 - threshold, df)).astype(int)
+    np.fill_diagonal(adjacency, 1)
+    return adjacency
+
+
+def chi2_adjacency_masked(mi_matrix, n_samples, cardinality, threshold, pair_mask,
+                          legacy_df1=False):
+    """Like :func:`chi2_adjacency` but only evaluated on ``pair_mask`` pairs.
+
+    The critical value is computed once per distinct degrees-of-freedom value
+    (``scipy.stats.chi2.ppf``), so the cost is O(#masked pairs), not O(n^2)
+    ``ppf`` calls.  Result is bit-identical to ``chi2_adjacency(...) * mask``
+    (diagonal set to 1).  ``legacy_df1=True`` uses ``df=1`` for every pair (the
+    simplified test of MN-FDA_r).
+    """
+    n = mi_matrix.shape[0]
+    raw_mask = np.asarray(pair_mask) != 0
+    mask = np.triu(raw_mask | raw_mask.T, 1)
+    ii, jj = np.nonzero(mask)
+    adjacency = np.zeros((n, n), dtype=int)
+    if ii.size:
+        stat = 2.0 * n_samples * mi_matrix[ii, jj] * _LN2
+        if legacy_df1:
+            crit = scipy_stats.chi2.ppf(1 - threshold, 1)
+        else:
+            df = _pair_dof(cardinality, ii, jj)
+            uniq, inv = np.unique(df, return_inverse=True)
+            crit = scipy_stats.chi2.ppf(1 - threshold, uniq)[inv]
+        dep = stat > crit
+        adjacency[ii[dep], jj[dep]] = 1
+        adjacency[jj[dep], ii[dep]] = 1
     np.fill_diagonal(adjacency, 1)
     return adjacency
 

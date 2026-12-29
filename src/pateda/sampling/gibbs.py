@@ -572,7 +572,27 @@ class SampleGibbs(SamplingMethod):
         clique_cards = cardinality[clique].astype(int)
         n_clique = len(clique)
 
-        if table.ndim == 1:
+        all_nd_potentials = all(
+            np.asarray(tables[ci]).ndim == len(cliques[ci])
+            and np.asarray(tables[ci]).shape == tuple(int(cardinality[u]) for u in cliques[ci])
+            for ci in var_cliques
+        )
+
+        if all_nd_potentials:
+            # N-d potentials with axes in clique-variable order (including
+            # singleton cliques of shape (card[v],), as produced by the MN-FDA
+            # family with return_factorized=False).  Multiply over *all* cliques
+            # containing ``var`` so singletons never shadow higher-order factors.
+            probs = np.ones(var_card)
+            for ci in var_cliques:
+                cl = list(cliques[ci])
+                tb = np.asarray(tables[ci])
+                idx = [int(config[u]) for u in cl]
+                pos = cl.index(var)
+                for v in range(var_card):
+                    idx[pos] = v
+                    probs[v] *= max(float(tb[tuple(idx)]), 1e-300)
+        elif table.ndim == 1:
             # Joint table for all vars in the clique (first clique in ordering).
             # Extract P(var=v | other vars = config) for each v by reading
             # the joint entry and normalising over var's dimension.

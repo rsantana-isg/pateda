@@ -85,10 +85,14 @@ def create_configurator(name: str, *args, **kwargs) -> AutoConfigurator:
     info = get_configurator_info(name)
     missing = [m for m in info.requires if not _importable(m)]
     if missing:
+        hint = (
+            " Install them and ensure the rl_eda package is importable."
+            if "rl_eda" in missing
+            else f" Install the missing dependencies ({', '.join(missing)})."
+        )
         raise ImportError(
             f"Auto-configurator {name!r} requires missing module(s): "
-            f"{', '.join(missing)}. Install them (e.g. torch, gymnasium) and ensure "
-            "the rl_eda package is importable.")
+            f"{', '.join(missing)}.{hint}")
     return info.factory(*args, **kwargs)
 
 
@@ -98,7 +102,21 @@ def _lazy_factory(dotted: str) -> Callable[..., AutoConfigurator]:
     module_name, _, attr = dotted.partition(":")
 
     def _factory(*args, **kwargs) -> AutoConfigurator:
-        mod = import_module(module_name)
+        try:
+            mod = import_module(module_name)
+        except ImportError as err:
+            top = module_name.split(".")[0]
+            extra_hint = (
+                f" '{top}' is not part of the PyPI 'pateda' distribution; it lives "
+                "in the companion research tree and will ship as the optional "
+                "extra 'pateda[rl]' in a later release."
+                if top == "rl_eda"
+                else ""
+            )
+            raise ImportError(
+                f"This configurator needs the optional package '{top}', which is "
+                f"not installed ({err}).{extra_hint}"
+            ) from err
         cls = getattr(mod, attr)
         return cls(*args, **kwargs)
 

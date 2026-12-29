@@ -20,6 +20,7 @@ Usage example::
 """
 
 from typing import Callable, Optional, Union
+import warnings
 import numpy as np
 
 from pateda.core.eda import EDA
@@ -243,6 +244,10 @@ class TreeEDA(_BaseEDA):
     elitism, random_seed : see UMDA.
     alpha : float
         Laplace smoothing pseudo-count (0 = no smoothing).
+    min_smooth : float
+        Floor applied to the Dirichlet pseudo-count of the clique tables
+        (``max(alpha, min_smooth)``); default 1.0 = historical behaviour.
+        Use ``alpha=0.01, min_smooth=0.0`` for large-n problems.
     """
 
     def __init__(
@@ -256,9 +261,10 @@ class TreeEDA(_BaseEDA):
         elitism: bool = True,
         alpha: float = 1.0,
         random_seed: Optional[int] = None,
+        min_smooth: float = 1.0,
     ):
         card = _to_cardinality(cardinality, n_vars)
-        learner = LearnTreeModel(alpha=alpha)
+        learner = LearnTreeModel(alpha=alpha, min_smooth=min_smooth)
         sampler = SampleFDA(n_samples=pop_size)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
@@ -293,6 +299,7 @@ class TreeEDAR(_BaseEDA):
         alpha: float = 1.0,
         interaction_matrix: Optional[np.ndarray] = None,
         random_seed: Optional[int] = None,
+        min_smooth: float = 1.0,
     ):
         card = _to_cardinality(cardinality, n_vars)
         if interaction_matrix is None:
@@ -300,7 +307,8 @@ class TreeEDAR(_BaseEDA):
             # equivalent to unrestricted Tree-EDA but using the restricted
             # learning code path.
             interaction_matrix = np.ones((n_vars, n_vars), dtype=int)
-        learner = LearnTreeModelR(interaction_matrix=interaction_matrix, alpha=alpha)
+        learner = LearnTreeModelR(interaction_matrix=interaction_matrix, alpha=alpha,
+                                  min_smooth=min_smooth)
         sampler = SampleFDA(n_samples=pop_size)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
@@ -367,8 +375,16 @@ class PBIL(_BaseEDA):
     ----------
     n_vars, cardinality, fitness_func, pop_size, n_gen, selection_ratio,
     elitism, random_seed : see UMDA.
-    alpha : float
-        Learning rate for probability update (default 0.5).
+    learning_rate : float, optional
+        Learning rate of the probability-vector update (default 0.5).  This is
+        the preferred name: ``alpha`` elsewhere in pateda is a Laplace
+        pseudo-count, which is a different quantity, and passing ``alpha=1.0``
+        to PBIL (a pseudo-count habit) silently turns it into UMDA.
+        Takes precedence over ``alpha``.
+    alpha : float, optional
+        Legacy alias of ``learning_rate``.  Supplying both emits a
+        ``FutureWarning`` and ``learning_rate`` wins; ``alpha`` will be
+        deprecated in a future release (see CHANGELOG.md).
 
         Note: the original Baluja (1994) paper recommends ``alpha = 0.05``-
         ``0.1`` for runs of *thousands* of generations.  For the typical EDA
@@ -388,11 +404,19 @@ class PBIL(_BaseEDA):
         n_gen: int = 50,
         selection_ratio: float = 0.5,
         elitism: bool = True,
-        alpha: float = 0.5,
+        alpha: Optional[float] = None,
         random_seed: Optional[int] = None,
+        learning_rate: Optional[float] = None,
     ):
+        if learning_rate is not None and alpha is not None:
+            warnings.warn(
+                "PBIL: both 'learning_rate' and 'alpha' were given; using "
+                "learning_rate. 'alpha' is a legacy alias and will be deprecated.",
+                FutureWarning, stacklevel=2)
+        rate = (learning_rate if learning_rate is not None
+                else alpha if alpha is not None else 0.5)
         card = _to_cardinality(cardinality, n_vars)
-        learner = LearnPBIL(alpha=alpha)
+        learner = LearnPBIL(alpha=rate)
         sampler = SampleFDA(n_samples=pop_size)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
@@ -2717,6 +2741,11 @@ class CUMDA(_BaseEDA):
     pop_size, n_gen, selection_ratio, elitism, random_seed : see UMDA.
     alpha : float
         Laplace smoothing pseudo-count (0 = no smoothing).
+    method : {"sus", "permuted_sus", "choice"}
+        How the ``n_ones`` variables of each individual are drawn (see
+        :class:`~pateda.sampling.cumda.SampleCUMDA`).  ``"permuted_sus"`` and
+        ``"choice"`` do not depend on the variable order and keep diversity on
+        large, sparse problems.
     """
 
     def __init__(
@@ -2731,10 +2760,11 @@ class CUMDA(_BaseEDA):
         elitism: bool = True,
         alpha: float = 1.0,
         random_seed: Optional[int] = None,
+        method: str = "sus",
     ):
         card = _to_cardinality(cardinality, n_vars)
         learner = LearnCUMDA(alpha=alpha)
-        sampler = SampleCUMDA(n_samples=pop_size, n_ones=n_ones)
+        sampler = SampleCUMDA(n_samples=pop_size, n_ones=n_ones, method=method)
         components = EDAComponents(
             seeding=SeedingUnitationConstraint(),
             seeding_params={'num_ones': n_ones},
@@ -2799,14 +2829,15 @@ class CFDA(_BaseEDA):
         random_seed: Optional[int] = None,
         structure: str = "univariate",
         cliques: Optional[np.ndarray] = None,
+        alpha: float = 1.0,
     ):
         card = _to_cardinality(cardinality, n_vars)
         if structure not in ("univariate", "tree"):
             raise ValueError("structure must be 'univariate' or 'tree'")
         if cliques is None and structure == "tree":
-            learner = LearnTreeModel()
+            learner = LearnTreeModel(alpha=alpha)
         else:
-            learner = LearnCFDA(cliques=cliques)
+            learner = LearnCFDA(cliques=cliques, alpha=alpha)
         sampler = SampleCFDA(n_samples=pop_size, n_ones=n_ones)
         components = EDAComponents(
             seeding=SeedingUnitationConstraint(),
@@ -2871,3 +2902,159 @@ class FDA(_BaseEDA):
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
         super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
+# TreeEDAM (Tree-EDA keeping only malign interactions)
+# ---------------------------------------------------------------------------
+
+class TreeEDAM(_BaseEDA):
+    """
+    Tree-EDA-M: Tree-EDA retaining only malign (deceptive) pairwise interactions
+    (Santana et al., CEC 2005).
+    """
+
+    def __init__(
+        self,
+        n_vars: int,
+        cardinality: Union[int, np.ndarray],
+        fitness_func: Callable,
+        pop_size: int = 100,
+        n_gen: int = 50,
+        selection_ratio: float = 0.5,
+        elitism: bool = True,
+        alpha: float = 1.0,
+        mi_threshold: float = 0.0001,
+        random_seed: Optional[int] = None,
+    ):
+        from pateda.learning.tree_m import LearnTreeModelM
+
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnTreeModelM(alpha=alpha, mi_threshold=mi_threshold)
+        sampler = SampleFDA(n_samples=pop_size)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
+# IntFDA (Tree-based FDA for high-cardinality integer variables)
+# ---------------------------------------------------------------------------
+
+class IntFDA(_BaseEDA):
+    """
+    Int_FDA: Tree-based FDA for high-cardinality discrete/integer problems
+    (Santana, Ochoa & Soto, 2002).
+    """
+
+    def __init__(
+        self,
+        n_vars: int,
+        cardinality: Union[int, np.ndarray],
+        fitness_func: Callable,
+        pop_size: int = 100,
+        n_gen: int = 50,
+        selection_ratio: float = 0.5,
+        elitism: bool = True,
+        mi_threshold: float = 0.0001,
+        random_seed: Optional[int] = None,
+    ):
+        from pateda.learning.int_fda import LearnIntFDA
+        from pateda.sampling.int_fda import SampleIntFDA
+
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnIntFDA(mi_threshold=mi_threshold)
+        sampler = SampleIntFDA(n_samples=pop_size)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
+# MkRgEDA (Regularized k-order Markov EDA)
+# ---------------------------------------------------------------------------
+
+class MkRgEDA(_BaseEDA):
+    """
+    MkRg-EDA: Regularized k-order Markov EDA using elastic-net multinomial
+    logistic regression (Santana et al., GECCO 2011).
+    """
+
+    def __init__(
+        self,
+        n_vars: int,
+        cardinality: Union[int, np.ndarray],
+        fitness_func: Callable,
+        pop_size: int = 100,
+        n_gen: int = 50,
+        selection_ratio: float = 0.5,
+        elitism: bool = True,
+        k: int = 3,
+        variant: str = "rgk",
+        l1_ratio: float = 0.5,
+        C: float = 1.0,
+        max_iter: int = 100,
+        standardize: bool = True,
+        random_seed: Optional[int] = None,
+    ):
+        from pateda.learning.regularized_markov import LearnRegularizedMarkov
+        from pateda.sampling.regularized_markov import SampleRegularizedMarkov
+
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnRegularizedMarkov(
+            k=k, variant=variant, l1_ratio=l1_ratio, C=C,
+            max_iter=max_iter, standardize=standardize,
+        )
+        sampler = SampleRegularizedMarkov(n_samples=pop_size)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
+# PADA (Polytree Approximation of Distribution Algorithm)
+# ---------------------------------------------------------------------------
+
+class PADA(_BaseEDA):
+    """
+    PADA: Polytree Approximation of Distribution Algorithm
+    (Soto, Ochoa, Acid & Campos, 1999).
+    """
+
+    def __init__(
+        self,
+        n_vars: int,
+        cardinality: Union[int, np.ndarray],
+        fitness_func: Callable,
+        pop_size: int = 100,
+        n_gen: int = 50,
+        selection_ratio: float = 0.5,
+        elitism: bool = True,
+        alpha_ci: float = 0.05,
+        e0: Optional[float] = None,
+        e1: Optional[float] = None,
+        dep_mode: str = "global",
+        n_cond_candidates: Optional[int] = 5,
+        max_parents: Optional[int] = None,
+        alpha: float = 1.0,
+        random_seed: Optional[int] = None,
+    ):
+        from pateda.learning.pada import LearnPADA
+
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnPADA(
+            alpha_ci=alpha_ci, e0=e0, e1=e1, dep_mode=dep_mode,
+            n_cond_candidates=n_cond_candidates, max_parents=max_parents,
+            alpha=alpha,
+        )
+        sampler = SampleBayesianNetwork(n_samples=pop_size)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# User-guide aliases for unified MNFDA (sparse + per-var cliques + RI forest)
+MNFDASparse = MNFDA
+MNFDAS = MNFDA
+MNFDASSparse = MNFDA
+MNFDAF = MNFDA
