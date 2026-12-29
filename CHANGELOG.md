@@ -18,6 +18,53 @@ All notable changes to `pateda` are documented here. The format follows
   releases.
 * Every warning message names the replacement.
 
+## [0.4.1] - unreleased (Phase 1b, first tranche)
+
+### Added
+- `SampleTargetedMutation` (`pateda.sampling`): discrepancy-guided mutation promoted from
+  the POM sketches; picks population members by `|rank_discrepancy|` and applies the
+  clique move with the largest exact `log P` gain.
+- `SampleGibbs(cooling_rate=CR)`: MOA schedule `T(g) = 1/(g*CR)`; `cooling_rate=None`
+  (default) keeps the static `temperature`.
+- `BoltzmannSelection(schedule="linear", beta_start, beta_slope)`: inverse temperature
+  growing linearly with the generation. Note: MATEDA's `Boltzman_linear` anneals the
+  *model tables*, which is `SampleGibbs(cooling_rate=...)` here; `exp_selection` itself
+  is static.
+- `pateda.inference.continuous_logprob` (`continuous_logprob`, `continuous_mpc`):
+  exact `log pdf` for `GaussianModel` (univariate/full), GMRF-EDA dicts, vine-copula
+  dicts (needs `pyvinecopulib`; returns `-inf` outside bounds), and Gaussian mixtures
+  (`MixtureModel` as well as functional `mixture_gaussian_*` / EM dicts);
+  `model_logprob`, `model_score_info` and `compute_model_mpc` dispatch to them.
+  MPC = mode (Gaussian/GMRF) or component mode (mixtures).
+- `MOEAD(fast_umda=True)`: opt-in exact incremental neighbourhood marginals for
+  `LearnUMDA` + `SampleFDA` (`pateda.multiobjective.moead_umda`).
+- `POMModel.band_width()`; `SearchSpaceExhausted`, `canonical_second_difference`
+  (`pateda.pom.store`).
+- `learn_bayesian_network(..., backend="bayes_nets"|"python")`.
+- `pateda._accelerated._threads.resolve_num_threads`.
+
+### Changed
+- `EDA` now passes `generation=` to the sampling and selection components that accept
+  it (explicitly or through `**params`). Previously `BoltzmannSelection`'s
+  `temperature_schedule` never received it when run inside an `EDA`; note that other
+  components inspecting `params.get("generation")` (`SDSSelection`,
+  `SampleCliquePartial`, `SampleTriModel`, `SampleTemplateBest`) now also receive the
+  current generation automatically.
+- `POMOptimizer.fresh_random` raises `SearchSpaceExhausted` (a `BudgetExhausted`
+  subclass, so `run()` ends cleanly) instead of returning a duplicate point.
+- `POMModel.kmpc` is exact on band (Markov-k) models via list-Viterbi; the generic
+  engine is used only for bands wider than 14.
+- `EvalStore.last_signed` is the baseline-independent `f(same) - f(different)` second
+  difference; it no longer flips sign with the corner the square was mined from.
+- All OpenMP kernels (`c_gibbs`, `c_marginal_prob`, `c_problems`) honour
+  `SLURM_CPUS_PER_TASK` like `c_mutual_info`.
+- `learn_bayesian_network` delegates to `bayes_nets` (0.04 s vs 148 s for greedy at
+  n=40). `method="mi"` now returns only statistically supported tree edges and the tree
+  orientation is chosen by `bayes_nets`; use `backend="python"` for the old behaviour.
+- `ParetoArchive.add` is vectorized (identical decisions).
+- `tests/test_cython_equivalence/test_problems_equivalence.py` uses the corrected Ising
+  optima.
+
 ## [0.4.0] - unreleased
 
 ### Added

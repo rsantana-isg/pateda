@@ -111,14 +111,60 @@ def compute_correlation_matrix(
     }
 
 
+def _learn_bayesian_network_bn(population, method, max_parents, score_function):
+    """``learn_bayesian_network`` through ``bayes_nets`` (see its docstring)."""
+    from bayes_nets import BayesianNetwork
+
+    data = np.asarray(population).astype(int)
+    n_vars = data.shape[1]
+    # bayes_nets requires non-negative contiguous integers 0..card-1; relabel any
+    # column containing negative values (e.g. {-1, +1} spins) -- structure scores
+    # and MI are invariant to value relabelling.
+    if data.min() < 0:
+        relabeled = np.empty_like(data)
+        for j in range(n_vars):
+            _, relabeled[:, j] = np.unique(data[:, j], return_inverse=True)
+        data = relabeled
+    card = np.maximum(data.max(axis=0) + 1, 2)
+    bn = BayesianNetwork(n_vars=n_vars, cardinality=card)
+    if method == 'k2':
+        bn.fit(data, method='k2', permutation=np.arange(n_vars), max_parents=max_parents)
+    elif method == 'greedy':
+        if score_function not in ('bic', 'aic'):
+            raise ValueError("score_function must be 'bic', 'aic' (or 'll' with backend='python')")
+        bn.fit(data, method=score_function, max_parents=max_parents)
+    else:  # 'mi': Chow-Liu tree
+        bn.fit(data, method='chow_liu', max_parents=1)
+    adjacency_matrix = np.asarray(bn.to_adjacency_matrix(), dtype=int)
+    edge_list = [(int(i), int(j)) for i, j in zip(*np.nonzero(adjacency_matrix))]
+    if method == 'mi':
+        score = sum(compute_mutual_information(data[:, i], data[:, j]) for i, j in edge_list)
+    else:
+        score = compute_structure_score(data, adjacency_matrix, score_function)
+    return {
+        'adjacency_matrix': adjacency_matrix,
+        'edge_list': edge_list,
+        'score': float(score),
+        'method': method,
+        'n_edges': len(edge_list),
+    }
+
+
 def learn_bayesian_network(
     population: np.ndarray,
     method: str = 'k2',
     max_parents: int = 3,
-    score_function: str = 'bic'
+    score_function: str = 'bic',
+    backend: str = 'bayes_nets',
 ) -> Dict[str, Any]:
     """
     Learn Bayesian network structure from discrete population data.
+
+    The search is delegated to the ``bayes_nets`` library (the same engine EBNA/BOA
+    use; native-accelerated), instead of the pure-Python loops this module used to
+    carry.  ``backend='python'`` selects the original pure-Python reference
+    implementation (kept for testing and as the only route for
+    ``score_function='ll'`` with ``method='greedy'``, which ``bayes_nets`` does not offer).
 
     Uses structure learning algorithms to discover a Bayesian network
     that represents dependencies in the population.
@@ -137,6 +183,13 @@ def learn_bayesian_network(
         Maximum number of parents per node.
     score_function : str, default='bic'
         Scoring function: 'bic', 'aic', or 'll' (log-likelihood).
+    backend : {'bayes_nets', 'python'}, default='bayes_nets'
+        ``'bayes_nets'`` delegates to :meth:`bayes_nets.BayesianNetwork.fit`
+        (``k2`` with the natural variable order, add-only greedy ``bic``/``aic``,
+        and ``chow_liu``).  Differences from the Python backend: ``'mi'`` keeps only
+        statistically supported tree edges (the Python backend always returns a full
+        spanning tree, including zero-information edges), and the edge orientation of
+        the tree is chosen by ``bayes_nets``.
 
     Returns
     -------
@@ -173,6 +226,15 @@ def learn_bayesian_network(
             "Bayesian network learning expects discrete data. "
             "Consider discretization or use learn_gaussian_network."
         )
+
+    if backend not in ('bayes_nets', 'python'):
+        raise ValueError("backend must be 'bayes_nets' or 'python'")
+    if method not in ('k2', 'greedy', 'mi'):
+        raise ValueError(f"Unknown method: {method}")
+    if (backend == 'bayes_nets'
+            and not (method == 'greedy' and score_function == 'll')
+            and not (method == 'k2' and score_function != 'bic')):
+        return _learn_bayesian_network_bn(population, method, max_parents, score_function)
 
     adjacency_matrix = np.zeros((n_vars, n_vars), dtype=int)
 
