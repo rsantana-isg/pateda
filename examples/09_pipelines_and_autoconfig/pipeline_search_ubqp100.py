@@ -129,7 +129,8 @@ def main(seed=42, n_jobs=N_JOBS_DEFAULT, outdir="ubqp100_pipeline_search"):
     n = instance.n_vars
     fitness = functools.partial(ubqp_objective, instance=instance)
     problem = MetaProblem(fitness=fitness, n_vars=n, cardinality=np.full(n, 2),
-                          optimum=None, name="bqp100")          # optimum=None -> raw value
+                          optimum=None, name="bqp100",
+                          fitness_population=instance.evaluate_population)
     print(f"Instance: bqp100, n={n}, best-known objective={known_opt}")
     print(f"Inner budget per pipeline: {INNER_POP} x {INNER_GEN} = "
           f"{INNER_POP * INNER_GEN} evaluations (>= 10,000)")
@@ -165,6 +166,7 @@ def main(seed=42, n_jobs=N_JOBS_DEFAULT, outdir="ubqp100_pipeline_search"):
         n_eval_seeds=1,
         crossover_prob=0.8, mutation_prob=0.5,
         n_jobs=n_jobs, eval_timeout=EVAL_TIMEOUT,
+        straggler_factor=10.0,
         seed=seed,
     )
 

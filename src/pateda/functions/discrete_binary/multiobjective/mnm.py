@@ -94,22 +94,63 @@ class MNMModel:
             spins = P.astype(float)
         spins = sign * spins
 
-        if max_order is None:
-            active = np.ones(len(self.components), dtype=bool)
-        else:
-            active = self.orders <= max_order
-        ncomp = int(active.sum())
-
-        vals = np.full(P.shape[0], 0.0)
-        for c_idx in np.flatnonzero(active):
-            comp = self.components[c_idx]
-            beta = self.betas[c_idx]
-            if len(comp) == 0:
-                vals += beta
+        groups, ncomp = self._order_groups(max_order)
+        if ncomp == 0:
+            vals = np.zeros(P.shape[0], dtype=float)
+            return float(vals[0]) if single else vals
+        total = np.zeros(P.shape[0], dtype=float)
+        for order, idx, betas in groups:
+            if order == 0:
+                total += betas.sum()
+                continue
+            if order == 1:
+                total += spins[:, idx[:, 0]] @ betas
+                continue
+            # chunk the rows so intermediate gathers stay cache-friendly
+            step = max(1, int(4_000_000 // max(1, idx.shape[0] * order)))
+            if order == 2:
+                i0, i1 = idx[:, 0], idx[:, 1]
+                for r0 in range(0, P.shape[0], step):
+                    blk = spins[r0:r0 + step]
+                    total[r0:r0 + step] += (blk[:, i0] * blk[:, i1]) @ betas
+            elif order == 3:
+                i0, i1, i2 = idx[:, 0], idx[:, 1], idx[:, 2]
+                for r0 in range(0, P.shape[0], step):
+                    blk = spins[r0:r0 + step]
+                    total[r0:r0 + step] += (blk[:, i0] * blk[:, i1] * blk[:, i2]) @ betas
             else:
-                vals += beta * np.prod(spins[:, comp], axis=1)
-        vals = vals / ncomp
+                for r0 in range(0, P.shape[0], step):
+                    blk = spins[r0:r0 + step]
+                    total[r0:r0 + step] += np.prod(blk[:, idx], axis=2) @ betas
+        vals = total / ncomp
         return float(vals[0]) if single else vals
+
+    def evaluate_population(self, population: np.ndarray, max_order: Optional[int] = None,
+                            sign: int = 1) -> np.ndarray:
+        """Batch evaluation of a ``(m, n)`` population -> ``(m,)`` (alias of
+        :meth:`evaluate_raw`, which is vectorized over solutions and components)."""
+        return self.evaluate_raw(np.atleast_2d(population), max_order=max_order, sign=sign)
+
+    def _order_groups(self, max_order: Optional[int]):
+        """Components grouped by interaction order (cached): list of
+        ``(order, index matrix (n_comp_k, k), betas (n_comp_k,))`` for the orders
+        ``<= max_order`` and the number of active components."""
+        cache = self.__dict__.setdefault("_group_cache", {})
+        key = -1 if max_order is None else int(max_order)
+        if key not in cache:
+            groups, ncomp = [], 0
+            top = int(self.orders.max()) if len(self.orders) else 0
+            limit = top if max_order is None else min(int(max_order), top)
+            for k in range(0, limit + 1):
+                sel = np.flatnonzero(self.orders == k)
+                if sel.size == 0:
+                    continue
+                idx = (np.array([self.components[i] for i in sel], dtype=np.int64).reshape(sel.size, k)
+                       if k > 0 else np.zeros((sel.size, 0), dtype=np.int64))
+                groups.append((k, idx, self.betas[sel]))
+                ncomp += sel.size
+            cache[key] = (groups, ncomp)
+        return cache[key]
 
 
 class MNMInstance:
@@ -141,6 +182,10 @@ class MNMInstance:
         else:
             self.objective_signs = [int(s) for s in objective_signs]
         self.n_vars = model.n_vars
+
+    def evaluate_population(self, population: np.ndarray) -> np.ndarray:
+        """Batch evaluation: ``(m, n)`` population -> ``(m, n_objectives)``."""
+        return self.evaluate(np.atleast_2d(population))
 
     def evaluate(self, population: np.ndarray) -> np.ndarray:
         """Objective values for a 1-D individual or a 2-D population."""

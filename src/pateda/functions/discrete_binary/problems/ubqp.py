@@ -46,6 +46,7 @@ class UBQPInstance:
         # Each objective stores interactions as list of (i, j, weight) tuples
         self.objectives = [[] for _ in range(n_objectives)]
         self._c_data = None
+        self._csr_mats = None
 
     def add_interaction(self, obj_idx: int, i: int, j: int, weight: float):
         """
@@ -64,6 +65,7 @@ class UBQPInstance:
         """
         self.objectives[obj_idx].append((i, j, weight))
         self._c_data = None
+        self._csr_mats = None
 
     def _ensure_c_data(self):
         """Build and cache contiguous C arrays and CSR adjacency representation."""
@@ -110,6 +112,22 @@ class UBQPInstance:
 
         self._c_data = c_data
 
+    def _ensure_csr_mats(self):
+        """Build and cache sparse CSR weight matrices for vectorized batch evaluation."""
+        if self._csr_mats is not None:
+            return
+        from scipy.sparse import csr_matrix
+        mats = []
+        for interactions in self.objectives:
+            if interactions:
+                u = np.fromiter((e[0] - 1 for e in interactions), dtype=np.int64, count=len(interactions))
+                v = np.fromiter((e[1] - 1 for e in interactions), dtype=np.int64, count=len(interactions))
+                w = np.fromiter((e[2] for e in interactions), dtype=np.float64, count=len(interactions))
+                mats.append(csr_matrix((w, (u, v)), shape=(self.n_vars, self.n_vars)))
+            else:
+                mats.append(csr_matrix((self.n_vars, self.n_vars), dtype=np.float64))
+        self._csr_mats = mats
+
     def evaluate(self, solution: np.ndarray) -> np.ndarray:
         """
         Evaluate a solution or population on all objectives.
@@ -124,32 +142,32 @@ class UBQPInstance:
         np.ndarray
             Objective values (single value or vector for each solution)
         """
+        sol = np.asarray(solution)
+        if sol.ndim == 2:
+            # Sparse CSR matmul is exact (sum_{(i,j)} w_ij x_i x_j) and faster
+            # than both the pure-Python loop (~900x) and the edge-list OpenMP
+            # kernel (~3-4x on bqp250) without thread-barrier overhead.
+            self._ensure_csr_mats()
+            Xf = np.ascontiguousarray(sol, dtype=np.float64)
+            pop_size = Xf.shape[0]
+            results = np.empty((pop_size, self.n_objectives), dtype=np.float64)
+            for obj_idx, Q in enumerate(self._csr_mats):
+                results[:, obj_idx] = np.einsum("ij,ij->i", Xf @ Q, Xf)
+            return results
+
         if has_c_problems():
             self._ensure_c_data()
-            sol_arr = np.ascontiguousarray(solution, dtype=np.int64)
-            if sol_arr.ndim == 1:
-                results = np.zeros(self.n_objectives, dtype=np.float64)
-                for obj_idx in range(self.n_objectives):
-                    edge_i, edge_j, weights = self._c_data[obj_idx][:3]
-                    results[obj_idx] = c_problems.c_evaluate_ubqp_single(
-                        sol_arr, edge_i, edge_j, weights
-                    )
-                return results
-            else:
-                pop_size = sol_arr.shape[0]
-                results = np.zeros((pop_size, self.n_objectives), dtype=np.float64)
-                for obj_idx in range(self.n_objectives):
-                    edge_i, edge_j, weights = self._c_data[obj_idx][:3]
-                    c_problems.c_evaluate_ubqp_population(
-                        sol_arr, edge_i, edge_j, weights, results[:, obj_idx]
-                    )
-                return results
+            sol_arr = np.ascontiguousarray(sol, dtype=np.int64)
+            results = np.zeros(self.n_objectives, dtype=np.float64)
+            for obj_idx in range(self.n_objectives):
+                edge_i, edge_j, weights = self._c_data[obj_idx][:3]
+                results[obj_idx] = c_problems.c_evaluate_ubqp_single(
+                    sol_arr, edge_i, edge_j, weights
+                )
+            return results
 
-        # Reference Python fallback
-        if solution.ndim == 1:
-            return self._evaluate_single(solution)
-        else:
-            return np.array([self._evaluate_single(sol) for sol in solution])
+        # Reference Python fallback (single 1-D solution)
+        return self._evaluate_single(sol)
 
     evaluate_population = evaluate
 

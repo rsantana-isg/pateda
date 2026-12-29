@@ -18,6 +18,56 @@ All notable changes to `pateda` are documented here. The format follows
   releases.
 * Every warning message names the replacement.
 
+## [0.4.2] - unreleased (Phase 1b, Round A)
+
+### Added
+- `EDA.from_config(config)` and `pateda.config` (schema version 1, JSON or YAML): a
+  declarative description of a run, either a plug-and-play `algorithm` (any of the 140+
+  classes of `pateda.algorithms`) or an explicit `eda.components` pipeline; the problem is
+  selected by name (benchmark functions, `ubqp`, `ising`) or passed as a callable. Seeded runs are
+  bit-identical to the equivalent hand-built EDA (tested for UMDA, TreeEDA, EBNA, CUMDA,
+  GaussianUMDA and a component pipeline). Dotted class paths are restricted to `pateda.*`.
+- `pateda-bench` console script (`pateda.cli`): `pateda-bench SEED CONFIG [OUTPUT.json]`
+  (positional, seed first; re-runs skip existing outputs), `list`, `validate`, `example`.
+  Writes a self-describing JSON log. (IOH logging is not included.)
+- `pateda.benchmarks.population_sizing` / `scripts/population_sizing.py`: the GOMEA
+  "Pitfalls" sizing protocol (exponential scan, bisection in [0.5 n, 2 n], repeats, final runs,
+  corrected FEV, interdecile range), algorithm-agnostic through a `run_fn`; adapters for
+  pateda EDAs and configs.
+- `pateda.functions.discrete_binary.problems.p3_adapters`: readers for P3's
+  `IsingSpinGlass_pm_*` and `NearestNeighborNK_*` files, DIMACS reader/writer, and a deterministic
+  planted satisfiable 3-SAT generator (P3's scheme; not bit-identical to P3's C++ stream).
+- `SampleTemplateKMAP(vectorized=True)` (default), `MNMModel.evaluate_population`,
+  `MNMInstance.evaluate_population`, `MetaProblem.fitness_population`,
+  `PipelineMetaOptimizer(straggler_factor=...)`.
+- `_EvaluationTracker.evaluate_batch`; `accepts_rng` learners.
+
+### Changed
+- **`EDA.run` now uses a batch `evaluate_population`** of the objective when it has one.
+  The evaluation tracker installed around the objective used to hide it, so the batch hook was
+  never used inside `run`. Counting and hard budgets are unchanged (a batch that would cross
+  the budget falls back to per-individual calls).
+- **Tree learners (`LearnTreeModel`, `LearnTreeModelR`, `LearnIntFDA`) are reproducible**:
+  the random tie-breaking used the global numpy RNG, so `TreeEDA(random_seed=...)` gave
+  different runs. The `EDA` now passes its generator to learners that declare `accepts_rng`.
+  Seeded trajectories of these algorithms differ from earlier releases.
+- `SampleTemplateKMAP` and `compute_kmpc`: resampling is done for the whole population per
+  variable in numpy (`_sample_vectorized`, ~2–4 ms at n=64, N=500), and `_KMPCPartition`
+  precomputes log-tables, clique incidence lists, and 2-clique max-marginals (cutting
+  `compute_kmpc` at n=64, k=5 from ~160–260 ms to ~22 ms, and the whole
+  `SampleTemplateKMAP.sample` call to ~26 ms, well under the 0.3 s target). Conditionals come
+  from the model's factor graph, exact for factors of any order (the scalar loop mis-indexed
+  tables with more than one overlap variable); use `vectorized=False` for the former loop.
+- `UBQPInstance.evaluate` / `evaluate_population`: 2-D batch evaluation now uses cached
+  sparse CSR matrix multiplication (`einsum("ij,ij->i", X @ Q, X)`), ~0.34 ms per 200-ind
+  generation on `bqp250` (~10x faster than single C calls and ~1000x faster than the former
+  pure-Python loop). `pipeline_search_ubqp100.py` and `pipeline_search_ubqp250.py` wire
+  `fitness_population` and `straggler_factor=10.0`.
+- `MNMModel.evaluate_raw` is vectorized per interaction order (~0.08 ms per objective at
+  n=30, M=3, down from 28.7 ms); `examples/04_multi_objective/eda_multiobjective_instances.py`
+  runs in ~19 s (was > 15 min).
+- Pipeline workers pin `OMP/OPENBLAS/MKL_NUM_THREADS=1`.
+
 ## [0.4.1] - unreleased (Phase 1b, first tranche)
 
 ### Added

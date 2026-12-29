@@ -52,6 +52,41 @@ from pateda.pipelines.grammar import (
 # Module-level evaluation worker (picklable -> usable in worker processes)
 # ---------------------------------------------------------------------------
 
+class _BatchFitness:
+    """``fitness`` plus a vectorized ``evaluate_population`` so the inner EDA evaluates
+    each generation in one call (13x faster on UBQP bqp250 than one call per individual).
+    Picklable as long as both callables are."""
+
+    def __init__(self, fitness, fitness_population):
+        self.fitness = fitness
+        self.fitness_population = fitness_population
+
+    def __call__(self, x):
+        return self.fitness(x)
+
+    def evaluate_population(self, population):
+        out = np.asarray(self.fitness_population(np.asarray(population)), dtype=float)
+        return out if out.ndim == 1 else out.reshape(out.shape[0], -1)[:, 0]
+
+
+_PIN_THREAD_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                    "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+
+
+def _pin_worker_threads() -> None:
+    """Limit a worker process to one BLAS/OpenMP thread, so ``n_jobs`` concurrent
+    pipelines do not each spawn ``n_cpus`` threads (oversubscription).  The pateda OpenMP
+    kernels read ``OMP_NUM_THREADS`` on every call; already-initialized BLAS pools are
+    capped through ``threadpoolctl`` when it is installed."""
+    import os
+    for var in _PIN_THREAD_VARS:
+        os.environ[var] = "1"
+    try:                                           # optional
+        from threadpoolctl import threadpool_limits
+        threadpool_limits(limits=1)
+    except Exception:
+        pass
+
 def _evaluate_spec_worker(payload):
     """Build and run one pipeline; return ``(quality, runtime, feasible)``.
 
@@ -61,7 +96,10 @@ def _evaluate_spec_worker(payload):
     :func:`functools.partial` of one, not a lambda / local closure.
     """
     (spec, fitness, n_vars, cardinality, optimum,
-     inner_pop, inner_gen, n_seeds) = payload
+     inner_pop, inner_gen, n_seeds) = payload[:8]
+    fitness_population = payload[8] if len(payload) > 8 else None
+    if fitness_population is not None:
+        fitness = _BatchFitness(fitness, fitness_population)
     qualities, times = [], []
     try:
         for s in range(n_seeds):
@@ -82,10 +120,12 @@ def _evaluate_spec_worker(payload):
 
 def _worker_put(idx, payload, q):
     """Worker entry: evaluate one pipeline and put ``(idx, result)`` on ``q``."""
+    _pin_worker_threads()
     q.put((idx, _evaluate_spec_worker(payload)))
 
 
-def _parallel_evaluate(payloads, n_jobs, timeout):
+def _parallel_evaluate(payloads, n_jobs, timeout, straggler_factor=None,
+                       straggler_min_done=0.5, straggler_floor=1.0):
     """
     Evaluate many pipelines across up to ``n_jobs`` CPUs (one pipeline per CPU).
 
@@ -94,6 +134,13 @@ def _parallel_evaluate(payloads, n_jobs, timeout):
     reported as infeasible (it is too slow to be useful, and would otherwise
     keep a whole generation waiting on a single CPU).  This keeps all workers
     busy and prevents a slow / hanging pipeline from stalling the search.
+
+    ``straggler_factor`` (adaptive timeout): once at least ``straggler_min_done`` of the
+    batch has finished, a task still running after ``straggler_factor`` x the median
+    runtime of the finished feasible ones (and at least ``straggler_floor`` seconds) is
+    terminated and reported infeasible.  This bounds a generation by what the *typical*
+    pipeline needs, so one slow pipeline cannot hold the other CPUs for the whole
+    ``timeout`` (240-600 s observed).
 
     Returns a list of ``(quality, runtime, feasible)`` aligned with ``payloads``.
     """
@@ -125,14 +172,20 @@ def _parallel_evaluate(payloads, n_jobs, timeout):
                     proc.join(0.1)
         except _queue.Empty:
             pass
-        # Terminate tasks that overran the per-task timeout.
-        if timeout:
-            now = time.time()
+        # Terminate tasks that overran the per-task timeout (fixed and/or adaptive).
+        now = time.time()
+        limit_adapt = None
+        if straggler_factor and len(results) >= max(1, int(straggler_min_done * n)):
+            done = [r[1] for r in results.values() if r[2] and np.isfinite(r[1])]
+            if done:
+                limit_adapt = max(float(straggler_floor), float(straggler_factor) * float(np.median(done)))
+        if timeout or limit_adapt is not None:
             for idx, (proc, start) in list(running.items()):
-                if now - start > timeout and idx not in results:
+                limit = min([x for x in (timeout, limit_adapt) if x])
+                if now - start > limit and idx not in results:
                     proc.terminate()
                     proc.join(0.5)
-                    results[idx] = (float("-inf"), float(timeout), False)
+                    results[idx] = (float("-inf"), float(limit), False)
                     running.pop(idx, None)
     return [results[i] for i in range(n)]
 
@@ -149,6 +202,9 @@ class MetaProblem:
     cardinality: np.ndarray
     optimum: Optional[float] = None            # for quality normalization to [0,1]
     name: str = "problem"
+    # Optional vectorized objective (m, n) -> (m,) / (m, k): the inner EDAs then evaluate
+    # a whole generation per call instead of one individual per call.
+    fitness_population: Optional[Callable[[np.ndarray], np.ndarray]] = None
 
 
 # ---------------------------------------------------------------------------
@@ -212,6 +268,7 @@ class PipelineMetaOptimizer:
         n_jobs: int = 1,
         eval_timeout: Optional[float] = 30.0,
         seed: Optional[int] = None,
+        straggler_factor: Optional[float] = None,
     ):
         """
         Args:
@@ -232,6 +289,10 @@ class PipelineMetaOptimizer:
                 slow / hanging pipeline never stalls a whole generation on one
                 CPU.  ``None`` disables the cap.
             seed: Random seed for the meta search.
+            straggler_factor: Adaptive timeout for ``n_jobs > 1``: terminate a pipeline
+                that runs longer than this multiple of the median runtime of the
+                already finished ones of the same batch (see ``_parallel_evaluate``).
+                ``None`` (default) keeps only the fixed ``eval_timeout``.
         """
         self.problem = problem
         self.inner_pop = inner_pop
@@ -244,6 +305,7 @@ class PipelineMetaOptimizer:
         self.mutation_prob = mutation_prob
         self.n_jobs = max(1, int(n_jobs))
         self.eval_timeout = eval_timeout
+        self.straggler_factor = straggler_factor
         self.rng = np.random.default_rng(seed)
         self._cache: Dict[Tuple, Tuple[float, float, bool]] = {}
         self._all: Dict[Tuple, PipelineIndividual] = {}   # every distinct pipeline
@@ -305,7 +367,7 @@ class PipelineMetaOptimizer:
     def _payload(self, spec: PipelineSpec):
         p = self.problem
         return (spec, p.fitness, p.n_vars, p.cardinality, p.optimum,
-                self.inner_pop, self.inner_gen, self.n_eval_seeds)
+                self.inner_pop, self.inner_gen, self.n_eval_seeds, p.fitness_population)
 
     def _evaluate(self, ind: PipelineIndividual) -> None:
         """Evaluate a single pipeline (sequential; used for tests / n_jobs=1)."""
@@ -327,7 +389,8 @@ class PipelineMetaOptimizer:
         payloads = [self._payload(ind.spec) for ind in todo]
 
         if self.n_jobs > 1 and len(todo) > 1:
-            results = _parallel_evaluate(payloads, self.n_jobs, self.eval_timeout)
+            results = _parallel_evaluate(payloads, self.n_jobs, self.eval_timeout,
+                                         straggler_factor=self.straggler_factor)
         else:
             results = [_evaluate_spec_worker(pl) for pl in payloads]
 
