@@ -16,10 +16,11 @@ from .p9 import P9
 from .p10 import P10
 from .p11 import P11, P11a, P11b, P11c
 from .p12 import P12
-from .p13 import P13
+from .p13 import P13, P13P7
 from .p14 import P14
 from .p15 import P15
 from .problems import PROBLEM_NAMES, Problem, make_problem
+from .router import PLANS, POMRouter, classify_signature
 from .store import BudgetExhausted, EvalStore, Ledger
 
 __all__ = [
@@ -47,8 +48,12 @@ __all__ = [
     "P11c",
     "P12",
     "P13",
+    "P13P7",
     "P14",
     "P15",
+    "POMRouter",
+    "PLANS",
+    "classify_signature",
     "PROBLEM_NAMES",
     "Problem",
     "make_problem",

@@ -550,3 +550,113 @@ class M10(M8):
     """M8 with the weighted vote of the five MPCs (weights: model accuracy) instead of the best
     model's MPC."""
     MPC = "vote"
+
+
+class M11(MKBase):
+    """M11: exact-block enumeration over the learned Markov-k windows, with structure remakes
+    from an **unbiased** random archive.
+
+    * Structure: the first ``rand_mult * n`` evaluations after the antipodal start are random
+      points (capped at a quarter of the budget); every sequence remake (MI between variables,
+      fitness MI for the first variable) uses only these rows, not the biased fitness-weighted
+      archive -- the selection-bias fix of the Q-series (docs/POM_model_heavy_sketches.md, 4.2).
+      Marginals still use the weighted archive.
+    * Exploitation: every ``ENUM_EVERY``-th step the sequence of the most accurate model (Markov
+      order ``k``, at least 1) is tiled by windows of ``k + 1`` consecutive variables (two tilings,
+      the second shifted by half a window), and the next window that still has unevaluated cells
+      is enumerated: all ``2^(k+1) - 1`` other settings of its variables in the incumbent's
+      context (P7's subcube enumeration, applied to model windows instead of connected
+      components of mined edges).
+    """
+
+    MPC, CHOICE, UPD = "best", "imp", "full"
+    ENUM_EVERY = 3
+
+    def start(self) -> None:
+        self.u_idx: List[int] = []
+        self.step_n = 0
+        self.win_idx = 0
+        self.win_tiling = 0
+        self.windows_done = 0
+        self.block_evals = 0
+        super().start()
+        st, n = self.store, self.n
+        cap_u = int(min(float(self.cfg.rand_mult) * n, 0.25 * st.cap))
+        cap_u = min(cap_u, max(0, (1 << min(n, 30)) - st.m))
+        fails = 0
+        while len(self.u_idx) < cap_u and st.remaining > 1 and not st.reached and fails < 2000:
+            x = self.random_point()
+            if st.contains(x):
+                fails += 1
+                continue
+            fails = 0
+            self.u_idx.append(st.m)
+            st.evaluate(x, op="rand", tags="S")
+
+    # -- unbiased structure remakes ----------------------------------------------------
+    def remake_structure(self, X, w, F) -> None:
+        st, rng = self.store, self.rng
+        idx = np.asarray(self.u_idx, dtype=int)
+        if len(idx) < self.min_struct_rows():
+            return super().remake_structure(X, w, F)
+        Xu, Fu = st.X[idx].astype(int), st.F[idx]
+        mi = pair_mi(Xu, np.ones(len(idx)))
+        fmi = fitness_mi(Xu, Fu)
+        self.seqs = build_sequences(mi, fmi, self.cfg.mk_kmax, rng, self.TOP)
+        self.ready = True
+        self.cnt["remakes"] += 1
+
+    # -- exact block enumeration ---------------------------------------------------------
+    def windows(self) -> List[List[int]]:
+        """Tiling of the best model's sequence by windows of ``k + 1`` variables."""
+        mem = self.cur
+        k = max(1, mem.k)
+        L = k + 1
+        seq = list(mem.seq)
+        off = (L // 2) if self.win_tiling % 2 else 0
+        return [sorted(seq[a:a + L]) for a in range(off, len(seq) - L + 1, L)]
+
+    def enumerate_window_step(self) -> bool:
+        """Enumerate the next window with unevaluated cells in the incumbent's context.
+        Returns False when both tilings are exhausted in this context."""
+        st = self.store
+        inc = st.incumbent
+        for _ in range(2):                                   # at most both tilings
+            wins = self.windows()
+            nw = len(wins)
+            for off in range(nw):
+                j = (self.win_idx + off) % nw
+                block = wins[j]
+                cells = []
+                for code in range(1 << len(block)):
+                    y = inc.copy()
+                    for b, v in enumerate(block):
+                        y[v] = (code >> b) & 1
+                    if not st.contains(y):
+                        cells.append(y)
+                if not cells:
+                    continue
+                self.win_idx = j + 1
+                for y in cells:
+                    if st.remaining < 1 or st.reached:
+                        break
+                    st.evaluate(y, op="mk_block", tags="S")
+                    self.block_evals += 1
+                self.windows_done += 1
+                return True
+            self.win_tiling += 1
+            self.win_idx = 0
+        return False
+
+    def step(self) -> None:
+        self.step_n += 1
+        if (self.cur is not None and self.step_n % self.ENUM_EVERY == 0
+                and self.enumerate_window_step()):
+            return
+        super().step()
+
+    def extra(self) -> Dict:
+        out = super().extra()
+        out.update({"windows_done": self.windows_done, "block_evals": self.block_evals,
+                    "n_unbiased": len(self.u_idx)})
+        return out

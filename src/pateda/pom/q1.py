@@ -93,6 +93,104 @@ def omp_pairs(
     return sel
 
 
+def fit_pair_model(
+    X: np.ndarray, f: np.ndarray, pairs: List[Tuple[int, int]], ridge: float = 1e-3,
+) -> Tuple[Dict[Tuple[int, int], float], np.ndarray, float]:
+    """Ridge fit of ``f ~ w0 + sum_i w_i s_i + sum_(u,v) w_uv s_u s_v`` (``s = 2x - 1``) on the
+    given pairs; returns ``(couplings, singles, intercept)`` in the units of ``f``."""
+    m, n = X.shape
+    S = 2.0 * np.asarray(X, dtype=float) - 1.0
+    f_std = float(f.std()) + 1e-12
+    f_mean = float(f.mean())
+    cols = [np.ones((m, 1)), S] + ([np.stack([S[:, u] * S[:, v] for u, v in pairs], axis=1)] if pairs else [])
+    A = np.concatenate(cols, axis=1)
+    w = np.linalg.solve(A.T @ A + ridge * np.eye(A.shape[1]), A.T @ ((f - f_mean) / f_std)) * f_std
+    return ({p: float(c) for p, c in zip(pairs, w[n + 1:])}, w[1:n + 1], float(w[0] + f_mean))
+
+
+def holdout_rank_score(X: np.ndarray, f: np.ndarray, pairs: List[Tuple[int, int]],
+                       folds: np.ndarray, ridge: float = 1e-3) -> float:
+    """Mean Spearman rank correlation between the pair model's prediction and ``f`` on held-out
+    folds (the model is refitted on the other folds)."""
+    from pateda.inference.model_quality import rank_correlation
+    S = 2.0 * np.asarray(X, dtype=float) - 1.0
+    cols = [S] + ([np.stack([S[:, u] * S[:, v] for u, v in pairs], axis=1)] if pairs else [])
+    A = np.concatenate([np.ones((len(f), 1))] + cols, axis=1)
+    scores = []
+    for k in np.unique(folds):
+        te = folds == k
+        tr = ~te
+        if tr.sum() < 2 or te.sum() < 5 or np.ptp(f[te]) == 0:
+            continue
+        ft = (f[tr] - f[tr].mean()) / (float(f[tr].std()) + 1e-12)
+        w = np.linalg.solve(A[tr].T @ A[tr] + ridge * np.eye(A.shape[1]), A[tr].T @ ft)
+        r = rank_correlation(A[te] @ w, f[te], method="spearman", maximize=True)
+        if not np.isnan(r):
+            scores.append(float(r))
+    return float(np.mean(scores)) if scores else 0.0
+
+
+def holdout_select_pairs(
+    X: np.ndarray, f: np.ndarray, rng: Optional[np.random.Generator] = None, n_folds: int = 3, n_cand: int = 4,
+    min_gain: float = 2e-3, kmax: Optional[int] = None,
+    allowed: Optional[np.ndarray] = None, start: Optional[List[Tuple[int, int]]] = None,
+) -> Tuple[List[Tuple[int, int]], List[float]]:
+    """Forward selection of pair interactions accepted by **hold-out rank correlation** (Q7).
+
+    At each step the ``n_cand`` unselected pairs with the largest residual order-2 Walsh
+    coefficient (the OMP score, fitted on the current edge set) are candidates; each is added to
+    the ridge model and scored by :func:`holdout_rank_score` (``n_folds``-fold, folds drawn from
+    an unbiased archive; ``rng=None`` uses the deterministic folds ``index % n_folds``); the best is accepted only if it raises the hold-out score by at least
+    ``min_gain``, otherwise selection stops.  No fixed significance threshold is involved.
+    ``allowed`` (n x n bool) restricts the candidate pairs; ``start`` seeds the edge set.
+    Returns ``(selected_pairs, hold-out score after each acceptance)``."""
+    m, n = X.shape
+    S = 2.0 * np.asarray(X, dtype=float) - 1.0
+    iu, ju = np.triu_indices(n, 1)
+    ok = np.ones(len(iu), dtype=bool) if allowed is None else np.asarray(allowed)[iu, ju].astype(bool)
+    fc = (f - f.mean()) / (f.std() + 1e-12)
+    folds = (np.arange(m) if rng is None else rng.permutation(m)) % max(2, n_folds)
+    sel: List[Tuple[int, int]] = []
+    chosen = np.zeros(len(iu), dtype=bool)
+    pos = {(int(u), int(v)): t for t, (u, v) in enumerate(zip(iu, ju))}
+    for u, v in (start or []):
+        u, v = int(u), int(v)
+        if u == v:
+            continue
+        p = (u, v) if u < v else (v, u)
+        t = pos[p]
+        if not chosen[t]:
+            chosen[t] = True
+            sel.append(p)
+    cur = holdout_rank_score(X, f, sel, folds)
+    history: List[float] = []
+    kmax = 3 * n if kmax is None else kmax
+    while len(sel) < kmax:
+        cols = [np.ones((m, 1)), S] + ([np.stack([S[:, u] * S[:, v] for u, v in sel], axis=1)] if sel else [])
+        A = np.concatenate(cols, axis=1)
+        w = np.linalg.solve(A.T @ A + 1e-3 * np.eye(A.shape[1]), A.T @ fc)
+        r = fc - A @ w
+        r = r / (r.std() + 1e-12)
+        Z = np.abs((S * r[:, None]).T @ S)[iu, ju] / np.sqrt(m)
+        Z[chosen | ~ok] = 0.0
+        cand = np.argsort(-Z)[:n_cand]
+        cand = [int(t) for t in cand if Z[t] > 0]
+        if not cand:
+            break
+        best_t, best_s = None, cur
+        for t in cand:
+            sc = holdout_rank_score(X, f, sel + [(int(iu[t]), int(ju[t]))], folds)
+            if sc > best_s:
+                best_t, best_s = t, sc
+        if best_t is None or best_s < cur + min_gain:
+            break
+        chosen[best_t] = True
+        sel.append((int(iu[best_t]), int(ju[best_t])))
+        cur = best_s
+        history.append(cur)
+    return sel, history
+
+
 def solve_surrogate(
     n: int,
     singles: np.ndarray,
@@ -451,7 +549,7 @@ class Q5(P7):
             if len(self.rand_idx) < 8 * n:
                 continue
             idx = np.asarray(self.rand_idx)
-            sel, couplings, singles, w0 = omp_model(st.X[idx].astype(int), st.F[idx], adaptive=True)
+            sel, couplings, singles, w0 = self._select_edges(st.X[idx].astype(int), st.F[idx])
             self.refits += 1
             cur = set(sel)
             self.soft = sorted(cur)
@@ -470,6 +568,11 @@ class Q5(P7):
             comp = 1 - cand
             if not st.contains(comp) and st.remaining > 0:
                 st.evaluate(comp, op="surrogate", tags="M", pred=self.surrogate_w0)
+
+    def _select_edges(self, X: np.ndarray, F: np.ndarray):
+        """Edge selection on the unbiased archive (Q5: OMP with the Bonferroni threshold);
+        returns ``(pairs, couplings, singles, intercept)``.  Overridden by Q7."""
+        return omp_model(X, F, adaptive=True)
 
     def _graph_edges(self) -> List[Tuple[int, int]]:
         mined = {(i, j) for i, j, _ in self.store.edges()}
@@ -515,4 +618,147 @@ class Q5(P7):
     def extra(self) -> Dict:
         d = P7.extra(self)
         d.update({"soft_edges": len(self.soft), "n_random": len(self.rand_idx), "refits": self.refits})
+        return d
+
+
+class Q7(Q5):
+    """Q7 (hold-out rank-correlation edge acceptance): Q5 with the fixed 3.7-sigma OMP threshold
+    replaced by :func:`holdout_select_pairs`.
+
+    A candidate pair (the best residual Walsh-2 scores) enters the model only if the Spearman
+    rank correlation between the ridge model's prediction and the fitness on **held-out folds of
+    the unbiased random archive** rises by at least ``cfg.holdout_gain`` (tag ``HG``).  The
+    threshold is therefore data-scaled instead of a Bonferroni constant: ``HG`` trades precision
+    for recall (measured offline at 16n random points: ``HG=0`` NK3 recall 0.37-0.39 / precision
+    0.8 against Q5's 0.21 / 0.98; trap5 recall 0.30 / precision 0.65 against 0.21 / 0.82).
+    Folds are ``index % 3`` so the selected set is stable between archive refits (Q5's stopping
+    rule)."""
+
+    N_FOLDS = 3
+    N_CAND = 4
+
+    def _select_edges(self, X: np.ndarray, F: np.ndarray):
+        sel, hist = holdout_select_pairs(X, F, None, n_folds=self.N_FOLDS, n_cand=self.N_CAND,
+                                         min_gain=float(self.cfg.holdout_gain))
+        couplings, singles, w0 = fit_pair_model(X, F, sel)
+        self.holdout_history = hist
+        return sel, couplings, singles, w0
+
+    def extra(self) -> Dict:
+        d = super().extra()
+        h = getattr(self, "holdout_history", [])
+        d.update({"holdout_score": (h[-1] if h else None), "holdout_accepted": len(h)})
+        return d
+
+
+def omp_residual_pairs(
+    X: np.ndarray, f: np.ndarray, blocks: List[List[int]], thr: float = 4.5,
+    kmax: Optional[int] = None, ridge: float = 1e-3,
+) -> List[Tuple[int, int]]:
+    """Inter-block pairs from the residual of the block-additive model (Q5b).
+
+    The model is ``1 + s_i + (one-hot states of every block of >= 2 variables)``, fitted by ridge
+    on the archive ``X``; pairs ``(u, v)`` of *different* blocks are then selected by greedy OMP on
+    the residual (the selected products enter the regressors, as in :func:`omp_model`) while
+    their standardised order-2 Walsh coefficient stays above ``thr``."""
+    m, n = X.shape
+    S = 2.0 * np.asarray(X, dtype=float) - 1.0
+    fc = (f - f.mean()) / (f.std() + 1e-12)
+    cols = [np.ones((m, 1)), S]
+    block_of = np.full(n, -1)
+    for b, blk in enumerate(blocks):
+        block_of[list(blk)] = b
+        if len(blk) >= 2:
+            code = (np.asarray(X)[:, blk].astype(int) * (1 << np.arange(len(blk)))).sum(axis=1)
+            oh = np.zeros((m, 1 << len(blk)))
+            oh[np.arange(m), code] = 1.0
+            cols.append(oh[:, 1:])
+    base = np.concatenate(cols, axis=1)
+    iu, ju = np.triu_indices(n, 1)
+    if len(iu) == 0:
+        return []
+    ok = (block_of[iu] != block_of[ju]) | (block_of[iu] < 0)
+    chosen = np.zeros(len(iu), dtype=bool)
+    sel: List[Tuple[int, int]] = []
+    prods: List[np.ndarray] = []
+    kmax = n if kmax is None else kmax
+    while len(sel) < kmax:
+        A = np.concatenate([base] + ([np.stack(prods, axis=1)] if prods else []), axis=1)
+        w = np.linalg.solve(A.T @ A + ridge * np.eye(A.shape[1]), A.T @ fc)
+        r = fc - A @ w
+        r = r / (r.std() + 1e-12)
+        Z = np.abs((S * r[:, None]).T @ S)[iu, ju] / np.sqrt(m)
+        Z[chosen | ~ok] = -np.inf
+        t = int(np.argmax(Z))
+        if not ok[t] or chosen[t] or Z[t] < thr:
+            break
+        chosen[t] = True
+        u, v = int(iu[t]), int(ju[t])
+        sel.append((u, v))
+        prods.append(S[:, u] * S[:, v])
+    return sel
+
+
+class Q5b(Q5):
+    """Q5b (iterated Q5): after the blocks found by the first OMP pass are enumerated, a second
+    OMP pass on the **residual of the solved blocks** looks for couplings *between* blocks
+    (Ising / NK, where blocks overlap).
+
+    The pass runs once every block of the current graph is fully enumerated in the incumbent's
+    context, at least ``PASS_GAP * n`` evaluations after the previous pass, up to ``MAX_PASSES``
+    times.  It uses the whole archive (biased towards good blocks, hence the stricter threshold
+    ``PASS_THR``), adds the new inter-block edges to the soft graph, rebuilds the blocks and
+    refits the surrogate Hamiltonian on the unbiased random archive with all edges."""
+
+    PASS_GAP = 4.0
+    MAX_PASSES = 2
+    PASS_THR = 4.5
+
+    def start(self) -> None:
+        self.passes = 0
+        self.pass_edges: List[Tuple[int, int]] = []
+        self._last_pass_m = self.store.m
+        super().start()
+        self._last_pass_m = self.store.m
+
+    def _blocks_exhausted(self) -> bool:
+        inc = self.store.incumbent
+        if not self.block_queue:
+            return False
+        return all(not self._block_cells(b, inc) for b in self.block_queue if len(b) >= 2)
+
+    def _second_pass(self) -> None:
+        st, n = self.store, self.n
+        X, F = st.X[: st.m].astype(int), st.F[: st.m]
+        known = set(self._graph_edges())
+        new = [e for e in omp_residual_pairs(X, F, self.block_queue, thr=self.PASS_THR) if e not in known]
+        self.passes += 1
+        self._last_pass_m = st.m
+        if not new:
+            return
+        self.pass_edges.extend(new)
+        self.soft = sorted(set(self.soft) | set(new))
+        idx = np.asarray(self.rand_idx)
+        if len(idx):
+            self.surrogate_couplings, self.surrogate_singles, self.surrogate_w0 = fit_pair_model(
+                st.X[idx].astype(int), st.F[idx], list(self._graph_edges()))
+        self._edge_key = None            # rebuild the blocks from the enlarged graph
+        self.block_queue = []
+        self._model = None
+        self._kmpc_cache = {}
+
+    def step(self) -> None:
+        super().step()
+        st, n = self.store, self.n
+        if (self.passes < self.MAX_PASSES and st.remaining > 2 * n and not st.reached
+                and st.m - self._last_pass_m >= self.PASS_GAP * n and self._blocks_exhausted()):
+            self._second_pass()
+
+    def extra(self) -> Dict:
+        d = super().extra()
+        true = self.problem.true_edges
+        uniq_pass = set(self.pass_edges)
+        d.update({"passes": self.passes, "pass_edges": len(self.pass_edges),
+                  "pass_edge_precision": (len(uniq_pass & true) / len(uniq_pass))
+                  if uniq_pass and true else None})
         return d

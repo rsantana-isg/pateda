@@ -19,7 +19,7 @@ Cost O(n log n) in both modes (about 3-4.5 n at n=100 on PBO f2/f11/f12/f16/f17)
 refuted, agent degrades to random single flips): neutrality (f13), epistasis (f14) and plateau ruggedness (f15),
 where a flip of the frontier is invisible or maps to an unrelated block state.
 """
-from typing import Dict, Generator, List
+from typing import Dict, Generator, List, Optional
 import numpy as np
 
 from .optimizer import POMOptimizer
@@ -31,9 +31,6 @@ class P13(POMOptimizer):
 
     def start(self) -> None:
         st = self.store
-        self.x0 = self.random_point()
-        self.base = self.x0.copy()
-        self.fbase = st.evaluate(self.x0, op="seed", tags="S")
         self.U: List[int] = list(range(self.n))
         self.frontier_evals = 0
         self.frontier_advances = 0
@@ -41,6 +38,9 @@ class P13(POMOptimizer):
         self.hypothesis_ok = True
         self.mode = self.START_MODE
         self.mode_switches = 0
+        self.x0 = self.random_point()
+        self.base = self.x0.copy()
+        self.fbase = st.evaluate(self.x0, op="seed", tags="S")
         self._gen = self._run()
 
     def _eq(self, a: float, b: float) -> bool:
@@ -206,3 +206,114 @@ class P13(POMOptimizer):
             "mode_switches": self.mode_switches,
             "hypothesis_ok": self.hypothesis_ok,
         }
+
+
+class P13P7(P13):
+    """P13 + P7: frontier agent that completes the frontier *block* when the single-variable
+    hypothesis is refuted (LeadingOnes composed with a W-model epistasis layer, PBO f14).
+
+    With an epistasis layer of block size ``k`` every aligned window of ``k`` variables is mapped
+    through a bijection before the prefix is counted, so flipping the frontier variable does not
+    advance the prefix (P13 alone solves 0/5 on f14).  When P13's sign mode is refuted this
+    sketch switches to block mode: the incumbent's value ``f`` gives the frontier window
+    ``B = f // k`` (the value counts leading ones of the transformed string), and P7's subcube
+    helper enumerates the unseen ``2^k - 1`` settings of that window in the incumbent's context;
+    the best setting becomes the new base and the next window is treated the same way.  Cost
+    <= ``(2^k - 1)`` evaluations per window, i.e. about ``3.75 n`` for ``k = 4``.
+
+    **Layout-prior tier** (docs/POM_sketch_function_mapping.md, 2.3): the windows are aligned
+    index blocks, as in P15.  Block mode needs the value scale to count prefix blocks; if a
+    window cannot be completed to ``k (w + 1)`` the hypothesis is flagged refuted and the
+    equality mode of P13 takes over.
+    """
+
+    BLOCK_K = 4
+
+    def start(self) -> None:
+        mbs = int(self.cfg.max_block_size)             # tag key MBS: the epistasis block size k
+        self.k = mbs if mbs >= 2 else self.BLOCK_K
+        self.block_mode_entered = False
+        self.windows_completed = 0
+        self.block_evals = 0
+        self.block_ok: Optional[bool] = None
+        super().start()
+
+    # P7's subcube helper, reused verbatim (it only needs ``self.store``)
+    def _block_cells(self, block, inc):
+        from .p7 import P7
+        return P7._block_cells(self, block, inc)
+
+    def _run_blocks(self) -> Generator[None, None, None]:
+        st, n, k = self.store, self.n, self.k
+        self.block_mode_entered = True
+        if st.m > 0 and st.best_f > self.fbase and not self._eq(st.best_f, self.fbase):
+            self.base, self.fbase = st.incumbent.copy(), float(st.best_f)
+        n_win = (n + k - 1) // k
+        if not np.isfinite(self.fbase) or self.fbase < -1e-9:
+            self.block_ok = False
+            return
+        w = int(self.fbase // k)                       # frontier window of the incumbent's value
+        if w < 0 or w >= n_win:
+            self.block_ok = False
+            return
+        while w < n_win:
+            end = min((w + 1) * k, n)
+            block = list(range(w * k, end))
+            target = end
+            if self.fbase >= target - 1e-9:            # window already complete in this context
+                self.windows_completed += 1
+                w += 1
+                continue
+            # Check any already-evaluated cells of this block for free so cached winners are never skipped
+            base_snap = self.base.copy()
+            bk = len(block)
+            for cfg_int in range(1 << bk):
+                y = base_snap.copy()
+                for bit_pos in range(bk):
+                    y[block[bit_pos]] = (cfg_int >> bit_pos) & 1
+                if st.contains(y):
+                    f_cached = float(st.get(y))
+                    if f_cached > self.fbase and not self._eq(f_cached, self.fbase):
+                        self.base, self.fbase = y.copy(), f_cached
+            if self.fbase >= target - 1e-9:
+                self.windows_completed += 1
+                w += 1
+                self.frontier_advances += 1
+                continue
+            for y in self._block_cells(block, base_snap):
+                if st.remaining < 1:
+                    return
+                known = st.contains(y)
+                f = st.evaluate(y, op="block_enum", tags="S")
+                if not known:
+                    self.block_evals += 1
+                    self.frontier_evals += 1
+                yield
+                if f > self.fbase and not self._eq(f, self.fbase):
+                    self.base, self.fbase = y.copy(), f
+                    if self.fbase >= target - 1e-9:
+                        break
+            if self.fbase >= target - 1e-9:
+                self.windows_completed += 1
+                w += 1
+                self.frontier_advances += 1
+            else:
+                self.block_ok = False                  # the window cannot be completed: refuted
+                return
+        self.block_ok = True
+
+    def _run(self) -> Generator[None, None, None]:
+        yield from self._run_sign()
+        self.mode, self.mode_switches = "block", self.mode_switches + 1
+        yield from self._run_blocks()
+        if self.block_ok:                              # solved (or nothing left to do)
+            self.hypothesis_ok = False                 # hand the rest of the budget to the fallback walk
+            return
+        self.mode, self.mode_switches = "eq", self.mode_switches + 1
+        yield from self._run_eq()
+
+    def extra(self) -> Dict:
+        d = super().extra()
+        d.update({"block_mode_entered": self.block_mode_entered, "windows_completed": self.windows_completed,
+                  "block_evals": self.block_evals, "block_ok": self.block_ok, "block_k": self.k})
+        return d

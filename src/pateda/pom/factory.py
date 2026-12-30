@@ -15,13 +15,14 @@ from .p9 import P9
 from .p10 import P10
 from .p11 import P11, P11a, P11b, P11c
 from .p12 import P12
-from .p13 import P13
+from .p13 import P13, P13P7
 from .p14 import P14
 from .p15 import P15
-from .q1 import Q1, Q2, Q3, Q4, Q5
+from .q1 import Q1, Q2, Q3, Q4, Q5, Q5b, Q7
 from .r1 import R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11
-from .mk import M1, M2, M3, M4, M5, M6, M7, M8, M9, M10
+from .mk import M1, M2, M3, M4, M5, M6, M7, M8, M9, M10, M11
 from .blocks import BXMixin
+from .router import POMRouter
 from .problems import Problem
 
 _BX_CLASSES = {}
@@ -45,6 +46,7 @@ REGISTRY = {
     "p11c": P11c,
     "p12": P12,
     "p13": P13,
+    "p13p7": P13P7,
     "p14": P14,
     "p15": P15,
     "q1": Q1,
@@ -52,6 +54,8 @@ REGISTRY = {
     "q3": Q3,
     "q4": Q4,
     "q5": Q5,
+    "q5b": Q5b,
+    "q7": Q7,
     "r1": R1,
     "r2": R2,
     "r3": R3,
@@ -73,6 +77,8 @@ REGISTRY = {
     "m8": M8,
     "m9": M9,
     "m10": M10,
+    "m11": M11,
+    "router": POMRouter,
 }
 
 

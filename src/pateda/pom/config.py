@@ -3,6 +3,7 @@
 ``format_tag(cfg)`` -> ``pom-ALG.p1-SD.star-BASE.init-...``; ``parse_tag`` is its inverse
 (``parse_tag(format_tag(cfg)) == cfg``).  Controls only print ``ALG``.
 """
+import math
 import re
 from dataclasses import dataclass
 
@@ -44,11 +45,14 @@ class POMConfig:
     n_pool: int = 48         # R2/R3: candidate pool screened per evaluation     (NP)
     mk_kmax: int = 4         # M*: models of Markov order 0..mk_kmax              (KM)
     struct_every: int = 4    # M*: marginal refreshes between structure remakes   (SE)
+    holdout_gain: float = 0.002  # Q7: minimum hold-out rank-correlation gain to accept an edge     (HG)
+    route_share: float = 0.6   # router: share of the remaining budget given to the first specialist  (RS)
+    route_min_mult: float = 4.0  # router: minimum budget (multiples of n) to spend on detection       (RMM)
     bx: int = 0              # 1 -> block engine (complement moves), 2 -> block engine (archive/enumerated group settings)   (BX)
     bx_share: float = 0.5    # fraction of the evaluations given to the block engine    (BXS)
 
     def __post_init__(self):
-        for fld, ok in (("alg", ("p1", "c0", "c1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p11a", "p11b", "p11c", "p12", "p13", "p14", "p15", "q1", "q2", "q3", "q4", "q5", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10")),
+        for fld, ok in (("alg", ("p1", "c0", "c1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p11a", "p11b", "p11c", "p12", "p13", "p14", "p15", "q1", "q2", "q3", "q4", "q5", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "router", "p13p7", "q5b", "q7", "m11")),
                         ("seed_kind", ("star", "path", "both")), ("model_kind", ("kt", "sp")),
                         ("base", ("init", "inc", "top")), ("pair", ("rand", "sens", "syn", "loc")),
                         ("weight", ("prop", "boltz", "uniform", "trunc")),
@@ -60,8 +64,8 @@ class POMConfig:
                 raise ValueError(f"{fld}={getattr(self, fld)!r} not in {ok}")
         if not re.fullmatch(r"\d+x\d+x\d+", self.ratio) or sum(self.ratio_tuple) == 0:
             raise ValueError(f"bad ratio {self.ratio!r} (want e.g. 6x2x1)")
-        if self.max_parents < 1 or self.maxctx < 1 or self.k_part < 1 or self.audit_freq < 1 or self.max_block_size < 1 or self.init_radius < 1 or self.refresh < 1 or self.committee < 1 or self.n_pool < 1 or self.ktree_k < 0 or self.mk_kmax < 0 or self.struct_every < 1 or self.bx not in (0, 1, 2) or not 0.0 <= self.bx_share <= 1.0:
-            raise ValueError("max_parents, maxctx, k_part, audit_freq, max_block_size and init_radius must be >= 1")
+        if self.max_parents < 1 or self.maxctx < 1 or self.k_part < 1 or self.audit_freq < 1 or self.max_block_size < 1 or self.init_radius < 1 or self.refresh < 1 or self.committee < 1 or self.n_pool < 1 or self.ktree_k < 0 or self.mk_kmax < 0 or self.struct_every < 1 or self.bx not in (0, 1, 2) or not (math.isfinite(self.bx_share) and 0.0 <= self.bx_share <= 1.0) or not (math.isfinite(self.holdout_gain) and 0.0 <= self.holdout_gain < 1.0) or not (math.isfinite(self.route_share) and 0.0 < self.route_share <= 1.0) or not (math.isfinite(self.route_min_mult) and self.route_min_mult >= 0.0):
+            raise ValueError("invalid POMConfig parameter range")
 
     @property
     def ratio_tuple(self):
@@ -82,7 +86,8 @@ _KEYS = {"ALG": ("alg", str), "SD": ("seed_kind", str), "BASE": ("base", str),
          "RF": ("refresh", int), "MM": ("committee", int), "MK": ("model_kind", str),
          "KK": ("ktree_k", int), "LU": ("lam_unc", float), "NP": ("n_pool", int), "MS": ("mi_seed", int),
          "KM": ("mk_kmax", int), "SE": ("struct_every", int),
-         "BX": ("bx", int), "BXS": ("bx_share", float)}
+         "BX": ("bx", int), "BXS": ("bx_share", float),
+         "HG": ("holdout_gain", float), "RS": ("route_share", float), "RMM": ("route_min_mult", float)}
 _P1_ALWAYS = ("ALG", "SD", "BASE", "PAIR", "RT", "W", "MC", "SAM")
 _DEFAULTS = POMConfig()
 

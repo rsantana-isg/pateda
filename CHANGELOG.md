@@ -18,6 +18,61 @@ All notable changes to `pateda` are documented here. The format follows
   releases.
 * Every warning message names the replacement.
 
+## [Unreleased] - Phase 1b, POM extensions
+
+All new sketches are registered POM algorithms (`pom-ALG.<name>`); no existing sketch changed
+behaviour (Q5's edge selection was refactored into an overridable `_select_edges`).
+
+### Added
+- **`POMRouter`** (`pom/router.py`, `pom-ALG.router`): computes the cheap structural signature
+  from its own first evaluations (~`n + 65`: one star, 40 random pair squares, 12 random points
+  and their complements), classifies it with the rule list of `scripts/classify_pbo_signatures.py`
+  (A, B, C, D, E1, E2, F, G) and runs a plan of two specialists (`PLANS`: A -> C1; B -> P12, C1;
+  C -> P15, Q5; D -> P13, C0; E1 -> P14, P11a; E2 -> P1, Q5; F -> P14, P1; G -> P11a, C0).
+  Routing is soft: the first specialist gets `RS` (default 0.6) of the remaining budget, capped
+  at 6-8n for the specialists that either solve their class cheaply or not at all
+  (`PRIMARY_CAP_MULT`); the second gets the rest. Evidence is shared through `SharedFitness`
+  (points evaluated by anyone are free for later specialists; the first baseline a specialist
+  draws is the router's x0, whose star is cached) and `n_evals` counts real fitness calls only.
+  Below `RMM * n` (default 4n) budget detection is skipped and C1 runs.
+- **`P13P7`** (`pom/p13.py`, `pom-ALG.p13p7`): P13 + P7 composition. When P13's single-variable
+  frontier hypothesis is refuted, the aligned window of `MBS` (default 4) variables holding the
+  frontier (`f // k`) is enumerated with P7's subcube helper (<= 2^k - 1 evaluations per window,
+  ~3.75n) and the search advances window by window; it hands over to P13's equality mode if the
+  window cannot be completed. Layout-prior tier (aligned windows), like P15.
+- **`Q7`** (`q1.py`, `pom-ALG.q7`, tag `HG`): Q5 whose edges are accepted by hold-out Spearman
+  rank correlation on folds of the unbiased random archive (`holdout_select_pairs`) instead of
+  the fixed 3.7-sigma OMP threshold; `HG` (default 0.002) trades precision for recall.
+- **`Q5b`** (`q1.py`, `pom-ALG.q5b`): iterated Q5 -- once every block is enumerated, a second OMP
+  pass on the residual of the block-additive model (`omp_residual_pairs`, inter-block pairs
+  only, threshold 4.5 because the archive is biased) adds couplings between blocks; up to 2
+  passes, >= 4n evaluations apart.
+- **`M11`** (`mk.py`, `pom-ALG.m11`): MK exact-block enumeration -- the best model's sequence is
+  tiled by windows of `k + 1` variables (two tilings), each enumerated exhaustively in the
+  incumbent's context, with sequence remakes computed from an unbiased random archive
+  (`RM * n` points, <= a quarter of the budget).
+- Helpers `fit_pair_model`, `holdout_rank_score`, `holdout_select_pairs`, `omp_residual_pairs`.
+
+### Measured (offline, 3-5 seeds, n = 30-100; indicative, not cluster-scale)
+- Router (after the audit fixes; 4 seeds, cap 60n): OneMax -> A -> C1 (n+65+~6 evaluations: the
+  star came from the signature), LeadingOnes -> D -> P13, Ising -> E1 -> P14, trap3 -> C -> P15
+  (solved), trap5 n=30 -> C -> P15 then Q5 (4/4 at ~35n). NK3 -> E2 -> P1 then Q5 and NK5 -> E2 or
+  G are **not solved** at 60n. (The signature's `distinct_ratio` counts distinct *points*, as the
+  reference script does; counting repeated lookups made class E2 unreachable for n <= 43.)
+- P13P7: LeadingOnes+epistasis 5/5 at n = 32, 64, 100 (~3-4n); **PBO f14 solved 5/5 at n = 32
+  (24-58 evaluations) and n = 64 (40-118)**, optimum confirmed with an independent `ioh`
+  instance (P13 alone 0/5); pure LeadingOnes, f2, f11, f12 identical to P13; f15 still unsolved,
+  f13 as before. The block loop stops a window as soon as it is complete and first scans already
+  cached cells for free.
+- Q7 vs Q5 (edge recovery from 16n random points): NK3 recall 0.28 vs 0.19 at precision 0.90 vs
+  0.98 (`HG=0`: 0.37 vs 0.21 at 0.80); trap5 0.29 vs 0.23; no gain at 24n; 15-100x more CPU.
+  Whole optimizer (4 seeds): NK3 1/4 vs 0/4, trap3 first hit 27.9n vs 19.2n, trap5/Ising equal.
+  **No clear win.**
+- Q5b vs Q5 on NK3 (4 seeds, 60n): edge recall 0.67 vs 0.52 at precision 1.0, gap 0.993 vs
+  0.987, success 0/4 vs 0/4; identical to Q5 where the problem is solved before a pass.
+- M11 vs M3 (4 seeds, 40-60n): success equal on trap3, trap5, NK3 and Ising; Ising gap 0.957 vs
+  0.924. **No measurable gain in success**; the MK family stays below Q5 on traps.
+
 ## [Unreleased] - Phase 1b, Adaptive Beta v2
 
 ### Added
