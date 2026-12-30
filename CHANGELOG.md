@@ -18,6 +18,45 @@ All notable changes to `pateda` are documented here. The format follows
   releases.
 * Every warning message names the replacement.
 
+## [Unreleased] - Phase 1b, fused local search and sampler ports
+
+### Added
+- **Fused local search** (`c_local_search.c_fused_descent`, used through
+  `budgeted_search.fused_search`): a whole steepest-ascent (DHC), first-improvement (FIHC) or
+  random-mutation (RMHC) run executes in C for the compiled objectives -- UBQP, Ising, NK,
+  deceptive3 and MAX-SAT (single formula) -- with **no Python callback per neighbor**. An
+  objective opts in through `fused_spec()` (on `UBQPInstance`, `SATInstance`, `NKLandscape`,
+  the Ising objective and `deceptive3`); `BudgetedLocalSearch` kernels pick it up automatically,
+  also through the global `_EvaluationTracker`. Accounting mirrors the Python loops: the
+  per-solution budget and the tracker count are charged exactly, the tracker keeps the best
+  *evaluated* point, and `BudgetExhausted` is raised exactly when a neighbor would have been
+  evaluated with the global budget spent. Steepest ascent returns the identical optimum and
+  evaluation count as the callback path; first-improvement and RMHC draw moves from an internal
+  SplitMix64 stream (seeded from the caller's generator), so their trajectories differ from the
+  Python path (invariants and budget accounting are tested).
+- **`c_gibbs.c_kikuchi_gibbs`**: `SampleKikuchi(use_c=True)` (and `MNEDA(use_c_gibbs=True)`) runs
+  the Gibbs chains in C (one independent chain per sample, own visiting order and random
+  stream, OpenMP over chains). **Opt-in**: the default stays the NumPy sampler, whose random
+  stream `kikuchi_hybrid.gibbs_sweeps` and the seeded Kikuchi algorithms reproduce exactly. Both
+  converge to the exact Kikuchi distribution on enumerable models.
+
+### Changed
+- `SamplePartialFDA` is batched over individuals (the loop is over cliques): rows are drawn
+  from the clique table restricted to the cells compatible with the template's fixed values, by
+  inverse CDF. Same distribution as the per-individual loop (tested against it); random streams
+  differ.
+- `_BudgetEvaluator` converts a 1-element array fitness with `np.ravel(r)[0]` (the plain
+  `float()` is deprecated in NumPy).
+
+### Measured
+- Fused search vs the compiled-callback path (UBQP n=60, 400 edges): same optimum and 1740
+  evaluations, 4.3x faster. Kikuchi Gibbs (n = 60-99, N = 300-500): 4-5x single-threaded,
+  up to ~19x with free cores (timings taken on a heavily loaded machine). `SamplePartialFDA`:
+  27x (N=500) to 72x (N=2000).
+- **Not ported**: `SampleIntFDA` is already vectorised over individuals and takes 2-5% of a
+  learn+sample cycle (n = 100-1802), below the roadmap's 10% rule; `SampleBNWithMPC` glue was
+  ~0.1% of a generation (previous round).
+
 ## [Unreleased] - Phase 1b, POM extensions
 
 All new sketches are registered POM algorithms (`pom-ALG.<name>`); no existing sketch changed
