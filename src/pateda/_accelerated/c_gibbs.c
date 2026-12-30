@@ -3069,6 +3069,15 @@ static CYTHON_INLINE int __Pyx_PyList_Append(PyObject* list, PyObject* x);
 /* PyLongCompare.proto */
 static CYTHON_INLINE int __Pyx_PyLong_BoolEqObjC(PyObject *op1, PyObject *op2, long intval, long inplace);
 
+/* CIntToPyUnicode.proto */
+#define __Pyx_PyUnicode_From_int64_t(value, width, padding_char, format_char) (\
+    ((format_char) == ('c')) ?\
+        __Pyx_uchar___Pyx_PyUnicode_From_int64_t(value, width, padding_char) :\
+        __Pyx____Pyx_PyUnicode_From_int64_t(value, width, padding_char, format_char)\
+    )
+static CYTHON_INLINE PyObject* __Pyx_uchar___Pyx_PyUnicode_From_int64_t(int64_t value, Py_ssize_t width, char padding_char);
+static CYTHON_INLINE PyObject* __Pyx____Pyx_PyUnicode_From_int64_t(int64_t value, Py_ssize_t width, char padding_char, char format_char);
+
 /* AllocateExtensionType.proto */
 static PyObject *__Pyx_AllocateExtensionType(PyTypeObject *t, int is_final);
 
@@ -3438,6 +3447,9 @@ static CYTHON_INLINE __Pyx_memviewslice __Pyx_PyObject_to_MemoryviewSlice_dc_nn_
 /* MemviewDtypeToObject.proto */
 static CYTHON_INLINE PyObject *__pyx_memview_get_nn_int64_t__const__(const char *itemp);
 
+/* ObjectToMemviewSlice.proto */
+static CYTHON_INLINE __Pyx_memviewslice __Pyx_PyObject_to_MemoryviewSlice_dc_double__const__(PyObject *, int writable_flag);
+
 /* MemviewDtypeToObject.proto */
 static CYTHON_INLINE PyObject *__pyx_memview_get_nn_int64_t(const char *itemp);
 static CYTHON_INLINE int __pyx_memview_set_nn_int64_t(char *itemp, PyObject *obj);
@@ -3773,7 +3785,9 @@ static CYTHON_INLINE void __pyx_f_6pateda_12_accelerated_7c_gibbs_sm64_seed(stru
 static CYTHON_INLINE uint64_t __pyx_f_6pateda_12_accelerated_7c_gibbs_sm64_next(struct __pyx_t_6pateda_12_accelerated_7c_gibbs_SplitMix64 *); /*proto*/
 static CYTHON_INLINE double __pyx_f_6pateda_12_accelerated_7c_gibbs_sm64_uniform(struct __pyx_t_6pateda_12_accelerated_7c_gibbs_SplitMix64 *); /*proto*/
 static CYTHON_INLINE int64_t __pyx_f_6pateda_12_accelerated_7c_gibbs_sm64_bounded(struct __pyx_t_6pateda_12_accelerated_7c_gibbs_SplitMix64 *, int64_t); /*proto*/
+static CYTHON_INLINE void __pyx_f_6pateda_12_accelerated_7c_gibbs_c_shuffle(int64_t *, int64_t, struct __pyx_t_6pateda_12_accelerated_7c_gibbs_SplitMix64 *); /*proto*/
 static void __pyx_f_6pateda_12_accelerated_7c_gibbs__c_gibbs_sample_chain(int64_t, int64_t *, int64_t, int64_t, int64_t, struct __pyx_t_6pateda_12_accelerated_7c_gibbs_VarModel const *, double, int, int64_t const *, int64_t, int64_t const *, int64_t const *, uint64_t); /*proto*/
+static void __pyx_f_6pateda_12_accelerated_7c_gibbs__kikuchi_chain(int64_t *, int64_t, int64_t const *, int64_t, int64_t const *, int64_t const *, int64_t const *, int64_t const *, double const *, double const *, int64_t const *, int64_t const *, int64_t const *, int64_t, int, uint64_t); /*proto*/
 static int __pyx_array_allocate_buffer(struct __pyx_array_obj *); /*proto*/
 static struct __pyx_array_obj *__pyx_array_new(PyObject *, Py_ssize_t, char *, char const *, char *); /*proto*/
 static PyObject *__pyx_memoryview_new(PyObject *, int, int, __Pyx_TypeInfo const *); /*proto*/
@@ -3815,6 +3829,7 @@ static PyObject *__pyx_unpickle_Enum__set_state(struct __pyx_MemviewEnum_obj *, 
 static const __Pyx_TypeInfo __Pyx_TypeInfo_nn___pyx_t_5numpy_int64_t = { "int64_t", NULL, sizeof(__pyx_t_5numpy_int64_t), { 0 }, 0, __PYX_IS_UNSIGNED(__pyx_t_5numpy_int64_t) ? 'U' : 'I', __PYX_IS_UNSIGNED(__pyx_t_5numpy_int64_t), 0 };
 static const __Pyx_TypeInfo __Pyx_TypeInfo_nn_int64_t__const__ = { "const int64_t", NULL, sizeof(int64_t const ), { 0 }, 0, __PYX_IS_UNSIGNED(int64_t const ) ? 'U' : 'I', __PYX_IS_UNSIGNED(int64_t const ), 0 };
 static const __Pyx_TypeInfo __Pyx_TypeInfo_nn_int64_t = { "int64_t", NULL, sizeof(int64_t), { 0 }, 0, __PYX_IS_UNSIGNED(int64_t) ? 'U' : 'I', __PYX_IS_UNSIGNED(int64_t), 0 };
+static const __Pyx_TypeInfo __Pyx_TypeInfo_double__const__ = { "const double", NULL, sizeof(double const ), { 0 }, 0, 'R', 0, 0 };
 /* #### Code section: before_global_var ### */
 #define __Pyx_MODULE_NAME "pateda._accelerated.c_gibbs"
 extern int __pyx_module_is_main_pateda___accelerated__c_gibbs;
@@ -3885,8 +3900,9 @@ static void __pyx_memoryviewslice___pyx_pf_15View_dot_MemoryView_16_memoryviewsl
 static PyObject *__pyx_pf___pyx_memoryviewslice___reduce_cython__(CYTHON_UNUSED struct __pyx_memoryviewslice_obj *__pyx_v_self); /* proto */
 static PyObject *__pyx_pf___pyx_memoryviewslice_2__setstate_cython__(CYTHON_UNUSED struct __pyx_memoryviewslice_obj *__pyx_v_self, CYTHON_UNUSED PyObject *__pyx_v___pyx_state); /* proto */
 static PyObject *__pyx_pf_15View_dot_MemoryView___pyx_unpickle_Enum(CYTHON_UNUSED PyObject *__pyx_self, PyObject *__pyx_v___pyx_type, long __pyx_v___pyx_checksum, PyObject *__pyx_v___pyx_state); /* proto */
-static PyObject *__pyx_pf_6pateda_12_accelerated_7c_gibbs_2__defaults__(CYTHON_UNUSED PyObject *__pyx_self); /* proto */
+static PyObject *__pyx_pf_6pateda_12_accelerated_7c_gibbs_4__defaults__(CYTHON_UNUSED PyObject *__pyx_self); /* proto */
 static PyArrayObject *__pyx_pf_6pateda_12_accelerated_7c_gibbs_c_gibbs_sample(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_initial_pop, int64_t __pyx_v_n_vars, int64_t __pyx_v_n_iterations, PyObject *__pyx_v_neighbors_list, PyObject *__pyx_v_tables, __Pyx_memviewslice __pyx_v_cardinality, double __pyx_v_temperature, int __pyx_v_order_mode, __Pyx_memviewslice __pyx_v_sweep_orders, PyObject *__pyx_v_color_classes, uint64_t __pyx_v_seed, int __pyx_v_num_threads); /* proto */
+static PyObject *__pyx_pf_6pateda_12_accelerated_7c_gibbs_2c_kikuchi_gibbs(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_pop, __Pyx_memviewslice __pyx_v_card, __Pyx_memviewslice __pyx_v_reg_off, __Pyx_memviewslice __pyx_v_reg_vars, __Pyx_memviewslice __pyx_v_reg_acc, __Pyx_memviewslice __pyx_v_tab_off, __Pyx_memviewslice __pyx_v_log_tab, __Pyx_memviewslice __pyx_v_counting, __Pyx_memviewslice __pyx_v_vr_off, __Pyx_memviewslice __pyx_v_vr_region, __Pyx_memviewslice __pyx_v_vr_pos, int64_t __pyx_v_n_iters, int __pyx_v_random_order, uint64_t __pyx_v_seed, int __pyx_v_num_threads); /* proto */
 static PyObject *__pyx_tp_new__initialisation_6pateda_12_accelerated_7c_gibbs___pyx_defaults(PyObject *o, 
 #if CYTHON_VECTORCALL_TPNEW
     PyObject *const *args, Py_ssize_t nargs, PyObject *kwnames
@@ -4062,8 +4078,8 @@ namespace {
     __Pyx_CachedCFunction __pyx_umethod_PyDict_Type_values;
     PyObject *__pyx_slice[1];
     PyObject *__pyx_tuple[3];
-    PyObject *__pyx_codeobj_tab[1];
-    PyObject *__pyx_string_tab[146];
+    PyObject *__pyx_codeobj_tab[2];
+    PyObject *__pyx_string_tab[177];
     PyObject *__pyx_number_tab[4];
 /* #### Code section: module_state_contents ### */
 /* PyFrozenDict.module_state_decls */
@@ -4115,150 +4131,181 @@ static __pyx_mstatetype * const __pyx_mstate_global = &__pyx_mstate_global_stati
 /* #### Code section: constant_name_defines ### */
 #define __pyx_kp_u_at_0x __pyx_string_tab[0]
 #define __pyx_kp_u_object __pyx_string_tab[1]
-#define __pyx_kp_u__3 __pyx_string_tab[2]
-#define __pyx_kp_u__2 __pyx_string_tab[3]
-#define __pyx_kp_u_MemoryView_of __pyx_string_tab[4]
-#define __pyx_kp_u_contiguous_and_direct __pyx_string_tab[5]
-#define __pyx_kp_u_contiguous_and_indirect __pyx_string_tab[6]
-#define __pyx_kp_u_strided_and_direct_or_indirect __pyx_string_tab[7]
-#define __pyx_kp_u_strided_and_direct __pyx_string_tab[8]
-#define __pyx_kp_u_strided_and_indirect __pyx_string_tab[9]
-#define __pyx_kp_u__4 __pyx_string_tab[10]
-#define __pyx_kp_u_ __pyx_string_tab[11]
-#define __pyx_kp_u_Cannot_assign_to_read_only_memor __pyx_string_tab[12]
-#define __pyx_kp_u_Failed_to_allocate_models_array __pyx_string_tab[13]
-#define __pyx_kp_u_Invalid_mode_expected_c_or_fortr __pyx_string_tab[14]
-#define __pyx_kp_u_Invalid_shape_in_axis __pyx_string_tab[15]
-#define __pyx_kp_u_Note_that_Cython_is_deliberately __pyx_string_tab[16]
-#define __pyx_kp_u_add_note __pyx_string_tab[17]
-#define __pyx_kp_u_cnp_ndarray __pyx_string_tab[18]
-#define __pyx_kp_u_collections_abc __pyx_string_tab[19]
-#define __pyx_kp_u_disable __pyx_string_tab[20]
-#define __pyx_kp_u_enable __pyx_string_tab[21]
-#define __pyx_kp_u_gc __pyx_string_tab[22]
-#define __pyx_kp_u_isenabled __pyx_string_tab[23]
-#define __pyx_kp_u_no_default___reduce___due_to_non __pyx_string_tab[24]
-#define __pyx_kp_u_numpy__core_multiarray_failed_to __pyx_string_tab[25]
-#define __pyx_kp_u_numpy__core_umath_failed_to_impo __pyx_string_tab[26]
-#define __pyx_kp_u_src_pateda__accelerated_c_gibbs __pyx_string_tab[27]
-#define __pyx_kp_u_unable_to_allocate_array_data __pyx_string_tab[28]
-#define __pyx_kp_u_unable_to_allocate_shape_and_str __pyx_string_tab[29]
-#define __pyx_n_u_ASCII __pyx_string_tab[30]
-#define __pyx_n_u_Ellipsis __pyx_string_tab[31]
-#define __pyx_n_u_Sequence __pyx_string_tab[32]
-#define __pyx_n_u_View_MemoryView __pyx_string_tab[33]
-#define __pyx_n_u_Pyx_PyDict_NextRef __pyx_string_tab[34]
-#define __pyx_n_u_annotate __pyx_string_tab[35]
-#define __pyx_n_u_class __pyx_string_tab[36]
-#define __pyx_n_u_class_getitem __pyx_string_tab[37]
-#define __pyx_n_u_dict __pyx_string_tab[38]
-#define __pyx_n_u_func __pyx_string_tab[39]
-#define __pyx_n_u_getstate __pyx_string_tab[40]
-#define __pyx_n_u_import __pyx_string_tab[41]
-#define __pyx_n_u_main __pyx_string_tab[42]
-#define __pyx_n_u_module __pyx_string_tab[43]
-#define __pyx_n_u_name_2 __pyx_string_tab[44]
-#define __pyx_n_u_new __pyx_string_tab[45]
-#define __pyx_n_u_pyx_checksum __pyx_string_tab[46]
-#define __pyx_n_u_pyx_state __pyx_string_tab[47]
-#define __pyx_n_u_pyx_type __pyx_string_tab[48]
-#define __pyx_n_u_pyx_unpickle_Enum __pyx_string_tab[49]
-#define __pyx_n_u_pyx_vtable __pyx_string_tab[50]
-#define __pyx_n_u_qualname __pyx_string_tab[51]
-#define __pyx_n_u_reduce __pyx_string_tab[52]
-#define __pyx_n_u_reduce_cython __pyx_string_tab[53]
-#define __pyx_n_u_reduce_ex __pyx_string_tab[54]
-#define __pyx_n_u_set_name __pyx_string_tab[55]
-#define __pyx_n_u_setstate __pyx_string_tab[56]
-#define __pyx_n_u_setstate_cython __pyx_string_tab[57]
-#define __pyx_n_u_test __pyx_string_tab[58]
-#define __pyx_n_u_is_coroutine __pyx_string_tab[59]
-#define __pyx_n_u_resolve_num_threads __pyx_string_tab[60]
-#define __pyx_n_u_abc __pyx_string_tab[61]
-#define __pyx_n_u_allocate_buffer __pyx_string_tab[62]
-#define __pyx_n_u_ascontiguousarray __pyx_string_tab[63]
-#define __pyx_n_u_asyncio_coroutines __pyx_string_tab[64]
-#define __pyx_n_u_base __pyx_string_tab[65]
-#define __pyx_n_u_c __pyx_string_tab[66]
-#define __pyx_n_u_c_gibbs_sample __pyx_string_tab[67]
-#define __pyx_n_u_cardinality __pyx_string_tab[68]
-#define __pyx_n_u_cline_in_traceback __pyx_string_tab[69]
-#define __pyx_n_u_cls_arr __pyx_string_tab[70]
-#define __pyx_n_u_color_classes __pyx_string_tab[71]
-#define __pyx_n_u_color_offsets __pyx_string_tab[72]
-#define __pyx_n_u_color_offsets_ptr __pyx_string_tab[73]
-#define __pyx_n_u_color_vars __pyx_string_tab[74]
-#define __pyx_n_u_color_vars_ptr __pyx_string_tab[75]
-#define __pyx_n_u_contig_tables __pyx_string_tab[76]
-#define __pyx_n_u_copy __pyx_string_tab[77]
-#define __pyx_n_u_count __pyx_string_tab[78]
-#define __pyx_n_u_curr_off __pyx_string_tab[79]
-#define __pyx_n_u_dtype __pyx_string_tab[80]
-#define __pyx_n_u_dtype_is_object __pyx_string_tab[81]
-#define __pyx_n_u_encode __pyx_string_tab[82]
-#define __pyx_n_u_enumerate __pyx_string_tab[83]
-#define __pyx_n_u_error __pyx_string_tab[84]
-#define __pyx_n_u_fallback_orders __pyx_string_tab[85]
-#define __pyx_n_u_flags __pyx_string_tab[86]
-#define __pyx_n_u_float64 __pyx_string_tab[87]
-#define __pyx_n_u_format __pyx_string_tab[88]
-#define __pyx_n_u_fortran __pyx_string_tab[89]
-#define __pyx_n_u_id __pyx_string_tab[90]
-#define __pyx_n_u_index __pyx_string_tab[91]
-#define __pyx_n_u_initial_pop __pyx_string_tab[92]
-#define __pyx_n_u_int64 __pyx_string_tab[93]
-#define __pyx_n_u_items __pyx_string_tab[94]
-#define __pyx_n_u_itemsize __pyx_string_tab[95]
-#define __pyx_n_u_k __pyx_string_tab[96]
-#define __pyx_n_u_max_card __pyx_string_tab[97]
-#define __pyx_n_u_memview __pyx_string_tab[98]
-#define __pyx_n_u_mode __pyx_string_tab[99]
-#define __pyx_n_u_models __pyx_string_tab[100]
-#define __pyx_n_u_models_ptr __pyx_string_tab[101]
-#define __pyx_n_u_n_colors __pyx_string_tab[102]
-#define __pyx_n_u_n_iterations __pyx_string_tab[103]
-#define __pyx_n_u_n_samples __pyx_string_tab[104]
-#define __pyx_n_u_n_vars __pyx_string_tab[105]
-#define __pyx_n_u_name __pyx_string_tab[106]
-#define __pyx_n_u_nb_arr __pyx_string_tab[107]
-#define __pyx_n_u_nb_card_k __pyx_string_tab[108]
-#define __pyx_n_u_ndim __pyx_string_tab[109]
-#define __pyx_n_u_neighbors_list __pyx_string_tab[110]
-#define __pyx_n_u_np __pyx_string_tab[111]
-#define __pyx_n_u_num_threads __pyx_string_tab[112]
-#define __pyx_n_u_numpy __pyx_string_tab[113]
-#define __pyx_n_u_obj __pyx_string_tab[114]
-#define __pyx_n_u_order_mode __pyx_string_tab[115]
-#define __pyx_n_u_pack __pyx_string_tab[116]
-#define __pyx_n_u_pateda__accelerated__threads __pyx_string_tab[117]
-#define __pyx_n_u_pateda__accelerated_c_gibbs __pyx_string_tab[118]
-#define __pyx_n_u_pop __pyx_string_tab[119]
-#define __pyx_n_u_pop_view __pyx_string_tab[120]
-#define __pyx_n_u_register __pyx_string_tab[121]
-#define __pyx_n_u_resolve_num_threads_2 __pyx_string_tab[122]
-#define __pyx_n_u_return __pyx_string_tab[123]
-#define __pyx_n_u_s __pyx_string_tab[124]
-#define __pyx_n_u_seed __pyx_string_tab[125]
-#define __pyx_n_u_setdefault __pyx_string_tab[126]
-#define __pyx_n_u_shape __pyx_string_tab[127]
-#define __pyx_n_u_size __pyx_string_tab[128]
-#define __pyx_n_u_start __pyx_string_tab[129]
-#define __pyx_n_u_step __pyx_string_tab[130]
-#define __pyx_n_u_stop __pyx_string_tab[131]
-#define __pyx_n_u_struct __pyx_string_tab[132]
-#define __pyx_n_u_sweep_orders __pyx_string_tab[133]
-#define __pyx_n_u_sweep_orders_ptr __pyx_string_tab[134]
-#define __pyx_n_u_tables __pyx_string_tab[135]
-#define __pyx_n_u_tbl_arr __pyx_string_tab[136]
-#define __pyx_n_u_temperature __pyx_string_tab[137]
-#define __pyx_n_u_total_cv __pyx_string_tab[138]
-#define __pyx_n_u_unpack __pyx_string_tab[139]
-#define __pyx_n_u_update __pyx_string_tab[140]
-#define __pyx_n_u_v __pyx_string_tab[141]
-#define __pyx_n_u_values __pyx_string_tab[142]
-#define __pyx_n_u_x __pyx_string_tab[143]
-#define __pyx_n_b_O __pyx_string_tab[144]
-#define __pyx_kp_b_iso88591_0_r1C1MQWWYY_eef_1_fAWBa_1_1_a __pyx_string_tab[145]
+#define __pyx_kp_u__5 __pyx_string_tab[2]
+#define __pyx_kp_u_n_vars_2 __pyx_string_tab[3]
+#define __pyx_kp_u_n_vars_1 __pyx_string_tab[4]
+#define __pyx_kp_u__3 __pyx_string_tab[5]
+#define __pyx_kp_u__2 __pyx_string_tab[6]
+#define __pyx_kp_u_MemoryView_of __pyx_string_tab[7]
+#define __pyx_kp_u_contiguous_and_direct __pyx_string_tab[8]
+#define __pyx_kp_u_contiguous_and_indirect __pyx_string_tab[9]
+#define __pyx_kp_u_strided_and_direct_or_indirect __pyx_string_tab[10]
+#define __pyx_kp_u_strided_and_direct __pyx_string_tab[11]
+#define __pyx_kp_u_strided_and_indirect __pyx_string_tab[12]
+#define __pyx_kp_u__4 __pyx_string_tab[13]
+#define __pyx_kp_u_ __pyx_string_tab[14]
+#define __pyx_kp_u_Cannot_assign_to_read_only_memor __pyx_string_tab[15]
+#define __pyx_kp_u_Failed_to_allocate_models_array __pyx_string_tab[16]
+#define __pyx_kp_u_Invalid_mode_expected_c_or_fortr __pyx_string_tab[17]
+#define __pyx_kp_u_Invalid_shape_in_axis __pyx_string_tab[18]
+#define __pyx_kp_u_Note_that_Cython_is_deliberately __pyx_string_tab[19]
+#define __pyx_kp_u_add_note __pyx_string_tab[20]
+#define __pyx_kp_u_cardinality_length __pyx_string_tab[21]
+#define __pyx_kp_u_cnp_ndarray __pyx_string_tab[22]
+#define __pyx_kp_u_collections_abc __pyx_string_tab[23]
+#define __pyx_kp_u_disable __pyx_string_tab[24]
+#define __pyx_kp_u_enable __pyx_string_tab[25]
+#define __pyx_kp_u_gc __pyx_string_tab[26]
+#define __pyx_kp_u_isenabled __pyx_string_tab[27]
+#define __pyx_kp_u_no_default___reduce___due_to_non __pyx_string_tab[28]
+#define __pyx_kp_u_numpy__core_multiarray_failed_to __pyx_string_tab[29]
+#define __pyx_kp_u_numpy__core_umath_failed_to_impo __pyx_string_tab[30]
+#define __pyx_kp_u_reg_off_and_tab_off_must_have_th __pyx_string_tab[31]
+#define __pyx_kp_u_src_pateda__accelerated_c_gibbs __pyx_string_tab[32]
+#define __pyx_kp_u_unable_to_allocate_array_data __pyx_string_tab[33]
+#define __pyx_kp_u_unable_to_allocate_shape_and_str __pyx_string_tab[34]
+#define __pyx_kp_u_vr_off_length __pyx_string_tab[35]
+#define __pyx_n_u_ASCII __pyx_string_tab[36]
+#define __pyx_n_u_Ellipsis __pyx_string_tab[37]
+#define __pyx_n_u_Sequence __pyx_string_tab[38]
+#define __pyx_n_u_View_MemoryView __pyx_string_tab[39]
+#define __pyx_n_u_Pyx_PyDict_NextRef __pyx_string_tab[40]
+#define __pyx_n_u_annotate __pyx_string_tab[41]
+#define __pyx_n_u_class __pyx_string_tab[42]
+#define __pyx_n_u_class_getitem __pyx_string_tab[43]
+#define __pyx_n_u_dict __pyx_string_tab[44]
+#define __pyx_n_u_func __pyx_string_tab[45]
+#define __pyx_n_u_getstate __pyx_string_tab[46]
+#define __pyx_n_u_import __pyx_string_tab[47]
+#define __pyx_n_u_main __pyx_string_tab[48]
+#define __pyx_n_u_module __pyx_string_tab[49]
+#define __pyx_n_u_name_2 __pyx_string_tab[50]
+#define __pyx_n_u_new __pyx_string_tab[51]
+#define __pyx_n_u_pyx_checksum __pyx_string_tab[52]
+#define __pyx_n_u_pyx_state __pyx_string_tab[53]
+#define __pyx_n_u_pyx_type __pyx_string_tab[54]
+#define __pyx_n_u_pyx_unpickle_Enum __pyx_string_tab[55]
+#define __pyx_n_u_pyx_vtable __pyx_string_tab[56]
+#define __pyx_n_u_qualname __pyx_string_tab[57]
+#define __pyx_n_u_reduce __pyx_string_tab[58]
+#define __pyx_n_u_reduce_cython __pyx_string_tab[59]
+#define __pyx_n_u_reduce_ex __pyx_string_tab[60]
+#define __pyx_n_u_set_name __pyx_string_tab[61]
+#define __pyx_n_u_setstate __pyx_string_tab[62]
+#define __pyx_n_u_setstate_cython __pyx_string_tab[63]
+#define __pyx_n_u_test __pyx_string_tab[64]
+#define __pyx_n_u_is_coroutine __pyx_string_tab[65]
+#define __pyx_n_u_resolve_num_threads __pyx_string_tab[66]
+#define __pyx_n_u_abc __pyx_string_tab[67]
+#define __pyx_n_u_allocate_buffer __pyx_string_tab[68]
+#define __pyx_n_u_ascontiguousarray __pyx_string_tab[69]
+#define __pyx_n_u_asyncio_coroutines __pyx_string_tab[70]
+#define __pyx_n_u_base __pyx_string_tab[71]
+#define __pyx_n_u_c __pyx_string_tab[72]
+#define __pyx_n_u_c_gibbs_sample __pyx_string_tab[73]
+#define __pyx_n_u_c_kikuchi_gibbs __pyx_string_tab[74]
+#define __pyx_n_u_card __pyx_string_tab[75]
+#define __pyx_n_u_cardinality __pyx_string_tab[76]
+#define __pyx_n_u_cline_in_traceback __pyx_string_tab[77]
+#define __pyx_n_u_cls_arr __pyx_string_tab[78]
+#define __pyx_n_u_color_classes __pyx_string_tab[79]
+#define __pyx_n_u_color_offsets __pyx_string_tab[80]
+#define __pyx_n_u_color_offsets_ptr __pyx_string_tab[81]
+#define __pyx_n_u_color_vars __pyx_string_tab[82]
+#define __pyx_n_u_color_vars_ptr __pyx_string_tab[83]
+#define __pyx_n_u_contig_tables __pyx_string_tab[84]
+#define __pyx_n_u_copy __pyx_string_tab[85]
+#define __pyx_n_u_count __pyx_string_tab[86]
+#define __pyx_n_u_counting __pyx_string_tab[87]
+#define __pyx_n_u_counting_p __pyx_string_tab[88]
+#define __pyx_n_u_curr_off __pyx_string_tab[89]
+#define __pyx_n_u_dtype __pyx_string_tab[90]
+#define __pyx_n_u_dtype_is_object __pyx_string_tab[91]
+#define __pyx_n_u_encode __pyx_string_tab[92]
+#define __pyx_n_u_enumerate __pyx_string_tab[93]
+#define __pyx_n_u_error __pyx_string_tab[94]
+#define __pyx_n_u_fallback_orders __pyx_string_tab[95]
+#define __pyx_n_u_flags __pyx_string_tab[96]
+#define __pyx_n_u_float64 __pyx_string_tab[97]
+#define __pyx_n_u_format __pyx_string_tab[98]
+#define __pyx_n_u_fortran __pyx_string_tab[99]
+#define __pyx_n_u_i __pyx_string_tab[100]
+#define __pyx_n_u_id __pyx_string_tab[101]
+#define __pyx_n_u_index __pyx_string_tab[102]
+#define __pyx_n_u_initial_pop __pyx_string_tab[103]
+#define __pyx_n_u_int64 __pyx_string_tab[104]
+#define __pyx_n_u_items __pyx_string_tab[105]
+#define __pyx_n_u_itemsize __pyx_string_tab[106]
+#define __pyx_n_u_k __pyx_string_tab[107]
+#define __pyx_n_u_log_tab __pyx_string_tab[108]
+#define __pyx_n_u_log_tab_p __pyx_string_tab[109]
+#define __pyx_n_u_m __pyx_string_tab[110]
+#define __pyx_n_u_max_card __pyx_string_tab[111]
+#define __pyx_n_u_memview __pyx_string_tab[112]
+#define __pyx_n_u_mode __pyx_string_tab[113]
+#define __pyx_n_u_models __pyx_string_tab[114]
+#define __pyx_n_u_models_ptr __pyx_string_tab[115]
+#define __pyx_n_u_n __pyx_string_tab[116]
+#define __pyx_n_u_n_colors __pyx_string_tab[117]
+#define __pyx_n_u_n_iterations __pyx_string_tab[118]
+#define __pyx_n_u_n_iters __pyx_string_tab[119]
+#define __pyx_n_u_n_samples __pyx_string_tab[120]
+#define __pyx_n_u_n_vars __pyx_string_tab[121]
+#define __pyx_n_u_name __pyx_string_tab[122]
+#define __pyx_n_u_nb_arr __pyx_string_tab[123]
+#define __pyx_n_u_nb_card_k __pyx_string_tab[124]
+#define __pyx_n_u_ndim __pyx_string_tab[125]
+#define __pyx_n_u_neighbors_list __pyx_string_tab[126]
+#define __pyx_n_u_np __pyx_string_tab[127]
+#define __pyx_n_u_num_threads __pyx_string_tab[128]
+#define __pyx_n_u_numpy __pyx_string_tab[129]
+#define __pyx_n_u_obj __pyx_string_tab[130]
+#define __pyx_n_u_order_mode __pyx_string_tab[131]
+#define __pyx_n_u_pack __pyx_string_tab[132]
+#define __pyx_n_u_pateda__accelerated__threads __pyx_string_tab[133]
+#define __pyx_n_u_pateda__accelerated_c_gibbs __pyx_string_tab[134]
+#define __pyx_n_u_pop __pyx_string_tab[135]
+#define __pyx_n_u_pop_view __pyx_string_tab[136]
+#define __pyx_n_u_random_order __pyx_string_tab[137]
+#define __pyx_n_u_reg_acc __pyx_string_tab[138]
+#define __pyx_n_u_reg_acc_p __pyx_string_tab[139]
+#define __pyx_n_u_reg_off __pyx_string_tab[140]
+#define __pyx_n_u_reg_off_p __pyx_string_tab[141]
+#define __pyx_n_u_reg_vars __pyx_string_tab[142]
+#define __pyx_n_u_reg_vars_p __pyx_string_tab[143]
+#define __pyx_n_u_register __pyx_string_tab[144]
+#define __pyx_n_u_resolve_num_threads_2 __pyx_string_tab[145]
+#define __pyx_n_u_return __pyx_string_tab[146]
+#define __pyx_n_u_s __pyx_string_tab[147]
+#define __pyx_n_u_seed __pyx_string_tab[148]
+#define __pyx_n_u_setdefault __pyx_string_tab[149]
+#define __pyx_n_u_shape __pyx_string_tab[150]
+#define __pyx_n_u_size __pyx_string_tab[151]
+#define __pyx_n_u_start __pyx_string_tab[152]
+#define __pyx_n_u_step __pyx_string_tab[153]
+#define __pyx_n_u_stop __pyx_string_tab[154]
+#define __pyx_n_u_struct __pyx_string_tab[155]
+#define __pyx_n_u_sweep_orders __pyx_string_tab[156]
+#define __pyx_n_u_sweep_orders_ptr __pyx_string_tab[157]
+#define __pyx_n_u_tab_off __pyx_string_tab[158]
+#define __pyx_n_u_tab_off_p __pyx_string_tab[159]
+#define __pyx_n_u_tables __pyx_string_tab[160]
+#define __pyx_n_u_tbl_arr __pyx_string_tab[161]
+#define __pyx_n_u_temperature __pyx_string_tab[162]
+#define __pyx_n_u_total_cv __pyx_string_tab[163]
+#define __pyx_n_u_unpack __pyx_string_tab[164]
+#define __pyx_n_u_update __pyx_string_tab[165]
+#define __pyx_n_u_v __pyx_string_tab[166]
+#define __pyx_n_u_values __pyx_string_tab[167]
+#define __pyx_n_u_vr_off __pyx_string_tab[168]
+#define __pyx_n_u_vr_pos __pyx_string_tab[169]
+#define __pyx_n_u_vr_pos_p __pyx_string_tab[170]
+#define __pyx_n_u_vr_region __pyx_string_tab[171]
+#define __pyx_n_u_vr_region_p __pyx_string_tab[172]
+#define __pyx_n_u_x __pyx_string_tab[173]
+#define __pyx_n_b_O __pyx_string_tab[174]
+#define __pyx_kp_b_iso88591_0_r1C1MQWWYY_eef_1_fAWBa_1_1_a __pyx_string_tab[175]
+#define __pyx_kp_b_iso88591_S_aq_S_aq_t6_Rq_j_q_F_1_vV1Cr_2 __pyx_string_tab[176]
 #define __pyx_int_0 __pyx_number_tab[0]
 #define __pyx_int_neg_1 __pyx_number_tab[1]
 #define __pyx_int_1 __pyx_number_tab[2]
@@ -4308,8 +4355,8 @@ static CYTHON_SMALL_CODE int __pyx_m_clear(PyObject *m) {
   Py_CLEAR(clear_module_state->__pyx_umethod_PyDict_Type_values.method);
   for (int i=0; i<1; ++i) { Py_CLEAR(clear_module_state->__pyx_slice[i]); }
   for (int i=0; i<3; ++i) { Py_CLEAR(clear_module_state->__pyx_tuple[i]); }
-  for (int i=0; i<1; ++i) { Py_CLEAR(clear_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<146; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<2; ++i) { Py_CLEAR(clear_module_state->__pyx_codeobj_tab[i]); }
+  for (int i=0; i<177; ++i) { Py_CLEAR(clear_module_state->__pyx_string_tab[i]); }
   for (int i=0; i<4; ++i) { Py_CLEAR(clear_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_clear_contents ### */
 /* CommonTypesMetaclass.module_state_clear */
@@ -4364,8 +4411,8 @@ static CYTHON_SMALL_CODE int __pyx_m_traverse(PyObject *m, visitproc visit, void
   Py_VISIT(traverse_module_state->__pyx_umethod_PyDict_Type_values.method);
   for (int i=0; i<1; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_slice[i]); }
   for (int i=0; i<3; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_tuple[i]); }
-  for (int i=0; i<1; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_codeobj_tab[i]); }
-  for (int i=0; i<146; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
+  for (int i=0; i<2; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_codeobj_tab[i]); }
+  for (int i=0; i<177; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_string_tab[i]); }
   for (int i=0; i<4; ++i) { __Pyx_VISIT_CONST(traverse_module_state->__pyx_number_tab[i]); }
 /* #### Code section: module_state_traverse_contents ### */
 /* CommonTypesMetaclass.module_state_traverse */
@@ -22093,7 +22140,7 @@ static void __pyx_f_6pateda_12_accelerated_7c_gibbs__c_gibbs_sample_chain(CYTHON
  *     int64_t n_vars,
 */
 
-static PyObject *__pyx_pf_6pateda_12_accelerated_7c_gibbs_2__defaults__(CYTHON_UNUSED PyObject *__pyx_self) {
+static PyObject *__pyx_pf_6pateda_12_accelerated_7c_gibbs_4__defaults__(CYTHON_UNUSED PyObject *__pyx_self) {
   PyObject *__pyx_r = NULL;
   __Pyx_RefNannyDeclarations
   PyObject *__pyx_t_1 = NULL;
@@ -24188,6 +24235,8 @@ static PyArrayObject *__pyx_pf_6pateda_12_accelerated_7c_gibbs_c_gibbs_sample(CY
  *             free(fallback_orders)
  * 
  *     return pop             # <<<<<<<<<<<<<<
+ * 
+ * 
 */
   {
     PyArrayObject *__pyx_temp;
@@ -24263,6 +24312,1609 @@ static PyArrayObject *__pyx_pf_6pateda_12_accelerated_7c_gibbs_c_gibbs_sample(CY
 
 
   __Pyx_XGIVEREF((PyObject *)__pyx_r);
+  __Pyx_RefNannyFinishContext();
+  return __pyx_r;
+}
+
+/* "pateda/_accelerated/c_gibbs.pyx":379
+ * # ===========================================================================
+ * 
+ * cdef void _kikuchi_chain(             # <<<<<<<<<<<<<<
+ *     int64_t* x,
+ *     int64_t n,
+*/
+
+static void __pyx_f_6pateda_12_accelerated_7c_gibbs__kikuchi_chain(int64_t *__pyx_v_x, int64_t __pyx_v_n, int64_t const *__pyx_v_card, int64_t __pyx_v_max_card, int64_t const *__pyx_v_reg_off, int64_t const *__pyx_v_reg_vars, int64_t const *__pyx_v_reg_acc, int64_t const *__pyx_v_tab_off, double const *__pyx_v_log_tab, double const *__pyx_v_counting, int64_t const *__pyx_v_vr_off, int64_t const *__pyx_v_vr_region, int64_t const *__pyx_v_vr_pos, int64_t __pyx_v_n_iters, int __pyx_v_random_order, uint64_t __pyx_v_seed) {
+  CYTHON_UNUSED int64_t __pyx_v_it;
+  int64_t __pyx_v_a;
+  int64_t __pyx_v_i;
+  int64_t __pyx_v_v;
+  int64_t __pyx_v_k;
+  int64_t __pyx_v_j;
+  int64_t __pyx_v_kk;
+  int64_t __pyx_v_pos;
+  int64_t __pyx_v_base;
+  int64_t __pyx_v_off;
+  int64_t __pyx_v_reg;
+  int64_t __pyx_v_pick;
+  double __pyx_v_mx;
+  double __pyx_v_tot;
+  double __pyx_v_u;
+  double __pyx_v_acc_p;
+  struct __pyx_t_6pateda_12_accelerated_7c_gibbs_SplitMix64 __pyx_v_rng;
+  int64_t *__pyx_v_order;
+  double *__pyx_v_logits;
+  int __pyx_t_1;
+  int __pyx_t_2;
+  int64_t __pyx_t_3;
+  int64_t __pyx_t_4;
+  int64_t __pyx_t_5;
+  int64_t __pyx_t_6;
+  int64_t __pyx_t_7;
+  int64_t __pyx_t_8;
+  int64_t __pyx_t_9;
+  int64_t __pyx_t_10;
+  int64_t __pyx_t_11;
+  int64_t __pyx_t_12;
+  int64_t __pyx_t_13;
+  int64_t __pyx_t_14;
+  int64_t __pyx_t_15;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":400
+ *     cdef double mx, tot, u, acc_p
+ *     cdef SplitMix64 rng
+ *     cdef int64_t* order = <int64_t*>malloc(n * sizeof(int64_t))             # <<<<<<<<<<<<<<
+ *     cdef double* logits = <double*>malloc(max_card * sizeof(double))
+ *     if order == NULL or logits == NULL:
+*/
+  __pyx_v_order = ((int64_t *)malloc((__pyx_v_n * (sizeof(int64_t)))));
+
+  /* "pateda/_accelerated/c_gibbs.pyx":401
+ *     cdef SplitMix64 rng
+ *     cdef int64_t* order = <int64_t*>malloc(n * sizeof(int64_t))
+ *     cdef double* logits = <double*>malloc(max_card * sizeof(double))             # <<<<<<<<<<<<<<
+ *     if order == NULL or logits == NULL:
+ *         if order != NULL:
+*/
+  __pyx_v_logits = ((double *)malloc((__pyx_v_max_card * (sizeof(double)))));
+
+  /* "pateda/_accelerated/c_gibbs.pyx":402
+ *     cdef int64_t* order = <int64_t*>malloc(n * sizeof(int64_t))
+ *     cdef double* logits = <double*>malloc(max_card * sizeof(double))
+ *     if order == NULL or logits == NULL:             # <<<<<<<<<<<<<<
+ *         if order != NULL:
+ *             free(order)
+*/
+  __pyx_t_2 = (__pyx_v_order == NULL);
+
+  if (!__pyx_t_2) {
+
+  } else {
+
+    __pyx_t_1 = __pyx_t_2;
+
+    goto __pyx_L4_bool_binop_done;
+  }
+  __pyx_t_2 = (__pyx_v_logits == NULL);
+
+
+  __pyx_t_1 = __pyx_t_2;
+
+  __pyx_L4_bool_binop_done:;
+  if (__pyx_t_1) {
+
+
+    /* "pateda/_accelerated/c_gibbs.pyx":403
+ *     cdef double* logits = <double*>malloc(max_card * sizeof(double))
+ *     if order == NULL or logits == NULL:
+ *         if order != NULL:             # <<<<<<<<<<<<<<
+ *             free(order)
+ *         if logits != NULL:
+*/
+    __pyx_t_1 = (__pyx_v_order != NULL);
+
+    if (__pyx_t_1) {
+
+
+      /* "pateda/_accelerated/c_gibbs.pyx":404
+ *     if order == NULL or logits == NULL:
+ *         if order != NULL:
+ *             free(order)             # <<<<<<<<<<<<<<
+ *         if logits != NULL:
+ *             free(logits)
+*/
+      free(__pyx_v_order);
+
+      /* "pateda/_accelerated/c_gibbs.pyx":403
+ *     cdef double* logits = <double*>malloc(max_card * sizeof(double))
+ *     if order == NULL or logits == NULL:
+ *         if order != NULL:             # <<<<<<<<<<<<<<
+ *             free(order)
+ *         if logits != NULL:
+*/
+    }
+
+    /* "pateda/_accelerated/c_gibbs.pyx":405
+ *         if order != NULL:
+ *             free(order)
+ *         if logits != NULL:             # <<<<<<<<<<<<<<
+ *             free(logits)
+ *         return
+*/
+    __pyx_t_1 = (__pyx_v_logits != NULL);
+
+    if (__pyx_t_1) {
+
+
+      /* "pateda/_accelerated/c_gibbs.pyx":406
+ *             free(order)
+ *         if logits != NULL:
+ *             free(logits)             # <<<<<<<<<<<<<<
+ *         return
+ *     sm64_seed(&rng, seed)
+*/
+      free(__pyx_v_logits);
+
+      /* "pateda/_accelerated/c_gibbs.pyx":405
+ *         if order != NULL:
+ *             free(order)
+ *         if logits != NULL:             # <<<<<<<<<<<<<<
+ *             free(logits)
+ *         return
+*/
+    }
+
+    /* "pateda/_accelerated/c_gibbs.pyx":407
+ *         if logits != NULL:
+ *             free(logits)
+ *         return             # <<<<<<<<<<<<<<
+ *     sm64_seed(&rng, seed)
+ *     for i in range(n):
+*/
+    {
+    }
+    goto __pyx_L0;
+
+    /* "pateda/_accelerated/c_gibbs.pyx":402
+ *     cdef int64_t* order = <int64_t*>malloc(n * sizeof(int64_t))
+ *     cdef double* logits = <double*>malloc(max_card * sizeof(double))
+ *     if order == NULL or logits == NULL:             # <<<<<<<<<<<<<<
+ *         if order != NULL:
+ *             free(order)
+*/
+  }
+
+  /* "pateda/_accelerated/c_gibbs.pyx":408
+ *             free(logits)
+ *         return
+ *     sm64_seed(&rng, seed)             # <<<<<<<<<<<<<<
+ *     for i in range(n):
+ *         order[i] = i
+*/
+  __pyx_f_6pateda_12_accelerated_7c_gibbs_sm64_seed((&__pyx_v_rng), __pyx_v_seed);
+
+  /* "pateda/_accelerated/c_gibbs.pyx":409
+ *         return
+ *     sm64_seed(&rng, seed)
+ *     for i in range(n):             # <<<<<<<<<<<<<<
+ *         order[i] = i
+ *     for it in range(n_iters):
+*/
+
+  __pyx_t_3 = __pyx_v_n;
+  __pyx_t_4 = __pyx_t_3;
+
+  for (__pyx_t_5 = 0; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
+    __pyx_v_i = __pyx_t_5;
+
+    /* "pateda/_accelerated/c_gibbs.pyx":410
+ *     sm64_seed(&rng, seed)
+ *     for i in range(n):
+ *         order[i] = i             # <<<<<<<<<<<<<<
+ *     for it in range(n_iters):
+ *         if random_order:
+*/
+    (__pyx_v_order[__pyx_v_i]) = __pyx_v_i;
+  }
+
+
+  /* "pateda/_accelerated/c_gibbs.pyx":411
+ *     for i in range(n):
+ *         order[i] = i
+ *     for it in range(n_iters):             # <<<<<<<<<<<<<<
+ *         if random_order:
+ *             c_shuffle(order, n, &rng)
+*/
+
+  __pyx_t_3 = __pyx_v_n_iters;
+  __pyx_t_4 = __pyx_t_3;
+
+  for (__pyx_t_5 = 0; __pyx_t_5 < __pyx_t_4; __pyx_t_5+=1) {
+    __pyx_v_it = __pyx_t_5;
+
+    /* "pateda/_accelerated/c_gibbs.pyx":412
+ *         order[i] = i
+ *     for it in range(n_iters):
+ *         if random_order:             # <<<<<<<<<<<<<<
+ *             c_shuffle(order, n, &rng)
+ *         for a in range(n):
+*/
+    if (__pyx_v_random_order) {
+
+      /* "pateda/_accelerated/c_gibbs.pyx":413
+ *     for it in range(n_iters):
+ *         if random_order:
+ *             c_shuffle(order, n, &rng)             # <<<<<<<<<<<<<<
+ *         for a in range(n):
+ *             i = order[a]
+*/
+      __pyx_f_6pateda_12_accelerated_7c_gibbs_c_shuffle(__pyx_v_order, __pyx_v_n, (&__pyx_v_rng));
+
+      /* "pateda/_accelerated/c_gibbs.pyx":412
+ *         order[i] = i
+ *     for it in range(n_iters):
+ *         if random_order:             # <<<<<<<<<<<<<<
+ *             c_shuffle(order, n, &rng)
+ *         for a in range(n):
+*/
+    }
+
+    /* "pateda/_accelerated/c_gibbs.pyx":414
+ *         if random_order:
+ *             c_shuffle(order, n, &rng)
+ *         for a in range(n):             # <<<<<<<<<<<<<<
+ *             i = order[a]
+ *             k = card[i]
+*/
+
+    __pyx_t_6 = __pyx_v_n;
+    __pyx_t_7 = __pyx_t_6;
+
+    for (__pyx_t_8 = 0; __pyx_t_8 < __pyx_t_7; __pyx_t_8+=1) {
+      __pyx_v_a = __pyx_t_8;
+
+      /* "pateda/_accelerated/c_gibbs.pyx":415
+ *             c_shuffle(order, n, &rng)
+ *         for a in range(n):
+ *             i = order[a]             # <<<<<<<<<<<<<<
+ *             k = card[i]
+ *             for v in range(k):
+*/
+      __pyx_v_i = (__pyx_v_order[__pyx_v_a]);
+
+      /* "pateda/_accelerated/c_gibbs.pyx":416
+ *         for a in range(n):
+ *             i = order[a]
+ *             k = card[i]             # <<<<<<<<<<<<<<
+ *             for v in range(k):
+ *                 logits[v] = 0.0
+*/
+      __pyx_v_k = (__pyx_v_card[__pyx_v_i]);
+
+      /* "pateda/_accelerated/c_gibbs.pyx":417
+ *             i = order[a]
+ *             k = card[i]
+ *             for v in range(k):             # <<<<<<<<<<<<<<
+ *                 logits[v] = 0.0
+ *             for j in range(vr_off[i], vr_off[i + 1]):
+*/
+
+      __pyx_t_9 = __pyx_v_k;
+      __pyx_t_10 = __pyx_t_9;
+
+      for (__pyx_t_11 = 0; __pyx_t_11 < __pyx_t_10; __pyx_t_11+=1) {
+        __pyx_v_v = __pyx_t_11;
+
+        /* "pateda/_accelerated/c_gibbs.pyx":418
+ *             k = card[i]
+ *             for v in range(k):
+ *                 logits[v] = 0.0             # <<<<<<<<<<<<<<
+ *             for j in range(vr_off[i], vr_off[i + 1]):
+ *                 reg = vr_region[j]
+*/
+        (__pyx_v_logits[__pyx_v_v]) = 0.0;
+      }
+
+
+      /* "pateda/_accelerated/c_gibbs.pyx":419
+ *             for v in range(k):
+ *                 logits[v] = 0.0
+ *             for j in range(vr_off[i], vr_off[i + 1]):             # <<<<<<<<<<<<<<
+ *                 reg = vr_region[j]
+ *                 pos = vr_pos[j]
+*/
+
+      __pyx_t_9 = (__pyx_v_vr_off[(__pyx_v_i + 1)]);
+      __pyx_t_10 = __pyx_t_9;
+
+      for (__pyx_t_11 = (__pyx_v_vr_off[__pyx_v_i]); __pyx_t_11 < __pyx_t_10; __pyx_t_11+=1) {
+        __pyx_v_j = __pyx_t_11;
+
+        /* "pateda/_accelerated/c_gibbs.pyx":420
+ *                 logits[v] = 0.0
+ *             for j in range(vr_off[i], vr_off[i + 1]):
+ *                 reg = vr_region[j]             # <<<<<<<<<<<<<<
+ *                 pos = vr_pos[j]
+ *                 off = reg_off[reg]
+*/
+        __pyx_v_reg = (__pyx_v_vr_region[__pyx_v_j]);
+
+        /* "pateda/_accelerated/c_gibbs.pyx":421
+ *             for j in range(vr_off[i], vr_off[i + 1]):
+ *                 reg = vr_region[j]
+ *                 pos = vr_pos[j]             # <<<<<<<<<<<<<<
+ *                 off = reg_off[reg]
+ *                 base = 0                                   # config index with X_i = 0
+*/
+        __pyx_v_pos = (__pyx_v_vr_pos[__pyx_v_j]);
+
+        /* "pateda/_accelerated/c_gibbs.pyx":422
+ *                 reg = vr_region[j]
+ *                 pos = vr_pos[j]
+ *                 off = reg_off[reg]             # <<<<<<<<<<<<<<
+ *                 base = 0                                   # config index with X_i = 0
+ *                 for kk in range(reg_off[reg + 1] - off):
+*/
+        __pyx_v_off = (__pyx_v_reg_off[__pyx_v_reg]);
+
+        /* "pateda/_accelerated/c_gibbs.pyx":423
+ *                 pos = vr_pos[j]
+ *                 off = reg_off[reg]
+ *                 base = 0                                   # config index with X_i = 0             # <<<<<<<<<<<<<<
+ *                 for kk in range(reg_off[reg + 1] - off):
+ *                     if kk != pos:
+*/
+        __pyx_v_base = 0;
+
+        /* "pateda/_accelerated/c_gibbs.pyx":424
+ *                 off = reg_off[reg]
+ *                 base = 0                                   # config index with X_i = 0
+ *                 for kk in range(reg_off[reg + 1] - off):             # <<<<<<<<<<<<<<
+ *                     if kk != pos:
+ *                         base += x[reg_vars[off + kk]] * reg_acc[off + kk]
+*/
+
+        __pyx_t_12 = ((__pyx_v_reg_off[(__pyx_v_reg + 1)]) - __pyx_v_off);
+        __pyx_t_13 = __pyx_t_12;
+
+        for (__pyx_t_14 = 0; __pyx_t_14 < __pyx_t_13; __pyx_t_14+=1) {
+          __pyx_v_kk = __pyx_t_14;
+
+          /* "pateda/_accelerated/c_gibbs.pyx":425
+ *                 base = 0                                   # config index with X_i = 0
+ *                 for kk in range(reg_off[reg + 1] - off):
+ *                     if kk != pos:             # <<<<<<<<<<<<<<
+ *                         base += x[reg_vars[off + kk]] * reg_acc[off + kk]
+ *                 for v in range(k):
+*/
+          __pyx_t_1 = (__pyx_v_kk != __pyx_v_pos);
+
+          if (__pyx_t_1) {
+
+
+            /* "pateda/_accelerated/c_gibbs.pyx":426
+ *                 for kk in range(reg_off[reg + 1] - off):
+ *                     if kk != pos:
+ *                         base += x[reg_vars[off + kk]] * reg_acc[off + kk]             # <<<<<<<<<<<<<<
+ *                 for v in range(k):
+ *                     logits[v] += counting[reg] * log_tab[tab_off[reg] + base + v * reg_acc[off + pos]]
+*/
+            __pyx_v_base = (__pyx_v_base + ((__pyx_v_x[(__pyx_v_reg_vars[(__pyx_v_off + __pyx_v_kk)])]) * (__pyx_v_reg_acc[(__pyx_v_off + __pyx_v_kk)])));
+
+            /* "pateda/_accelerated/c_gibbs.pyx":425
+ *                 base = 0                                   # config index with X_i = 0
+ *                 for kk in range(reg_off[reg + 1] - off):
+ *                     if kk != pos:             # <<<<<<<<<<<<<<
+ *                         base += x[reg_vars[off + kk]] * reg_acc[off + kk]
+ *                 for v in range(k):
+*/
+          }
+        }
+
+
+        /* "pateda/_accelerated/c_gibbs.pyx":427
+ *                     if kk != pos:
+ *                         base += x[reg_vars[off + kk]] * reg_acc[off + kk]
+ *                 for v in range(k):             # <<<<<<<<<<<<<<
+ *                     logits[v] += counting[reg] * log_tab[tab_off[reg] + base + v * reg_acc[off + pos]]
+ *             mx = logits[0]
+*/
+
+        __pyx_t_12 = __pyx_v_k;
+        __pyx_t_13 = __pyx_t_12;
+
+        for (__pyx_t_14 = 0; __pyx_t_14 < __pyx_t_13; __pyx_t_14+=1) {
+          __pyx_v_v = __pyx_t_14;
+
+          /* "pateda/_accelerated/c_gibbs.pyx":428
+ *                         base += x[reg_vars[off + kk]] * reg_acc[off + kk]
+ *                 for v in range(k):
+ *                     logits[v] += counting[reg] * log_tab[tab_off[reg] + base + v * reg_acc[off + pos]]             # <<<<<<<<<<<<<<
+ *             mx = logits[0]
+ *             for v in range(1, k):
+*/
+
+          __pyx_t_15 = __pyx_v_v;
+          (__pyx_v_logits[__pyx_t_15]) = ((__pyx_v_logits[__pyx_t_15]) + ((__pyx_v_counting[__pyx_v_reg]) * (__pyx_v_log_tab[(((__pyx_v_tab_off[__pyx_v_reg]) + __pyx_v_base) + (__pyx_v_v * (__pyx_v_reg_acc[(__pyx_v_off + __pyx_v_pos)])))])));
+        }
+
+      }
+
+
+      /* "pateda/_accelerated/c_gibbs.pyx":429
+ *                 for v in range(k):
+ *                     logits[v] += counting[reg] * log_tab[tab_off[reg] + base + v * reg_acc[off + pos]]
+ *             mx = logits[0]             # <<<<<<<<<<<<<<
+ *             for v in range(1, k):
+ *                 if logits[v] > mx:
+*/
+      __pyx_v_mx = (__pyx_v_logits[0]);
+
+      /* "pateda/_accelerated/c_gibbs.pyx":430
+ *                     logits[v] += counting[reg] * log_tab[tab_off[reg] + base + v * reg_acc[off + pos]]
+ *             mx = logits[0]
+ *             for v in range(1, k):             # <<<<<<<<<<<<<<
+ *                 if logits[v] > mx:
+ *                     mx = logits[v]
+*/
+
+      __pyx_t_9 = __pyx_v_k;
+      __pyx_t_10 = __pyx_t_9;
+
+      for (__pyx_t_11 = 1; __pyx_t_11 < __pyx_t_10; __pyx_t_11+=1) {
+        __pyx_v_v = __pyx_t_11;
+
+        /* "pateda/_accelerated/c_gibbs.pyx":431
+ *             mx = logits[0]
+ *             for v in range(1, k):
+ *                 if logits[v] > mx:             # <<<<<<<<<<<<<<
+ *                     mx = logits[v]
+ *             tot = 0.0
+*/
+        __pyx_t_1 = ((__pyx_v_logits[__pyx_v_v]) > __pyx_v_mx);
+
+        if (__pyx_t_1) {
+
+
+          /* "pateda/_accelerated/c_gibbs.pyx":432
+ *             for v in range(1, k):
+ *                 if logits[v] > mx:
+ *                     mx = logits[v]             # <<<<<<<<<<<<<<
+ *             tot = 0.0
+ *             for v in range(k):
+*/
+          __pyx_v_mx = (__pyx_v_logits[__pyx_v_v]);
+
+          /* "pateda/_accelerated/c_gibbs.pyx":431
+ *             mx = logits[0]
+ *             for v in range(1, k):
+ *                 if logits[v] > mx:             # <<<<<<<<<<<<<<
+ *                     mx = logits[v]
+ *             tot = 0.0
+*/
+        }
+      }
+
+
+      /* "pateda/_accelerated/c_gibbs.pyx":433
+ *                 if logits[v] > mx:
+ *                     mx = logits[v]
+ *             tot = 0.0             # <<<<<<<<<<<<<<
+ *             for v in range(k):
+ *                 logits[v] = exp(logits[v] - mx)
+*/
+      __pyx_v_tot = 0.0;
+
+      /* "pateda/_accelerated/c_gibbs.pyx":434
+ *                     mx = logits[v]
+ *             tot = 0.0
+ *             for v in range(k):             # <<<<<<<<<<<<<<
+ *                 logits[v] = exp(logits[v] - mx)
+ *                 tot = tot + logits[v]
+*/
+
+      __pyx_t_9 = __pyx_v_k;
+      __pyx_t_10 = __pyx_t_9;
+
+      for (__pyx_t_11 = 0; __pyx_t_11 < __pyx_t_10; __pyx_t_11+=1) {
+        __pyx_v_v = __pyx_t_11;
+
+        /* "pateda/_accelerated/c_gibbs.pyx":435
+ *             tot = 0.0
+ *             for v in range(k):
+ *                 logits[v] = exp(logits[v] - mx)             # <<<<<<<<<<<<<<
+ *                 tot = tot + logits[v]
+ *             u = sm64_uniform(&rng) * tot
+*/
+        (__pyx_v_logits[__pyx_v_v]) = exp(((__pyx_v_logits[__pyx_v_v]) - __pyx_v_mx));
+
+        /* "pateda/_accelerated/c_gibbs.pyx":436
+ *             for v in range(k):
+ *                 logits[v] = exp(logits[v] - mx)
+ *                 tot = tot + logits[v]             # <<<<<<<<<<<<<<
+ *             u = sm64_uniform(&rng) * tot
+ *             acc_p = 0.0
+*/
+        __pyx_v_tot = (__pyx_v_tot + (__pyx_v_logits[__pyx_v_v]));
+      }
+
+
+      /* "pateda/_accelerated/c_gibbs.pyx":437
+ *                 logits[v] = exp(logits[v] - mx)
+ *                 tot = tot + logits[v]
+ *             u = sm64_uniform(&rng) * tot             # <<<<<<<<<<<<<<
+ *             acc_p = 0.0
+ *             pick = k - 1
+*/
+      __pyx_v_u = (__pyx_f_6pateda_12_accelerated_7c_gibbs_sm64_uniform((&__pyx_v_rng)) * __pyx_v_tot);
+
+      /* "pateda/_accelerated/c_gibbs.pyx":438
+ *                 tot = tot + logits[v]
+ *             u = sm64_uniform(&rng) * tot
+ *             acc_p = 0.0             # <<<<<<<<<<<<<<
+ *             pick = k - 1
+ *             for v in range(k):
+*/
+      __pyx_v_acc_p = 0.0;
+
+      /* "pateda/_accelerated/c_gibbs.pyx":439
+ *             u = sm64_uniform(&rng) * tot
+ *             acc_p = 0.0
+ *             pick = k - 1             # <<<<<<<<<<<<<<
+ *             for v in range(k):
+ *                 acc_p = acc_p + logits[v]
+*/
+      __pyx_v_pick = (__pyx_v_k - 1);
+
+      /* "pateda/_accelerated/c_gibbs.pyx":440
+ *             acc_p = 0.0
+ *             pick = k - 1
+ *             for v in range(k):             # <<<<<<<<<<<<<<
+ *                 acc_p = acc_p + logits[v]
+ *                 if u < acc_p:
+*/
+
+      __pyx_t_9 = __pyx_v_k;
+      __pyx_t_10 = __pyx_t_9;
+
+      for (__pyx_t_11 = 0; __pyx_t_11 < __pyx_t_10; __pyx_t_11+=1) {
+        __pyx_v_v = __pyx_t_11;
+
+        /* "pateda/_accelerated/c_gibbs.pyx":441
+ *             pick = k - 1
+ *             for v in range(k):
+ *                 acc_p = acc_p + logits[v]             # <<<<<<<<<<<<<<
+ *                 if u < acc_p:
+ *                     pick = v
+*/
+        __pyx_v_acc_p = (__pyx_v_acc_p + (__pyx_v_logits[__pyx_v_v]));
+
+        /* "pateda/_accelerated/c_gibbs.pyx":442
+ *             for v in range(k):
+ *                 acc_p = acc_p + logits[v]
+ *                 if u < acc_p:             # <<<<<<<<<<<<<<
+ *                     pick = v
+ *                     break
+*/
+        __pyx_t_1 = (__pyx_v_u < __pyx_v_acc_p);
+
+        if (__pyx_t_1) {
+
+
+          /* "pateda/_accelerated/c_gibbs.pyx":443
+ *                 acc_p = acc_p + logits[v]
+ *                 if u < acc_p:
+ *                     pick = v             # <<<<<<<<<<<<<<
+ *                     break
+ *             x[i] = pick
+*/
+          __pyx_v_pick = __pyx_v_v;
+
+          /* "pateda/_accelerated/c_gibbs.pyx":444
+ *                 if u < acc_p:
+ *                     pick = v
+ *                     break             # <<<<<<<<<<<<<<
+ *             x[i] = pick
+ *     free(order)
+*/
+          goto __pyx_L30_break;
+
+          /* "pateda/_accelerated/c_gibbs.pyx":442
+ *             for v in range(k):
+ *                 acc_p = acc_p + logits[v]
+ *                 if u < acc_p:             # <<<<<<<<<<<<<<
+ *                     pick = v
+ *                     break
+*/
+        }
+      }
+      __pyx_L30_break:;
+
+
+      /* "pateda/_accelerated/c_gibbs.pyx":445
+ *                     pick = v
+ *                     break
+ *             x[i] = pick             # <<<<<<<<<<<<<<
+ *     free(order)
+ *     free(logits)
+*/
+      (__pyx_v_x[__pyx_v_i]) = __pyx_v_pick;
+    }
+
+  }
+
+
+  /* "pateda/_accelerated/c_gibbs.pyx":446
+ *                     break
+ *             x[i] = pick
+ *     free(order)             # <<<<<<<<<<<<<<
+ *     free(logits)
+ * 
+*/
+  free(__pyx_v_order);
+
+  /* "pateda/_accelerated/c_gibbs.pyx":447
+ *             x[i] = pick
+ *     free(order)
+ *     free(logits)             # <<<<<<<<<<<<<<
+ * 
+ * 
+*/
+  free(__pyx_v_logits);
+
+  /* "pateda/_accelerated/c_gibbs.pyx":379
+ * # ===========================================================================
+ * 
+ * cdef void _kikuchi_chain(             # <<<<<<<<<<<<<<
+ *     int64_t* x,
+ *     int64_t n,
+*/
+
+  /* function exit code */
+  __pyx_L0:;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+/* "pateda/_accelerated/c_gibbs.pyx":450
+ * 
+ * 
+ * def c_kikuchi_gibbs(             # <<<<<<<<<<<<<<
+ *     int64_t[:, ::1] pop,
+ *     const int64_t[::1] card,
+*/
+
+/* Python wrapper */
+static PyObject *__pyx_pw_6pateda_12_accelerated_7c_gibbs_3c_kikuchi_gibbs(PyObject *__pyx_self, 
+#if CYTHON_VECTORCALL
+PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
+#else
+PyObject *__pyx_args, PyObject *__pyx_kwds
+#endif
+); /*proto*/
+PyDoc_STRVAR(__pyx_doc_6pateda_12_accelerated_7c_gibbs_2c_kikuchi_gibbs, "c_kikuchi_gibbs(int64_t[:, ::1] pop, const int64_t[::1] card, const int64_t[::1] reg_off, const int64_t[::1] reg_vars, const int64_t[::1] reg_acc, const int64_t[::1] tab_off, const double[::1] log_tab, const double[::1] counting, const int64_t[::1] vr_off, const int64_t[::1] vr_region, const int64_t[::1] vr_pos, int64_t n_iters, bool random_order, uint64_t seed, int num_threads=0)\n\nGibbs sweeps on a Kikuchi approximation, in place on ``pop`` (``m`` chains, ``n`` variables).\n\nEvery chain is independent (its own SplitMix64 stream and, with ``random_order``, its own\nvisiting order per sweep).  The full conditional of ``X_i`` is\n``softmax_v( sum_{R containing i} c_R * log p_R(x_R with x_i = v) )`` (Santana 2005, Eq. 15),\nevaluated in log space exactly as ``SampleKikuchi``.  Threads: OpenMP over chains.");
+static PyMethodDef __pyx_mdef_6pateda_12_accelerated_7c_gibbs_3c_kikuchi_gibbs = {"c_kikuchi_gibbs", (PyCFunction)(void(*)(void))(__Pyx_PyCFunction_FastCallWithKeywords)__pyx_pw_6pateda_12_accelerated_7c_gibbs_3c_kikuchi_gibbs, __Pyx_METH_FASTCALL|METH_KEYWORDS, __pyx_doc_6pateda_12_accelerated_7c_gibbs_2c_kikuchi_gibbs};
+static PyObject *__pyx_pw_6pateda_12_accelerated_7c_gibbs_3c_kikuchi_gibbs(PyObject *__pyx_self, 
+#if CYTHON_VECTORCALL
+PyObject *const *__pyx_args, Py_ssize_t __pyx_nargs, PyObject *__pyx_kwds
+#else
+PyObject *__pyx_args, PyObject *__pyx_kwds
+#endif
+) {
+  __Pyx_memviewslice __pyx_v_pop = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_card = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_reg_off = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_reg_vars = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_reg_acc = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_tab_off = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_log_tab = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_counting = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_vr_off = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_vr_region = { 0, 0, { 0 }, { 0 }, { 0 } };
+  __Pyx_memviewslice __pyx_v_vr_pos = { 0, 0, { 0 }, { 0 }, { 0 } };
+  int64_t __pyx_v_n_iters;
+  int __pyx_v_random_order;
+  uint64_t __pyx_v_seed;
+  int __pyx_v_num_threads;
+  #if !CYTHON_VECTORCALL
+  CYTHON_UNUSED Py_ssize_t __pyx_nargs;
+  #endif
+  CYTHON_UNUSED PyObject *const *__pyx_kwvalues;
+  PyObject* values[15] = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+  int __pyx_lineno = 0;
+  const char *__pyx_filename = NULL;
+  int __pyx_clineno = 0;
+  PyObject *__pyx_r = 0;
+  __Pyx_RefNannyDeclarations
+  __Pyx_RefNannySetupContext("c_kikuchi_gibbs (wrapper)", 0);
+  #if !CYTHON_VECTORCALL
+  #if CYTHON_ASSUME_SAFE_SIZE
+  __pyx_nargs = PyTuple_GET_SIZE(__pyx_args);
+  #else
+  __pyx_nargs = PyTuple_Size(__pyx_args); if (unlikely(__pyx_nargs < 0)) return NULL;
+  #endif
+  #endif
+  __pyx_kwvalues = __Pyx_KwValues_FASTCALL(__pyx_args, __pyx_nargs);
+  {
+    PyObject ** const __pyx_pyargnames[] = {&__pyx_mstate_global->__pyx_n_u_pop,&__pyx_mstate_global->__pyx_n_u_card,&__pyx_mstate_global->__pyx_n_u_reg_off,&__pyx_mstate_global->__pyx_n_u_reg_vars,&__pyx_mstate_global->__pyx_n_u_reg_acc,&__pyx_mstate_global->__pyx_n_u_tab_off,&__pyx_mstate_global->__pyx_n_u_log_tab,&__pyx_mstate_global->__pyx_n_u_counting,&__pyx_mstate_global->__pyx_n_u_vr_off,&__pyx_mstate_global->__pyx_n_u_vr_region,&__pyx_mstate_global->__pyx_n_u_vr_pos,&__pyx_mstate_global->__pyx_n_u_n_iters,&__pyx_mstate_global->__pyx_n_u_random_order,&__pyx_mstate_global->__pyx_n_u_seed,&__pyx_mstate_global->__pyx_n_u_num_threads,0};
+    const Py_ssize_t __pyx_kwds_len = (__pyx_kwds) ? __Pyx_NumKwargs_FASTCALL(__pyx_kwds) : 0;
+    if (unlikely(__pyx_kwds_len < 0)) __PYX_ERR(0, 450, __pyx_L3_error)
+    if (__pyx_kwds_len > 0) {
+      switch (__pyx_nargs) {
+        case 15:
+        values[14] = __Pyx_ArgRef_FASTCALL(__pyx_args, 14);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[14])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case 14:
+        values[13] = __Pyx_ArgRef_FASTCALL(__pyx_args, 13);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case 13:
+        values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case 12:
+        values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case 11:
+        values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case 10:
+        values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  9:
+        values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  8:
+        values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  7:
+        values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  6:
+        values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  5:
+        values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  4:
+        values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  3:
+        values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  2:
+        values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  1:
+        values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case  0: break;
+        default: goto __pyx_L5_argtuple_error;
+      }
+      const Py_ssize_t kwd_pos_args = __pyx_nargs;
+      if (__Pyx_ParseKeywords(__pyx_kwds, __pyx_kwvalues, __pyx_pyargnames, 0, values, kwd_pos_args, __pyx_kwds_len, "c_kikuchi_gibbs", 0) < (0)) __PYX_ERR(0, 450, __pyx_L3_error)
+      for (Py_ssize_t i = __pyx_nargs; i < 14; i++) {
+        if (unlikely(!values[i])) { __Pyx_RaiseArgtupleInvalid("c_kikuchi_gibbs", 0, 14, 15, i); __PYX_ERR(0, 450, __pyx_L3_error) }
+      }
+    } else {
+      switch (__pyx_nargs) {
+        case 15:
+        values[14] = __Pyx_ArgRef_FASTCALL(__pyx_args, 14);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[14])) __PYX_ERR(0, 450, __pyx_L3_error)
+        CYTHON_FALLTHROUGH;
+        case 14:
+        values[13] = __Pyx_ArgRef_FASTCALL(__pyx_args, 13);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[13])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[12] = __Pyx_ArgRef_FASTCALL(__pyx_args, 12);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[12])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[11] = __Pyx_ArgRef_FASTCALL(__pyx_args, 11);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[11])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[10] = __Pyx_ArgRef_FASTCALL(__pyx_args, 10);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[10])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[9] = __Pyx_ArgRef_FASTCALL(__pyx_args, 9);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[9])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[8] = __Pyx_ArgRef_FASTCALL(__pyx_args, 8);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[8])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[7] = __Pyx_ArgRef_FASTCALL(__pyx_args, 7);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[7])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[6] = __Pyx_ArgRef_FASTCALL(__pyx_args, 6);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[6])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[5] = __Pyx_ArgRef_FASTCALL(__pyx_args, 5);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[5])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[4] = __Pyx_ArgRef_FASTCALL(__pyx_args, 4);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[4])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[3] = __Pyx_ArgRef_FASTCALL(__pyx_args, 3);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[3])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[2] = __Pyx_ArgRef_FASTCALL(__pyx_args, 2);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[2])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[1] = __Pyx_ArgRef_FASTCALL(__pyx_args, 1);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[1])) __PYX_ERR(0, 450, __pyx_L3_error)
+        values[0] = __Pyx_ArgRef_FASTCALL(__pyx_args, 0);
+        if (!CYTHON_ASSUME_SAFE_MACROS && unlikely(!values[0])) __PYX_ERR(0, 450, __pyx_L3_error)
+        break;
+        default: goto __pyx_L5_argtuple_error;
+      }
+    }
+    __pyx_v_pop = __Pyx_PyObject_to_MemoryviewSlice_d_dc_nn_int64_t(values[0], PyBUF_WRITABLE); if (unlikely(!__pyx_v_pop.memview)) __PYX_ERR(0, 451, __pyx_L3_error)
+    __pyx_v_card = __Pyx_PyObject_to_MemoryviewSlice_dc_nn_int64_t__const__(values[1], 0); if (unlikely(!__pyx_v_card.memview)) __PYX_ERR(0, 452, __pyx_L3_error)
+    __pyx_v_reg_off = __Pyx_PyObject_to_MemoryviewSlice_dc_nn_int64_t__const__(values[2], 0); if (unlikely(!__pyx_v_reg_off.memview)) __PYX_ERR(0, 453, __pyx_L3_error)
+    __pyx_v_reg_vars = __Pyx_PyObject_to_MemoryviewSlice_dc_nn_int64_t__const__(values[3], 0); if (unlikely(!__pyx_v_reg_vars.memview)) __PYX_ERR(0, 454, __pyx_L3_error)
+    __pyx_v_reg_acc = __Pyx_PyObject_to_MemoryviewSlice_dc_nn_int64_t__const__(values[4], 0); if (unlikely(!__pyx_v_reg_acc.memview)) __PYX_ERR(0, 455, __pyx_L3_error)
+    __pyx_v_tab_off = __Pyx_PyObject_to_MemoryviewSlice_dc_nn_int64_t__const__(values[5], 0); if (unlikely(!__pyx_v_tab_off.memview)) __PYX_ERR(0, 456, __pyx_L3_error)
+    __pyx_v_log_tab = __Pyx_PyObject_to_MemoryviewSlice_dc_double__const__(values[6], 0); if (unlikely(!__pyx_v_log_tab.memview)) __PYX_ERR(0, 457, __pyx_L3_error)
+    __pyx_v_counting = __Pyx_PyObject_to_MemoryviewSlice_dc_double__const__(values[7], 0); if (unlikely(!__pyx_v_counting.memview)) __PYX_ERR(0, 458, __pyx_L3_error)
+    __pyx_v_vr_off = __Pyx_PyObject_to_MemoryviewSlice_dc_nn_int64_t__const__(values[8], 0); if (unlikely(!__pyx_v_vr_off.memview)) __PYX_ERR(0, 459, __pyx_L3_error)
+    __pyx_v_vr_region = __Pyx_PyObject_to_MemoryviewSlice_dc_nn_int64_t__const__(values[9], 0); if (unlikely(!__pyx_v_vr_region.memview)) __PYX_ERR(0, 460, __pyx_L3_error)
+    __pyx_v_vr_pos = __Pyx_PyObject_to_MemoryviewSlice_dc_nn_int64_t__const__(values[10], 0); if (unlikely(!__pyx_v_vr_pos.memview)) __PYX_ERR(0, 461, __pyx_L3_error)
+    __pyx_v_n_iters = __Pyx_PyLong_As_int64_t(values[11]); if (unlikely((__pyx_v_n_iters == ((int64_t)-1)) && PyErr_Occurred())) __PYX_ERR(0, 462, __pyx_L3_error)
+    __pyx_v_random_order = __Pyx_PyObject_IsTrue(values[12]); if (unlikely((__pyx_v_random_order == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 463, __pyx_L3_error)
+    __pyx_v_seed = __Pyx_PyLong_As_uint64_t(values[13]); if (unlikely((__pyx_v_seed == ((uint64_t)-1)) && PyErr_Occurred())) __PYX_ERR(0, 464, __pyx_L3_error)
+    if (values[14]) {
+      __pyx_v_num_threads = __Pyx_PyLong_As_int(values[14]); if (unlikely((__pyx_v_num_threads == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 465, __pyx_L3_error)
+    } else {
+      __pyx_v_num_threads = ((int)((int)0));
+    }
+  }
+  goto __pyx_L6_skip;
+  __pyx_L5_argtuple_error:;
+  __Pyx_RaiseArgtupleInvalid("c_kikuchi_gibbs", 0, 14, 15, __pyx_nargs); __PYX_ERR(0, 450, __pyx_L3_error)
+  __pyx_L6_skip:;
+  goto __pyx_L4_argument_unpacking_done;
+  __pyx_L3_error:;
+  for (Py_ssize_t __pyx_temp=0; __pyx_temp < (Py_ssize_t)(sizeof(values)/sizeof(values[0])); ++__pyx_temp) {
+    Py_XDECREF(values[__pyx_temp]);
+  }
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_pop, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_card, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_reg_off, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_reg_vars, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_reg_acc, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_tab_off, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_log_tab, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_counting, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_vr_off, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_vr_region, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_vr_pos, 1);
+  __Pyx_AddTraceback("pateda._accelerated.c_gibbs.c_kikuchi_gibbs", __pyx_clineno, __pyx_lineno, __pyx_filename);
+  __Pyx_RefNannyFinishContext();
+  return NULL;
+  __pyx_L4_argument_unpacking_done:;
+  __pyx_r = __pyx_pf_6pateda_12_accelerated_7c_gibbs_2c_kikuchi_gibbs(__pyx_self, __pyx_v_pop, __pyx_v_card, __pyx_v_reg_off, __pyx_v_reg_vars, __pyx_v_reg_acc, __pyx_v_tab_off, __pyx_v_log_tab, __pyx_v_counting, __pyx_v_vr_off, __pyx_v_vr_region, __pyx_v_vr_pos, __pyx_v_n_iters, __pyx_v_random_order, __pyx_v_seed, __pyx_v_num_threads);
+
+  /* function exit code */
+  for (Py_ssize_t __pyx_temp=0; __pyx_temp < (Py_ssize_t)(sizeof(values)/sizeof(values[0])); ++__pyx_temp) {
+    Py_XDECREF(values[__pyx_temp]);
+  }
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_pop, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_card, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_reg_off, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_reg_vars, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_reg_acc, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_tab_off, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_log_tab, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_counting, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_vr_off, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_vr_region, 1);
+  __PYX_XCLEAR_MEMVIEW(&__pyx_v_vr_pos, 1);
+
+
+
+
+  __Pyx_RefNannyFinishContext();
+  return __pyx_r;
+}
+
+static PyObject *__pyx_pf_6pateda_12_accelerated_7c_gibbs_2c_kikuchi_gibbs(CYTHON_UNUSED PyObject *__pyx_self, __Pyx_memviewslice __pyx_v_pop, __Pyx_memviewslice __pyx_v_card, __Pyx_memviewslice __pyx_v_reg_off, __Pyx_memviewslice __pyx_v_reg_vars, __Pyx_memviewslice __pyx_v_reg_acc, __Pyx_memviewslice __pyx_v_tab_off, __Pyx_memviewslice __pyx_v_log_tab, __Pyx_memviewslice __pyx_v_counting, __Pyx_memviewslice __pyx_v_vr_off, __Pyx_memviewslice __pyx_v_vr_region, __Pyx_memviewslice __pyx_v_vr_pos, int64_t __pyx_v_n_iters, int __pyx_v_random_order, uint64_t __pyx_v_seed, int __pyx_v_num_threads) {
+  int64_t __pyx_v_m;
+  int64_t __pyx_v_n;
+  int64_t __pyx_v_s;
+  int64_t __pyx_v_i;
+  int64_t __pyx_v_max_card;
+  int64_t const *__pyx_v_reg_off_p;
+  int64_t const *__pyx_v_reg_vars_p;
+  int64_t const *__pyx_v_reg_acc_p;
+  int64_t const *__pyx_v_tab_off_p;
+  double const *__pyx_v_log_tab_p;
+  double const *__pyx_v_counting_p;
+  int64_t const *__pyx_v_vr_region_p;
+  int64_t const *__pyx_v_vr_pos_p;
+  PyObject *__pyx_r = NULL;
+  __Pyx_RefNannyDeclarations
+  int __pyx_t_1;
+  PyObject *__pyx_t_2 = NULL;
+  PyObject *__pyx_t_3 = NULL;
+  PyObject *__pyx_t_4 = NULL;
+  PyObject *__pyx_t_5 = NULL;
+  PyObject *__pyx_t_6[5];
+  Py_ssize_t __pyx_t_7;
+  int __pyx_t_8;
+  PyObject *__pyx_t_9 = NULL;
+  size_t __pyx_t_10;
+  int64_t __pyx_t_11;
+  int64_t __pyx_t_12;
+  int64_t __pyx_t_13;
+  Py_ssize_t __pyx_t_14;
+  int __pyx_t_15;
+  int64_t const *__pyx_t_16;
+  int64_t const *__pyx_t_17;
+  int64_t const *__pyx_t_18;
+  int64_t const *__pyx_t_19;
+  double const *__pyx_t_20;
+  double const *__pyx_t_21;
+  int64_t const *__pyx_t_22;
+  int64_t const *__pyx_t_23;
+  Py_ssize_t __pyx_t_24;
+  Py_ssize_t __pyx_t_25;
+  Py_ssize_t __pyx_t_26;
+  int __pyx_lineno = 0;
+  const char *__pyx_filename = NULL;
+  int __pyx_clineno = 0;
+  __Pyx_RefNannySetupContext("c_kikuchi_gibbs", 0);
+
+
+  /* "pateda/_accelerated/c_gibbs.pyx":474
+ *     evaluated in log space exactly as ``SampleKikuchi``.  Threads: OpenMP over chains.
+ *     """
+ *     cdef int64_t m = pop.shape[0]             # <<<<<<<<<<<<<<
+ *     cdef int64_t n = pop.shape[1]
+ *     cdef int64_t s, i
+*/
+  __pyx_v_m = (__pyx_v_pop.shape[0]);
+
+  /* "pateda/_accelerated/c_gibbs.pyx":475
+ *     """
+ *     cdef int64_t m = pop.shape[0]
+ *     cdef int64_t n = pop.shape[1]             # <<<<<<<<<<<<<<
+ *     cdef int64_t s, i
+ *     if card.shape[0] < n:
+*/
+  __pyx_v_n = (__pyx_v_pop.shape[1]);
+
+  /* "pateda/_accelerated/c_gibbs.pyx":477
+ *     cdef int64_t n = pop.shape[1]
+ *     cdef int64_t s, i
+ *     if card.shape[0] < n:             # <<<<<<<<<<<<<<
+ *         raise ValueError(f"cardinality length ({card.shape[0]}) < n_vars ({n})")
+ *     if vr_off.shape[0] < n + 1:
+*/
+  __pyx_t_1 = ((__pyx_v_card.shape[0]) < __pyx_v_n);
+
+  if (unlikely(__pyx_t_1)) {
+
+
+    /* "pateda/_accelerated/c_gibbs.pyx":478
+ *     cdef int64_t s, i
+ *     if card.shape[0] < n:
+ *         raise ValueError(f"cardinality length ({card.shape[0]}) < n_vars ({n})")             # <<<<<<<<<<<<<<
+ *     if vr_off.shape[0] < n + 1:
+ *         raise ValueError(f"vr_off length ({vr_off.shape[0]}) < n_vars + 1 ({n + 1})")
+*/
+    __pyx_t_3 = NULL;
+    __pyx_t_4 = __Pyx_PyUnicode_From_Py_ssize_t((__pyx_v_card.shape[0]), 0, ' ', 'd'); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 478, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_4);
+    __pyx_t_5 = __Pyx_PyUnicode_From_int64_t(__pyx_v_n, 0, ' ', 'd'); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 478, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_5);
+    __pyx_t_6[0] = __pyx_mstate_global->__pyx_kp_u_cardinality_length;
+    __pyx_t_6[1] = __pyx_t_4;
+    __pyx_t_6[2] = __pyx_mstate_global->__pyx_kp_u_n_vars_2;
+    __pyx_t_6[3] = __pyx_t_5;
+    __pyx_t_6[4] = __pyx_mstate_global->__pyx_kp_u__5;
+    __pyx_t_7 = 33;
+    #if __Pyx_PyUnicode_Join_CAN_USE_KIND_AND_LENGTH
+    __pyx_t_7 += __Pyx_PyUnicode_GET_LENGTH(__pyx_t_6[1]) + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_6[3]);
+    #endif
+    __pyx_t_8 = 0;
+    __pyx_t_9 = __Pyx_PyUnicode_Join(__pyx_t_6, 5, __pyx_t_7, __pyx_t_8);
+    if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 478, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_9);
+    __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
+    __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
+    __pyx_t_10 = 1;
+    {
+      PyObject *__pyx_callargs[2] = {__pyx_t_3, __pyx_t_9};
+      __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_10, (2-__pyx_t_10) | (__pyx_t_10*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
+      __Pyx_XDECREF(__pyx_t_3); __pyx_t_3 = 0;
+      __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 478, __pyx_L1_error)
+      __Pyx_GOTREF(__pyx_t_2);
+    }
+    __Pyx_Raise(__pyx_t_2, 0, 0, 0);
+    __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
+    __PYX_ERR(0, 478, __pyx_L1_error)
+
+    /* "pateda/_accelerated/c_gibbs.pyx":477
+ *     cdef int64_t n = pop.shape[1]
+ *     cdef int64_t s, i
+ *     if card.shape[0] < n:             # <<<<<<<<<<<<<<
+ *         raise ValueError(f"cardinality length ({card.shape[0]}) < n_vars ({n})")
+ *     if vr_off.shape[0] < n + 1:
+*/
+  }
+
+  /* "pateda/_accelerated/c_gibbs.pyx":479
+ *     if card.shape[0] < n:
+ *         raise ValueError(f"cardinality length ({card.shape[0]}) < n_vars ({n})")
+ *     if vr_off.shape[0] < n + 1:             # <<<<<<<<<<<<<<
+ *         raise ValueError(f"vr_off length ({vr_off.shape[0]}) < n_vars + 1 ({n + 1})")
+ *     if reg_off.shape[0] != tab_off.shape[0]:
+*/
+  __pyx_t_1 = ((__pyx_v_vr_off.shape[0]) < (__pyx_v_n + 1));
+
+  if (unlikely(__pyx_t_1)) {
+
+
+    /* "pateda/_accelerated/c_gibbs.pyx":480
+ *         raise ValueError(f"cardinality length ({card.shape[0]}) < n_vars ({n})")
+ *     if vr_off.shape[0] < n + 1:
+ *         raise ValueError(f"vr_off length ({vr_off.shape[0]}) < n_vars + 1 ({n + 1})")             # <<<<<<<<<<<<<<
+ *     if reg_off.shape[0] != tab_off.shape[0]:
+ *         raise ValueError("reg_off and tab_off must have the same length")
+*/
+    __pyx_t_9 = NULL;
+    __pyx_t_3 = __Pyx_PyUnicode_From_Py_ssize_t((__pyx_v_vr_off.shape[0]), 0, ' ', 'd'); if (unlikely(!__pyx_t_3)) __PYX_ERR(0, 480, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_3);
+    __pyx_t_5 = __Pyx_PyUnicode_From_int64_t((__pyx_v_n + 1), 0, ' ', 'd'); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 480, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_5);
+    __pyx_t_6[0] = __pyx_mstate_global->__pyx_kp_u_vr_off_length;
+    __pyx_t_6[1] = __pyx_t_3;
+    __pyx_t_6[2] = __pyx_mstate_global->__pyx_kp_u_n_vars_1;
+    __pyx_t_6[3] = __pyx_t_5;
+    __pyx_t_6[4] = __pyx_mstate_global->__pyx_kp_u__5;
+    __pyx_t_7 = 32;
+    #if __Pyx_PyUnicode_Join_CAN_USE_KIND_AND_LENGTH
+    __pyx_t_7 += __Pyx_PyUnicode_GET_LENGTH(__pyx_t_6[1]) + __Pyx_PyUnicode_GET_LENGTH(__pyx_t_6[3]);
+    #endif
+    __pyx_t_8 = 0;
+    __pyx_t_4 = __Pyx_PyUnicode_Join(__pyx_t_6, 5, __pyx_t_7, __pyx_t_8);
+    if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 480, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_4);
+    __Pyx_DECREF(__pyx_t_3); __pyx_t_3 = 0;
+    __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
+    __pyx_t_10 = 1;
+    {
+      PyObject *__pyx_callargs[2] = {__pyx_t_9, __pyx_t_4};
+      __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_10, (2-__pyx_t_10) | (__pyx_t_10*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
+      __Pyx_XDECREF(__pyx_t_9); __pyx_t_9 = 0;
+      __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 480, __pyx_L1_error)
+      __Pyx_GOTREF(__pyx_t_2);
+    }
+    __Pyx_Raise(__pyx_t_2, 0, 0, 0);
+    __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
+    __PYX_ERR(0, 480, __pyx_L1_error)
+
+    /* "pateda/_accelerated/c_gibbs.pyx":479
+ *     if card.shape[0] < n:
+ *         raise ValueError(f"cardinality length ({card.shape[0]}) < n_vars ({n})")
+ *     if vr_off.shape[0] < n + 1:             # <<<<<<<<<<<<<<
+ *         raise ValueError(f"vr_off length ({vr_off.shape[0]}) < n_vars + 1 ({n + 1})")
+ *     if reg_off.shape[0] != tab_off.shape[0]:
+*/
+  }
+
+  /* "pateda/_accelerated/c_gibbs.pyx":481
+ *     if vr_off.shape[0] < n + 1:
+ *         raise ValueError(f"vr_off length ({vr_off.shape[0]}) < n_vars + 1 ({n + 1})")
+ *     if reg_off.shape[0] != tab_off.shape[0]:             # <<<<<<<<<<<<<<
+ *         raise ValueError("reg_off and tab_off must have the same length")
+ *     cdef int64_t max_card = 1
+*/
+  __pyx_t_1 = ((__pyx_v_reg_off.shape[0]) != (__pyx_v_tab_off.shape[0]));
+
+  if (unlikely(__pyx_t_1)) {
+
+
+    /* "pateda/_accelerated/c_gibbs.pyx":482
+ *         raise ValueError(f"vr_off length ({vr_off.shape[0]}) < n_vars + 1 ({n + 1})")
+ *     if reg_off.shape[0] != tab_off.shape[0]:
+ *         raise ValueError("reg_off and tab_off must have the same length")             # <<<<<<<<<<<<<<
+ *     cdef int64_t max_card = 1
+ *     for i in range(n):
+*/
+    __pyx_t_4 = NULL;
+    __pyx_t_10 = 1;
+    {
+      PyObject *__pyx_callargs[2] = {__pyx_t_4, __pyx_mstate_global->__pyx_kp_u_reg_off_and_tab_off_must_have_th};
+      __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)(((PyTypeObject*)PyExc_ValueError)), __pyx_callargs+__pyx_t_10, (2-__pyx_t_10) | (__pyx_t_10*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
+      __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
+      if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 482, __pyx_L1_error)
+      __Pyx_GOTREF(__pyx_t_2);
+    }
+    __Pyx_Raise(__pyx_t_2, 0, 0, 0);
+    __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
+    __PYX_ERR(0, 482, __pyx_L1_error)
+
+    /* "pateda/_accelerated/c_gibbs.pyx":481
+ *     if vr_off.shape[0] < n + 1:
+ *         raise ValueError(f"vr_off length ({vr_off.shape[0]}) < n_vars + 1 ({n + 1})")
+ *     if reg_off.shape[0] != tab_off.shape[0]:             # <<<<<<<<<<<<<<
+ *         raise ValueError("reg_off and tab_off must have the same length")
+ *     cdef int64_t max_card = 1
+*/
+  }
+
+  /* "pateda/_accelerated/c_gibbs.pyx":483
+ *     if reg_off.shape[0] != tab_off.shape[0]:
+ *         raise ValueError("reg_off and tab_off must have the same length")
+ *     cdef int64_t max_card = 1             # <<<<<<<<<<<<<<
+ *     for i in range(n):
+ *         if card[i] > max_card:
+*/
+  __pyx_v_max_card = 1;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":484
+ *         raise ValueError("reg_off and tab_off must have the same length")
+ *     cdef int64_t max_card = 1
+ *     for i in range(n):             # <<<<<<<<<<<<<<
+ *         if card[i] > max_card:
+ *             max_card = card[i]
+*/
+
+  __pyx_t_11 = __pyx_v_n;
+  __pyx_t_12 = __pyx_t_11;
+
+  for (__pyx_t_13 = 0; __pyx_t_13 < __pyx_t_12; __pyx_t_13+=1) {
+    __pyx_v_i = __pyx_t_13;
+
+    /* "pateda/_accelerated/c_gibbs.pyx":485
+ *     cdef int64_t max_card = 1
+ *     for i in range(n):
+ *         if card[i] > max_card:             # <<<<<<<<<<<<<<
+ *             max_card = card[i]
+ *     num_threads = _resolve_num_threads(num_threads)
+*/
+    __pyx_t_14 = __pyx_v_i;
+    __pyx_t_1 = ((*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_card.data) + __pyx_t_14)) ))) > __pyx_v_max_card);
+
+    if (__pyx_t_1) {
+
+
+      /* "pateda/_accelerated/c_gibbs.pyx":486
+ *     for i in range(n):
+ *         if card[i] > max_card:
+ *             max_card = card[i]             # <<<<<<<<<<<<<<
+ *     num_threads = _resolve_num_threads(num_threads)
+ *     if m == 0 or n == 0 or n_iters <= 0:
+*/
+      __pyx_t_14 = __pyx_v_i;
+      __pyx_v_max_card = (*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_card.data) + __pyx_t_14)) )));
+
+      /* "pateda/_accelerated/c_gibbs.pyx":485
+ *     cdef int64_t max_card = 1
+ *     for i in range(n):
+ *         if card[i] > max_card:             # <<<<<<<<<<<<<<
+ *             max_card = card[i]
+ *     num_threads = _resolve_num_threads(num_threads)
+*/
+    }
+  }
+
+
+  /* "pateda/_accelerated/c_gibbs.pyx":487
+ *         if card[i] > max_card:
+ *             max_card = card[i]
+ *     num_threads = _resolve_num_threads(num_threads)             # <<<<<<<<<<<<<<
+ *     if m == 0 or n == 0 or n_iters <= 0:
+ *         return
+*/
+  __pyx_t_4 = NULL;
+  __Pyx_GetModuleGlobalName(__pyx_t_9, __pyx_mstate_global->__pyx_n_u_resolve_num_threads); if (unlikely(!__pyx_t_9)) __PYX_ERR(0, 487, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_9);
+  __pyx_t_5 = __Pyx_PyLong_From_int(__pyx_v_num_threads); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 487, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_5);
+  __pyx_t_10 = 1;
+  #if CYTHON_UNPACK_METHODS
+  if (unlikely(PyMethod_Check(__pyx_t_9))) {
+    __pyx_t_4 = PyMethod_GET_SELF(__pyx_t_9);
+    assert(__pyx_t_4);
+    PyObject* __pyx__function = PyMethod_GET_FUNCTION(__pyx_t_9);
+    __Pyx_INCREF(__pyx_t_4);
+    __Pyx_INCREF(__pyx__function);
+    __Pyx_DECREF_SET(__pyx_t_9, __pyx__function);
+    __pyx_t_10 = 0;
+  }
+  #endif
+  {
+    PyObject *__pyx_callargs[2] = {__pyx_t_4, __pyx_t_5};
+    __pyx_t_2 = __Pyx_PyObject_FastCall((PyObject*)__pyx_t_9, __pyx_callargs+__pyx_t_10, (2-__pyx_t_10) | (__pyx_t_10*__Pyx_PY_VECTORCALL_ARGUMENTS_OFFSET));
+    __Pyx_XDECREF(__pyx_t_4); __pyx_t_4 = 0;
+    __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
+    __Pyx_DECREF(__pyx_t_9); __pyx_t_9 = 0;
+    if (unlikely(!__pyx_t_2)) __PYX_ERR(0, 487, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_2);
+  }
+  __pyx_t_8 = __Pyx_PyLong_As_int(__pyx_t_2); if (unlikely((__pyx_t_8 == (int)-1) && PyErr_Occurred())) __PYX_ERR(0, 487, __pyx_L1_error)
+  __Pyx_DECREF(__pyx_t_2); __pyx_t_2 = 0;
+  __pyx_v_num_threads = __pyx_t_8;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":488
+ *             max_card = card[i]
+ *     num_threads = _resolve_num_threads(num_threads)
+ *     if m == 0 or n == 0 or n_iters <= 0:             # <<<<<<<<<<<<<<
+ *         return
+ *     cdef const int64_t* reg_off_p = &reg_off[0] if reg_off.shape[0] > 0 else NULL
+*/
+  __pyx_t_15 = (__pyx_v_m == 0);
+
+  if (!__pyx_t_15) {
+
+  } else {
+
+    __pyx_t_1 = __pyx_t_15;
+
+    goto __pyx_L10_bool_binop_done;
+  }
+  __pyx_t_15 = (__pyx_v_n == 0);
+
+  if (!__pyx_t_15) {
+
+  } else {
+
+    __pyx_t_1 = __pyx_t_15;
+
+    goto __pyx_L10_bool_binop_done;
+  }
+  __pyx_t_15 = (__pyx_v_n_iters <= 0);
+
+
+  __pyx_t_1 = __pyx_t_15;
+
+  __pyx_L10_bool_binop_done:;
+  if (__pyx_t_1) {
+
+
+    /* "pateda/_accelerated/c_gibbs.pyx":489
+ *     num_threads = _resolve_num_threads(num_threads)
+ *     if m == 0 or n == 0 or n_iters <= 0:
+ *         return             # <<<<<<<<<<<<<<
+ *     cdef const int64_t* reg_off_p = &reg_off[0] if reg_off.shape[0] > 0 else NULL
+ *     cdef const int64_t* reg_vars_p = &reg_vars[0] if reg_vars.shape[0] > 0 else NULL
+*/
+    {
+      PyObject *__pyx_temp;
+      {
+        __pyx_temp = __pyx_r;
+        __pyx_r = Py_None; __Pyx_INCREF(Py_None);
+      }
+      __Pyx_XDECREF(__pyx_temp);
+    }
+    goto __pyx_L0;
+
+    /* "pateda/_accelerated/c_gibbs.pyx":488
+ *             max_card = card[i]
+ *     num_threads = _resolve_num_threads(num_threads)
+ *     if m == 0 or n == 0 or n_iters <= 0:             # <<<<<<<<<<<<<<
+ *         return
+ *     cdef const int64_t* reg_off_p = &reg_off[0] if reg_off.shape[0] > 0 else NULL
+*/
+  }
+
+  /* "pateda/_accelerated/c_gibbs.pyx":490
+ *     if m == 0 or n == 0 or n_iters <= 0:
+ *         return
+ *     cdef const int64_t* reg_off_p = &reg_off[0] if reg_off.shape[0] > 0 else NULL             # <<<<<<<<<<<<<<
+ *     cdef const int64_t* reg_vars_p = &reg_vars[0] if reg_vars.shape[0] > 0 else NULL
+ *     cdef const int64_t* reg_acc_p = &reg_acc[0] if reg_acc.shape[0] > 0 else NULL
+*/
+  __pyx_t_1 = ((__pyx_v_reg_off.shape[0]) > 0);
+
+  if (__pyx_t_1) {
+    __pyx_t_14 = 0;
+
+    __pyx_t_16 = (&(*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_reg_off.data) + __pyx_t_14)) ))));
+  } else {
+
+    __pyx_t_16 = NULL;
+  }
+
+  __pyx_v_reg_off_p = __pyx_t_16;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":491
+ *         return
+ *     cdef const int64_t* reg_off_p = &reg_off[0] if reg_off.shape[0] > 0 else NULL
+ *     cdef const int64_t* reg_vars_p = &reg_vars[0] if reg_vars.shape[0] > 0 else NULL             # <<<<<<<<<<<<<<
+ *     cdef const int64_t* reg_acc_p = &reg_acc[0] if reg_acc.shape[0] > 0 else NULL
+ *     cdef const int64_t* tab_off_p = &tab_off[0] if tab_off.shape[0] > 0 else NULL
+*/
+  __pyx_t_1 = ((__pyx_v_reg_vars.shape[0]) > 0);
+
+  if (__pyx_t_1) {
+    __pyx_t_14 = 0;
+
+    __pyx_t_17 = (&(*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_reg_vars.data) + __pyx_t_14)) ))));
+  } else {
+
+    __pyx_t_17 = NULL;
+  }
+
+  __pyx_v_reg_vars_p = __pyx_t_17;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":492
+ *     cdef const int64_t* reg_off_p = &reg_off[0] if reg_off.shape[0] > 0 else NULL
+ *     cdef const int64_t* reg_vars_p = &reg_vars[0] if reg_vars.shape[0] > 0 else NULL
+ *     cdef const int64_t* reg_acc_p = &reg_acc[0] if reg_acc.shape[0] > 0 else NULL             # <<<<<<<<<<<<<<
+ *     cdef const int64_t* tab_off_p = &tab_off[0] if tab_off.shape[0] > 0 else NULL
+ *     cdef const double* log_tab_p = &log_tab[0] if log_tab.shape[0] > 0 else NULL
+*/
+  __pyx_t_1 = ((__pyx_v_reg_acc.shape[0]) > 0);
+
+  if (__pyx_t_1) {
+    __pyx_t_14 = 0;
+
+    __pyx_t_18 = (&(*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_reg_acc.data) + __pyx_t_14)) ))));
+  } else {
+
+    __pyx_t_18 = NULL;
+  }
+
+  __pyx_v_reg_acc_p = __pyx_t_18;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":493
+ *     cdef const int64_t* reg_vars_p = &reg_vars[0] if reg_vars.shape[0] > 0 else NULL
+ *     cdef const int64_t* reg_acc_p = &reg_acc[0] if reg_acc.shape[0] > 0 else NULL
+ *     cdef const int64_t* tab_off_p = &tab_off[0] if tab_off.shape[0] > 0 else NULL             # <<<<<<<<<<<<<<
+ *     cdef const double* log_tab_p = &log_tab[0] if log_tab.shape[0] > 0 else NULL
+ *     cdef const double* counting_p = &counting[0] if counting.shape[0] > 0 else NULL
+*/
+  __pyx_t_1 = ((__pyx_v_tab_off.shape[0]) > 0);
+
+  if (__pyx_t_1) {
+    __pyx_t_14 = 0;
+
+    __pyx_t_19 = (&(*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_tab_off.data) + __pyx_t_14)) ))));
+  } else {
+
+    __pyx_t_19 = NULL;
+  }
+
+  __pyx_v_tab_off_p = __pyx_t_19;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":494
+ *     cdef const int64_t* reg_acc_p = &reg_acc[0] if reg_acc.shape[0] > 0 else NULL
+ *     cdef const int64_t* tab_off_p = &tab_off[0] if tab_off.shape[0] > 0 else NULL
+ *     cdef const double* log_tab_p = &log_tab[0] if log_tab.shape[0] > 0 else NULL             # <<<<<<<<<<<<<<
+ *     cdef const double* counting_p = &counting[0] if counting.shape[0] > 0 else NULL
+ *     cdef const int64_t* vr_region_p = &vr_region[0] if vr_region.shape[0] > 0 else NULL
+*/
+  __pyx_t_1 = ((__pyx_v_log_tab.shape[0]) > 0);
+
+  if (__pyx_t_1) {
+    __pyx_t_14 = 0;
+
+    __pyx_t_20 = (&(*((double const  *) ( /* dim=0 */ ((char *) (((double const  *) __pyx_v_log_tab.data) + __pyx_t_14)) ))));
+  } else {
+
+    __pyx_t_20 = NULL;
+  }
+
+  __pyx_v_log_tab_p = __pyx_t_20;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":495
+ *     cdef const int64_t* tab_off_p = &tab_off[0] if tab_off.shape[0] > 0 else NULL
+ *     cdef const double* log_tab_p = &log_tab[0] if log_tab.shape[0] > 0 else NULL
+ *     cdef const double* counting_p = &counting[0] if counting.shape[0] > 0 else NULL             # <<<<<<<<<<<<<<
+ *     cdef const int64_t* vr_region_p = &vr_region[0] if vr_region.shape[0] > 0 else NULL
+ *     cdef const int64_t* vr_pos_p = &vr_pos[0] if vr_pos.shape[0] > 0 else NULL
+*/
+  __pyx_t_1 = ((__pyx_v_counting.shape[0]) > 0);
+
+  if (__pyx_t_1) {
+    __pyx_t_14 = 0;
+
+    __pyx_t_21 = (&(*((double const  *) ( /* dim=0 */ ((char *) (((double const  *) __pyx_v_counting.data) + __pyx_t_14)) ))));
+  } else {
+
+    __pyx_t_21 = NULL;
+  }
+
+  __pyx_v_counting_p = __pyx_t_21;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":496
+ *     cdef const double* log_tab_p = &log_tab[0] if log_tab.shape[0] > 0 else NULL
+ *     cdef const double* counting_p = &counting[0] if counting.shape[0] > 0 else NULL
+ *     cdef const int64_t* vr_region_p = &vr_region[0] if vr_region.shape[0] > 0 else NULL             # <<<<<<<<<<<<<<
+ *     cdef const int64_t* vr_pos_p = &vr_pos[0] if vr_pos.shape[0] > 0 else NULL
+ *     with nogil:
+*/
+  __pyx_t_1 = ((__pyx_v_vr_region.shape[0]) > 0);
+
+  if (__pyx_t_1) {
+    __pyx_t_14 = 0;
+
+    __pyx_t_22 = (&(*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_vr_region.data) + __pyx_t_14)) ))));
+  } else {
+
+    __pyx_t_22 = NULL;
+  }
+
+  __pyx_v_vr_region_p = __pyx_t_22;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":497
+ *     cdef const double* counting_p = &counting[0] if counting.shape[0] > 0 else NULL
+ *     cdef const int64_t* vr_region_p = &vr_region[0] if vr_region.shape[0] > 0 else NULL
+ *     cdef const int64_t* vr_pos_p = &vr_pos[0] if vr_pos.shape[0] > 0 else NULL             # <<<<<<<<<<<<<<
+ *     with nogil:
+ *         for s in prange(m, schedule='static', num_threads=num_threads):
+*/
+  __pyx_t_1 = ((__pyx_v_vr_pos.shape[0]) > 0);
+
+  if (__pyx_t_1) {
+    __pyx_t_14 = 0;
+
+    __pyx_t_23 = (&(*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_vr_pos.data) + __pyx_t_14)) ))));
+  } else {
+
+    __pyx_t_23 = NULL;
+  }
+
+  __pyx_v_vr_pos_p = __pyx_t_23;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":498
+ *     cdef const int64_t* vr_region_p = &vr_region[0] if vr_region.shape[0] > 0 else NULL
+ *     cdef const int64_t* vr_pos_p = &vr_pos[0] if vr_pos.shape[0] > 0 else NULL
+ *     with nogil:             # <<<<<<<<<<<<<<
+ *         for s in prange(m, schedule='static', num_threads=num_threads):
+ *             _kikuchi_chain(&pop[s, 0], n, &card[0], max_card, reg_off_p, reg_vars_p, reg_acc_p,
+*/
+  {
+      PyThreadState * _save;
+      _save = PyEval_SaveThread();
+      __Pyx_FastGIL_Remember();
+      /*try:*/ {
+
+        /* "pateda/_accelerated/c_gibbs.pyx":499
+ *     cdef const int64_t* vr_pos_p = &vr_pos[0] if vr_pos.shape[0] > 0 else NULL
+ *     with nogil:
+ *         for s in prange(m, schedule='static', num_threads=num_threads):             # <<<<<<<<<<<<<<
+ *             _kikuchi_chain(&pop[s, 0], n, &card[0], max_card, reg_off_p, reg_vars_p, reg_acc_p,
+ *                            tab_off_p, log_tab_p, counting_p, &vr_off[0], vr_region_p, vr_pos_p,
+*/
+        __pyx_t_11 = __pyx_v_m;
+
+        {
+            #if ((defined(__APPLE__) || defined(__OSX__)) && (defined(__GNUC__) && (__GNUC__ > 2 || (__GNUC__ == 2 && (__GNUC_MINOR__ > 95)))))
+                #undef likely
+                #undef unlikely
+                #define likely(x)   (x)
+                #define unlikely(x) (x)
+            #endif
+            __pyx_t_13 = (__pyx_t_11 - 0 + 1 - 1/abs(1)) / 1;
+            if (__pyx_t_13 > 0)
+            {
+                #ifdef _OPENMP
+                #pragma omp parallel num_threads(__pyx_v_num_threads != 0 ? __pyx_v_num_threads : omp_get_max_threads()) private(__pyx_t_14, __pyx_t_24, __pyx_t_25, __pyx_t_26)
+                #endif /* _OPENMP */
+                {
+                    #ifdef _OPENMP
+                    #pragma omp for nowait firstprivate(__pyx_v_s) lastprivate(__pyx_v_s) schedule(static)
+                    #endif /* _OPENMP */
+                    for (__pyx_t_12 = 0; __pyx_t_12 < __pyx_t_13; __pyx_t_12++){
+                        {
+                            __pyx_v_s = (int64_t)(0 + 1 * __pyx_t_12);
+
+                            /* "pateda/_accelerated/c_gibbs.pyx":500
+ *     with nogil:
+ *         for s in prange(m, schedule='static', num_threads=num_threads):
+ *             _kikuchi_chain(&pop[s, 0], n, &card[0], max_card, reg_off_p, reg_vars_p, reg_acc_p,             # <<<<<<<<<<<<<<
+ *                            tab_off_p, log_tab_p, counting_p, &vr_off[0], vr_region_p, vr_pos_p,
+ *                            n_iters, random_order, seed + 0x9e3779b97f4a7c15ULL * <uint64_t>(s + 1))
+*/
+                            __pyx_t_14 = __pyx_v_s;
+                            __pyx_t_24 = 0;
+                            __pyx_t_25 = 0;
+
+                            /* "pateda/_accelerated/c_gibbs.pyx":501
+ *         for s in prange(m, schedule='static', num_threads=num_threads):
+ *             _kikuchi_chain(&pop[s, 0], n, &card[0], max_card, reg_off_p, reg_vars_p, reg_acc_p,
+ *                            tab_off_p, log_tab_p, counting_p, &vr_off[0], vr_region_p, vr_pos_p,             # <<<<<<<<<<<<<<
+ *                            n_iters, random_order, seed + 0x9e3779b97f4a7c15ULL * <uint64_t>(s + 1))
+*/
+                            __pyx_t_26 = 0;
+
+                            /* "pateda/_accelerated/c_gibbs.pyx":500
+ *     with nogil:
+ *         for s in prange(m, schedule='static', num_threads=num_threads):
+ *             _kikuchi_chain(&pop[s, 0], n, &card[0], max_card, reg_off_p, reg_vars_p, reg_acc_p,             # <<<<<<<<<<<<<<
+ *                            tab_off_p, log_tab_p, counting_p, &vr_off[0], vr_region_p, vr_pos_p,
+ *                            n_iters, random_order, seed + 0x9e3779b97f4a7c15ULL * <uint64_t>(s + 1))
+*/
+                            __pyx_f_6pateda_12_accelerated_7c_gibbs__kikuchi_chain((&(*((int64_t *) ( /* dim=1 */ ((char *) (((int64_t *) ( /* dim=0 */ (__pyx_v_pop.data + __pyx_t_14 * __pyx_v_pop.strides[0]) )) + __pyx_t_24)) )))), __pyx_v_n, (&(*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_card.data) + __pyx_t_25)) )))), __pyx_v_max_card, __pyx_v_reg_off_p, __pyx_v_reg_vars_p, __pyx_v_reg_acc_p, __pyx_v_tab_off_p, __pyx_v_log_tab_p, __pyx_v_counting_p, (&(*((int64_t const  *) ( /* dim=0 */ ((char *) (((int64_t const  *) __pyx_v_vr_off.data) + __pyx_t_26)) )))), __pyx_v_vr_region_p, __pyx_v_vr_pos_p, __pyx_v_n_iters, __pyx_v_random_order, (__pyx_v_seed + (0x9e3779b97f4a7c15ULL * ((uint64_t)(__pyx_v_s + 1)))));
+                        }
+                    }
+                }
+            }
+        }
+        #if ((defined(__APPLE__) || defined(__OSX__)) && (defined(__GNUC__) && (__GNUC__ > 2 || (__GNUC__ == 2 && (__GNUC_MINOR__ > 95)))))
+            #undef likely
+            #undef unlikely
+            #define likely(x)   __builtin_expect(!!(x), 1)
+            #define unlikely(x) __builtin_expect(!!(x), 0)
+        #endif
+
+      }
+
+      /* "pateda/_accelerated/c_gibbs.pyx":498
+ *     cdef const int64_t* vr_region_p = &vr_region[0] if vr_region.shape[0] > 0 else NULL
+ *     cdef const int64_t* vr_pos_p = &vr_pos[0] if vr_pos.shape[0] > 0 else NULL
+ *     with nogil:             # <<<<<<<<<<<<<<
+ *         for s in prange(m, schedule='static', num_threads=num_threads):
+ *             _kikuchi_chain(&pop[s, 0], n, &card[0], max_card, reg_off_p, reg_vars_p, reg_acc_p,
+*/
+      /*finally:*/ {
+        /*normal exit:*/{
+          __Pyx_FastGIL_Forget();
+          PyEval_RestoreThread(_save);
+          goto __pyx_L15;
+        }
+        __pyx_L15:;
+      }
+  }
+
+  /* "pateda/_accelerated/c_gibbs.pyx":450
+ * 
+ * 
+ * def c_kikuchi_gibbs(             # <<<<<<<<<<<<<<
+ *     int64_t[:, ::1] pop,
+ *     const int64_t[::1] card,
+*/
+
+  /* function exit code */
+  __pyx_r = Py_None; __Pyx_INCREF(Py_None);
+  goto __pyx_L0;
+  __pyx_L1_error:;
+  __Pyx_XDECREF(__pyx_t_2);
+  __Pyx_XDECREF(__pyx_t_3);
+  __Pyx_XDECREF(__pyx_t_4);
+  __Pyx_XDECREF(__pyx_t_5);
+  __Pyx_XDECREF(__pyx_t_9);
+  __Pyx_AddTraceback("pateda._accelerated.c_gibbs.c_kikuchi_gibbs", __pyx_clineno, __pyx_lineno, __pyx_filename);
+  __pyx_r = NULL;
+  __pyx_L0:;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  __Pyx_XGIVEREF(__pyx_r);
   __Pyx_RefNannyFinishContext();
   return __pyx_r;
 }
@@ -26852,10 +28504,43 @@ __Pyx_RefNannySetupContext("PyInit_c_gibbs", 0);
 
   __pyx_t_11.memview = NULL;
   __pyx_t_11.data = NULL;
-  __Pyx_CyFunction_SetDefaultsGetter(__pyx_t_5, __pyx_pf_6pateda_12_accelerated_7c_gibbs_2__defaults__);
+  __Pyx_CyFunction_SetDefaultsGetter(__pyx_t_5, __pyx_pf_6pateda_12_accelerated_7c_gibbs_4__defaults__);
   __Pyx_CyFunction_SetAnnotationsDict(__pyx_t_5, __pyx_t_4);
   __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
   if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_c_gibbs_sample, __pyx_t_5) < (0)) __PYX_ERR(0, 210, __pyx_L1_error)
+  __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
+
+  /* "pateda/_accelerated/c_gibbs.pyx":465
+ *     bint random_order,
+ *     uint64_t seed,
+ *     int num_threads=0             # <<<<<<<<<<<<<<
+ * ):
+ *     """Gibbs sweeps on a Kikuchi approximation, in place on ``pop`` (``m`` chains, ``n`` variables).
+*/
+  __pyx_t_5 = __Pyx_PyLong_From_int(((int)0)); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 465, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_5);
+
+  /* "pateda/_accelerated/c_gibbs.pyx":450
+ * 
+ * 
+ * def c_kikuchi_gibbs(             # <<<<<<<<<<<<<<
+ *     int64_t[:, ::1] pop,
+ *     const int64_t[::1] card,
+*/
+  {
+    PyObject* __pyx_temp[1] = {__pyx_t_5};
+    __pyx_t_4 = __Pyx_PyTuple_FromArray(__pyx_temp, 1); if (unlikely(!__pyx_t_4)) __PYX_ERR(0, 450, __pyx_L1_error)
+    __Pyx_GOTREF(__pyx_t_4);
+  }
+  __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
+  __pyx_t_5 = __Pyx_CyFunction_New(&__pyx_mdef_6pateda_12_accelerated_7c_gibbs_3c_kikuchi_gibbs, 0, __pyx_mstate_global->__pyx_n_u_c_kikuchi_gibbs, NULL, __pyx_mstate_global->__pyx_n_u_pateda__accelerated_c_gibbs, __pyx_mstate_global->__pyx_d, ((PyObject *)__pyx_mstate_global->__pyx_codeobj_tab[1])); if (unlikely(!__pyx_t_5)) __PYX_ERR(0, 450, __pyx_L1_error)
+  __Pyx_GOTREF(__pyx_t_5);
+  #if CYTHON_COMPILING_IN_CPYTHON && PY_VERSION_HEX >= 0x030E0000
+  PyUnstable_Object_EnableDeferredRefcount(__pyx_t_5);
+  #endif
+  __Pyx_CyFunction_SetDefaultsTuple(__pyx_t_5, __pyx_t_4);
+  __Pyx_DECREF(__pyx_t_4); __pyx_t_4 = 0;
+  if (PyDict_SetItem(__pyx_mstate_global->__pyx_d, __pyx_mstate_global->__pyx_n_u_c_kikuchi_gibbs, __pyx_t_5) < (0)) __PYX_ERR(0, 450, __pyx_L1_error)
   __Pyx_DECREF(__pyx_t_5); __pyx_t_5 = 0;
 
   /* "pateda/_accelerated/c_gibbs.pyx":1
@@ -27047,41 +28732,41 @@ static int __Pyx_InitConstants(__pyx_mstatetype *__pyx_mstate) {
   int __pyx_clineno = 0;
   CYTHON_UNUSED_VAR(__pyx_mstate);
   {
-    const struct { const unsigned int length: 8; } str_length_index[] = {{6},{8},{1},{2},{15},{23},{25},{32},{20},{22},{1},{1},{37},{31},{45},{22},{179},{8},{11},{15},{7},{6},{2},{9},{50},{39},{34},{35},{30},{37},{5},{8},{8},{15},{20},{12},{9},{17},{8},{8},{12},{10},{8},{10},{8},{7},{14},{11},{10},{19},{14},{12},{10},{17},{13},{12},{12},{19},{8},{13},{20},{3},{15},{17},{18},{4},{1},{14},{11},{18},{7},{13},{13},{17},{10},{14},{13},{4},{5},{8},{5},{15},{6},{9},{5},{15},{5},{7},{6},{7},{2},{5},{11},{5},{5},{8},{1},{8},{7},{4},{6},{10},{8},{12},{9},{6},{4},{6},{9},{4},{14},{2},{11},{5},{3},{10},{4},{28},{27},{3},{8},{8},{19},{6},{1},{4},{10},{5},{4},{5},{4},{4},{6},{12},{16},{6},{7},{11},{8},{6},{6},{1},{6},{1}};
-    const struct { const unsigned int length: 11; } bytes_length_index[] = {{1},{1134}};
+    const struct { const unsigned int length: 8; } str_length_index[] = {{6},{8},{1},{12},{16},{1},{2},{15},{23},{25},{32},{20},{22},{1},{1},{37},{31},{45},{22},{179},{8},{20},{11},{15},{7},{6},{2},{9},{50},{39},{34},{45},{35},{30},{37},{15},{5},{8},{8},{15},{20},{12},{9},{17},{8},{8},{12},{10},{8},{10},{8},{7},{14},{11},{10},{19},{14},{12},{10},{17},{13},{12},{12},{19},{8},{13},{20},{3},{15},{17},{18},{4},{1},{14},{15},{4},{11},{18},{7},{13},{13},{17},{10},{14},{13},{4},{5},{8},{10},{8},{5},{15},{6},{9},{5},{15},{5},{7},{6},{7},{1},{2},{5},{11},{5},{5},{8},{1},{7},{9},{1},{8},{7},{4},{6},{10},{1},{8},{12},{7},{9},{6},{4},{6},{9},{4},{14},{2},{11},{5},{3},{10},{4},{28},{27},{3},{8},{12},{7},{9},{7},{9},{8},{10},{8},{19},{6},{1},{4},{10},{5},{4},{5},{4},{4},{6},{12},{16},{7},{9},{6},{7},{11},{8},{6},{6},{1},{6},{6},{6},{8},{9},{11},{1}};
+    const struct { const unsigned int length: 11; } bytes_length_index[] = {{1},{1134},{520}};
     #ifndef CYTHON_COMPRESS_STRINGS
       #define CYTHON_COMPRESS_STRINGS 90
     #endif
-    #if (CYTHON_COMPRESS_STRINGS) == 1 /* compression: zlib (1732 bytes) */
-static const char cstring[] = "x\332}T\315s\3336\026\267[\333U6j\326\362W\235&\315R\356$\236v\022\245r2\351n?\322\221\035{&\323I\033\331\215\275mw\213B $\261\246@\n\000e\251\231\316\344\250#\2178\362\310#\217:\352\230#\217<\352O\360\237\320\007R\262\344\246\255\207\206\000\274\017\274\367\373\275\367\014,\215O\272\206S\373\205\022\371\270\364\231\361\3053\332rx\357\330\242g\206S7\276 \016\223V\303s<a`f\032\246\305\265\342\037\257-6\021\010\311-\223\2323\312\206\303\377V~\371\356B\363\361W{\2301G\032X\010\253\301\014\351\030\234b\363\236\303\354\236\321J\203\354@\220\007\330\262\301\024\244\330\266\035\202%5Z\216Im\210\213s\334{\312:\330\266\314\364\356\256A\273.\270\006\365m\262\255\303\332\256;\\r\314\266\357\032\rxi\242,\232\330\245\020\211\201\273\2260\276q\300\247l\002P{=\331t\230\001w\360\200U\243\034^\203`t\370\340\225k%f<\337\177~\357\341\277\037\246\311p\252a\025\206\360j\304\206<\250\320\230\326<\313\226\340]\366\\*J\306\323\272\321s<\203\321,\r\027\364f\rd\2232CP\2517\306v\n\t\226\226\303\020\230[\254\261=F\321\352Pm}\200mAK\3304\021\350Q\302\334\0223S \210c\333Z\315a\242\204k\304\264\004\256\331\2242\2756\210%\262\235\311\034\310\255\216=[\032\010qjz\204\"d\230^\352\2349\354\036\344\332\261\260\rRb1K\"\304\274\226\333+!\342pZj\201\235\225>g\324/x\261Z.\240<\253\346\265\260l\276\241!8\271\357\002\242&\276\2170!\324N\3615\357\023\324\260j5Qr{]/\r\362\022\331\331k&\226\270\364\047\322\214IMEVc\242T9\332{\372t\337\266-WX\342\210\266=\312\010\325\325^\232\026>B\317{]\370\177\002\264\242ohW\036\322:Bc\350\001\017\310]\2233\3354\250\264$m\351\013S\333\300_\335cD\377\202HL\254\262<\365\256\205-\226\376:\246g\2472\206[\331\257~\036!H\026\221&%\247\302ke\247\261\027\275\325\205\223\355<\346Z\344\024<\354\263\211^Gj\024\264\217\266\207\355\211\333\t\225\027;\222\326\362\314\005\355\352\003\024\332E(b&\364\213\375\324NR\241s\261\204&\325\361\240\242)\370\022\216\335\241\272(\220l\352~\2052#\023:P\315\253\327\201U1\235\036)}X\364\030\261\234\322\205\037Q\303\202\2221\361H\340\226\013\265\213\271i1""\350O\331#\266~\013\020\204\336%\264\206\311)\261\005\002WP\344\016G\343\316\311\016N\275\256c\277t@\256\034\253v0\027\323]v\257CC)\210 r\241q<&\211\307SkSC\237.:\357ljB\001\301p\241\220rZ\260\224s\207\327!e\035\027r\270I\271\250\333\270\001\213\203\345\243\2070r\240\374\307\203\307\202\224L\332\325\235\004M\205\\\007Z\032tt1\211l\371\225\236\2660\324\002d\017COO<=\312\262\021\227\255:j\206\322,\004C`\305\323\371\000\373\0148\330\350\3444\253\254\246Q\202U\273C\2470j[\214Z\215f\rL\221m\t\311\334\031\346\322\226\205\034\323\034t\251R\027R\312Z\2644\333\242\245\211\305\237\311\306,Bj\360!\235\000\247\rx\npz\263X8\225\036g\300\0365\201\250\361$J\233X#\001\025\010cBRWH\007\376\271\007\263\365\214Rw\214\362\354^\203\222q(k\266N\032\300tuD\036<\001ml#\322\201\346\201|<\027\206\007\355\300\344\367\250\350~\373j\376\374\332\334\342R\262\260\230|\364\261^\263oq\351\374\223\271+\206z\031\336\211\346\243B\222\273\037\362\270\2747,\017\237\305\325\223\370\344\373\370\373\237\343\237iL\353I\356\303\240\234\344n\250\317\203zX\tO\242\335\010\353cy\244\227$W\014\300\372\226\302c\275\217\303b\222\373@U\317ssWn\252\324\260|\236\237[\314\275:\353\023\037T\257\365OUA\025\317\227\346\026\257\364\027\373/\374\242\017ZW\373\237\373\330\027jKU\222\374{\376\313\240\030\224\377\240r\255\217\373\334\337T7\202JPMr\005\177%^\275\035T\003\026U\242\357\006\033\003>,L\2256T\007Dx\004\216\037\371\005\177\313?\310\\\257\200\257\035\377X}\026\034\207\345\360 *F;\321\361`gP\235\210~P\277\206\033a;Z\212p\304\307^\307\242\377\007\305Q~\331_\364_\250\242z\024\024\202\255\240\222,o@\334\\\255\252\212z\021\334\t\347\303B\262|S}\035\264\303\245\020\207\355dy\025,\217\324|\262\366>X\355\250\023\210\376EX\034]:j\016V\242O\007E\210\344p \206[\303\257_\267\343\347\307\361qF\305\217\361\217\377\233\274t+h\217.\322(O\303n\317\206\231[\361\267\342\265;\001\016:a54\243;\203\267\006\300\313\272\177\002qV\0470]\217\337\277\033>\033\024\264h|\243n\2533\340y/<\213\260\306?\367\352\245\377\241\177\350K\3658|/Z\004\240W""\007\225\001z\275\373\032\010_\365\037@H\355$\267\251\376\001\271\277\025~\004h\036eO\255j\312\362\375}\177=U\311o\252\267UY=\013\013a\032\307\017)?V\310\243\302\350\r\335\353P \267uB\033~-\336\204\212\n\277\034\314\017\326\006\307\303\235!\0205\241\340\201\302\240\264\254\201\374O\260\033\320\360S\240\263<y\252\242\237\251\372vP\234\346Q\325\205\366\245zGy\301\2230\037\035\000\340\017\006d\370\301k3>\374)\376\311\214M\250\370f\334<\215O\355$\377/\325\016\362P\362G\321\374(\177K\375\2222\372\333`w\320\030\036\016\333\3238\312\311\362\232\277\257\326\323p\326\240\013 \230Z\370\016\344\266\016\255\242\335\214\026\nP\372\013\233P\006\013\020\324\010\0320\267\021o\350\314\312\311\273\327\222eh\222\370\346\301\020\047\313P\321\311\332:|\376\177UU\021h\256\364\364\327\337u\265\002\325|\030\360\260\000\211^yw\n\343?\373\035\000\240\246\026\324\236\306i\315\257\350\212Q\273\320\253\027\262\\\360vP\276,\003&*\375\024\251\307\272\254u\236\363\272qu\213\022U\230\236\343\25374\007\343\213\321\302\325~\371wR{\211v";
-    PyObject *data = __Pyx_DecompressString(cstring, 1732, 1);
+    #if (CYTHON_COMPRESS_STRINGS) == 1 /* compression: zlib (2194 bytes) */
+static const char cstring[] = "x\332}U\317w\323\306\026N\212\023\234\222\362b\047\204P\002\225\323\222@\037\230\032r\200RJ\217\223\222>\036\007\212\023Hh\313\353t,\215may$k$\047.\347\235\303\322K-\265\324RK-\275\324\322K-\265\364\237\220?\341\335\031\311\261\241\345\3458\363\363\336;\367~\367\273W\022\266\244o\216$\275\372\206\310\326\303k\327\244\007\022E\035l2\351\352\304\372\237RI\272Z\274/=xJZ\272\331\335W\311\241\244\327\244\007\262N-\265n\3536\2230U$E5\271\225\017\217U:\272`\226\251*D\231\020\226t\363\377\336\277\177v\"\371\360\207mL\251nI\2301\265N%K\227L\202\225\033:\325\272RK8\331\001\047w\260\252\201*\334bM\323el\021\251\245+D\003\277L\023w\037\323\016\326TE\234]\227\310\221\001\246A|C\336\340nm\324t\32321\335\270.\325\341\245\2210k`\203\200\047\022>R\231\364L\007\233V\003P\334\356Z\r\235Jp\006\017\250Ub\302k\340\014w\037\254\232\\\210J\317\037=\277\261yoS\004c\022\2169\223\230]\2255\210\2030\216i\325V5\013\254[]\203\260\242\364\270&uu[\242$\t\303\000\271I\005\253A\250\304\210\305\027\322\206\200\004[\252N\021\250\253\264\276\221\242\250v\010\327\336\301\032#E\254(\010\344\210\214ME\245\020\223\325\2254B\353VC\272*S\243H\025\001\216\254k\032W\325)+\342\252\254\250\014W5B(\037\353\262\312\222\225Bu\210\267\206m\315\222\0202\211b\313\004!I\261\305\203T\2477 \376\216\2125\270\225U\252Z\010Q\273et\213H\326MRl\201\236*\236\223j\047\271R[\006 ?)f\2670x\367\241\204I\352H\257\325\004\230\026\256\212u\313f\226\324\300<^@\204\341\026Icc\246|\323\200\224(\370&\302\262L4\221 \345\246\214\352j\265\312\212F\367\310\026\021\275\307\226\3045\005[\270\3707\267\t\025\370\363\tIY\261c\n/Fp\226\367\266\037?~\244i\252\301T\266G\3326\2412\341\325S\034\027\022B\317\273G\360\377#\320\004=#G\326.\251!\224\246\022\260\004\334x\262\307\213:\261T\213\264\370\201\302u\340\257fS\231\317p\305FZ\tF|\325\302*\025\263\256\330\232\270\243\200\213\230\371\363\010A\354Hn\020\271\311\354V\262K\255\360%\047b\262\262\251\241\312M\260\360\210\216\344:\026\007\205\333h\333X\033\231\035\321\340d%\213\332\2308 G|\003\304=q\205M""\270~\262\036\353Y\204\361XT\306\t\241\333P!\004l1]\353\020N(d5x\375\003E\345QvP\325\256\325 \311l\334\215D61\353RY\325\213\047vX\0253\"\247<@@\031\003x\217\232j\323\226\033jr\312Ke\242\\d\215?\017\240B{\220I\025\313MYc\010\254C\315\350&J\2133\331\000\035x8\357m\220a\245\242\274\273\216W\3119\367\026\t\\\341\312\200:\264\251%\006(\350\321\214\014\3316\205=\205\347G\014\034\234\244\217\003\313\240\243\021\300E\220\234\230\246n\326\000\027\356)\322M\205\230\254\246\341:\014:\266\356lB\237\203\372J\273\235\252B\224\n9\342\265\ne\213\014\035\032\t\010q\312\261d\370\22345=q1\231\220\321ja\240\020 \004\275\2277^\336Q\223N\233\214<2J\221\010\225Q\004vL\321\247\3225L\t\356,\371\340pR\320*G\024Fn\0265\241\363\267(Q\353\215*X@\232\312,jL$^t\013\210^D\307\231N\014\0106)\370\342d\301\027G\032\177w\227\222\000b\206\037\342\201\000\"\212\336J@\343\375\006\244\323\t\031i\377I\247d\317\275\037\315\342\004\034\345\232\177a\252I,\333\244\300\023\242\000%\322\026*\032\n\007\030\350oB\r\020\203Y:\374\2336|(\016\t1\322\354M\2569\264i\367K\0478\021\354\261\252\032\207\020rf\360\370lx\022z\212\206\344\016T2\240c\033\320\330H\007>k6aI\347\202\321\320Y2\"\003f\036\201NO\026\3108\372\371\335\364\361\331\251\231\33183\023_\373\232\217\311of\366\370\233\2519\311}\353\257\007\323A.\316\336\364\315\250\264\035\226\302\247Q\345 :\370%\372\345\217\350\017\022\221Z\234\375\322+\305\331\213\356w^\315/\373\007\301V\200\371\2664\344C\234-x\240}\331\305\251\334\327~!\316^r+\307\331\251\271UW(\226\216\347\247f\262\357\016{\262\003\242g{M7\347\026\216g\247f\346z3\275\227N\301\001\2513\275\357\034\3540w\315-\307\363\347\235\267^\301+} r\266\207{\246\263\342^\364\312^%\316\346\234|\264x\305\253x4(\007/\372\313}3\314\215\205\226\335\016\\\341!\030\276\343\344\2345g\0471\235\007[\267\234}\367\276\267\357\227\374\235\240\020\334\n\366\373\267\372\225\321\325\257\356\237\376\262\337\016f\003\034\230\251\325\364\352?^a8\277\340\3148/\335\202{\307\313yk^9^X\006\277Mw\321-\273/\275u\177\332\317\305\013\253\356""\023\257\355\317\372\330o\307\013\213\240\271\347N\307K\237\203\326-\367\000\274\177\351\027\206\357my\016\362\301\335~\001<\331\355\263p-|2hG\317\367\243\375$\025\277E\277\275\036\275t\331k\017O\302(\215\335nO\272\231\315;k\321\322\272\207\275\216_\361\225`\275\377I\037\362r\3169\000?+#\230.D\237_\367\237\366s\374*=q\257\270\207\220\347m\3770\300\034\377\354\273\267\316\227\316\256c\271\017\375\363\301\014\000\275\330/\367\321`k\000\t_tn\203K\3558\273\342~\n\261\177\342_\0034\367\222\247\026y\312\346{\217\234sBd~\305=\345\226\334\247~\316\027~\374*\362\243\372f\220\033\376E\366\002\020\344\n\017h\331\251F+\300(\377\373\376t\177\251\277\037\336\n!Q\243\024\334v1\010-p \277\365\266<\342\337\205t\226FO\225\3713\025G\363\n\3438*\234h\337\273\247]\333\373\321\237\017v\000\360\333}9\2744P\242\335\337\243\337\225H\001\3067\242F3jj\361\374\027n\333\233\007\312\357\005\323\303\371\313\356\033\221\321\377\366\267\372\365p7l\217\375(\305\013K\316#\367\234pg\t\252\000\234\251\372\247!\266sP*\334\3140\223\003\352gV\200\006\031pj\010\005\230]\216\226yd\245\370\263\263\361\002\024I\264\272\023\342x\001\030\035/\235\203\237\363\312\255\2702\024\227\330}\374w\301\315\003\233w=\323\317A\240s\237\215a\374G\257\003\000T\335\214\273\315qZr\312\2341\356\026\324\352\311]\326;\345\225\336\277\203L\224{\002\251\207\234\326<\316i^\270\274De77\336Gg.\362\034\244\007\303\314\231^\t\272\315e\3506\307\371\251\231e`\375\254\200\004BN\227\303\314\351w\226(H\316\2516g\335\033w:\272p\023\n.#\322\361\303\2400(\305 \326\351\355;%g\033\010\237\2072\251\234\210r\314\356\004\313A;\272\367dP\002\036V\243\347\025\256p\330\253A\020{\220\373\273i\035&*\340qf\025\302\310d\047\273\315f\257\355\234\202b\251\360nc\t\272d\362Q\236WL\233[3{\213\275-hXy\240x\025l\336\363n{\000\315\\\234\371\n*\366\000X\261\017\365\272\036N\207\213\341VX\037\200\013\274\0275\200!\235\340\0250\265\024n\207\346\340\274p\356\243*\037\275\340$\372I4\250\r\350A\355\360\0240\377`PN4^AI\327\202\177\365w\302Bx;\254\016N\017\300e\356y\027""\332\310r\320\rgC\034\262\301\332\340\247h\357Ebk\047E\255\323\257\000\337\363\341\335A!\236\373\224\307\336\216V\356C\275\316\363**q\242\000!6=\006\362\233\")\377\3567\007\253\321\313\375\370\342\272\327\014VA\277\026\226\303\027\203K\320\233\342\213_y\317\202+\201\031}\373\363\300\214*\257\243\327PE\360\335\300\377\003\002\024\327\222";
+    PyObject *data = __Pyx_DecompressString(cstring, 2194, 1);
     #define __Pyx_DecompressString_LZSS_UNUSED
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #elif (CYTHON_COMPRESS_STRINGS) > 0 && (CYTHON_COMPRESS_STRINGS) <= 90 /* compression: lzss (2248 bytes) */
-static const char cstring[] = "\377 at 0x o\377bject>.:\377 <Memory\377View of \377<contigu\377ous and gdir%\001\007\rin\021\005\177strided\"\010o or \004\031><(\t\376A\006>?Canno\377t assign\377 to read\177-only m\240\002=v\242\000Faill\000\033\000\377allocate\277 model\254\000r\377rayInval\373id\017\002, exp\334\344\000\233\000\047c\047\223\001\047f\377ortran\047,\363 gg\000%\005shap\375e\261\000 axis \333NoQ\000th\246 Cy\237thon \021\000^\000i\307berk\000\212\000\357\001ct\367er \"\000n PE\337P-484\251\"re\376\323!s subcl\366\305\000es\320!buil\373ti\317\000ypes.\377 If you \313ne\301\003p\355\000%\tth\277en set[\000e\373 \047\216\"ation\377_typing\047\356\214Dive\237!Fal\177se.add_\270 \377ecnp.nda\236\205!coll\340@6\000s\377.abcdisa\337bleen\002\001gc\373is\004\003dno d\377efault _\377_reduce_\357_ duX\002non\275-\334@vial\033\000c\377init__nu\377mpy._cor\327e.m5\000ij\002 f\316\217Fimp\343 \033\tum\367ath\021\016src/\375p\275@da/_ac\367cel\333\"d/c_\377gibbs.py\313xu\252\002 \341Ih\003da\207ta.\013\020\304C\265\204\001\222\204\003s\377.ASCIIEl\377lipsisSe\277quence\352\204\001.\276\357\204\007__Pyx\001\000D\377ict_Next\237Ref__\364$\215 _\355_\311B__\001\005get/item\r\001d0\001\027\000\317func\035\001\030\000st\343at1\002\204#3\001mai\275n\003\002odulM\002n\233am\002\003ewT\001\352\000_\177checksuT\000\300\n\001?\004\025\001\367@\223@\037\001unopick?\000En \005\363vt\325A\230\001qual\210O\005\303E\314Fc\307\204\002\277\001\337De\tx\314\001\346`_\203\005\362`\262\006\003\006\356.\007tes\374@_is~\370Aoutine\257`\337solve\221a_t\351h\254\206\001\344`c\222\206\005_bu?fferas\313\207\007\227\204\002\377asyncio.\374\301`B\003sbasec\376\362D_sample\377cardinal\237ityclh\001\277 t\377raceback\377cls_arrcoolor\227Ces\007\003\347off\304\001\000\n_pt\016$\004var!\004\006\001\022\003\354\210\001\371_\300\"\245\000pycou\177ntcurr_H\000\301d\367!\000\002\364\001\260\211\003\276`od\337eenum\214\207\002er\177rorfall\224\001\377_ordersf\367lag\002\000oat6\1774format\362\207\004\335i\320\000dex\306\205\001ia""\177l_popin!\000\372\311as\000\002izekmwax_\372\001mem\356\210\001\260\333\210\001\335\210\003\343\210\003\312\001n_\366\002sOn_it\223\210\001\343\206\001n\262$\030\022\000\343\001\335anb\242!\003\000\311!\377_kndimne\377ighbors_?listnp\304a\263D\256\325\206\002obj\277\002_\322\211\001p\024\350 \235\206\003.\227\206\t.\344E\010\021\270\206\004t\330\000\333\000_\257\212\001regh\000\372\245 e\234nretur\377nsseedse\351t\203\210\004\212\212\002s\207 sta\377rtstepst\375o\001\000ructsw\207eep\337$\000\t\337A\276Ct{bl\227atemp\255\212\001\355u`\000ot\351 cvu\375n\314\001update\377vvaluesx\377O\200\001\360\016\000\005\006?\330\004\005\330)*\002\001\006\000\376\t\000\005\006\3600\000\t \377\230{\250&\260\001\260\021\377\330\010/\250r\3201C\377\3001\300M\320QW\320\377WY\320Y`\320`e\377\320ef\330\010#\2401\377\330\010\033\230;\240f\250\177A\250W\260B\260a\013\001\2631\340\021\000\026\000!\240;\000\036\373\230a!\004*\250!\330\010\377\035\230Q\360\010\000\t\034\375\2304\0021\360\014\000\005\010\337\200w\210c\220f\000\016\210\377k\230\021\230!\360\006\000\377\005\t\210\005\210U\220!\375\220\\\000\013\210;\220a\220\377s\230\"\230A\330\014\027\277\220{\240!\2401\024\014\016\377\210a\210r\220\030\230\033\377\240A\240Q\330\010\021\220\377\022\320\023%\240Q\240n\377\260A\260T\270\026\270r\271\300Y\002\037\003\026\230v\030\000a\377\340\010\013\2106\220\021\220\327\"\220FU\003\022l\0002\220\377V\230:\240V\2501\250\377F\260!\2602\260V\270\3372\270Q\330\014\025\003Z\230\377z\250\026\250q\260\006\260\347a\260rO\004\024\004]\240!\377\340\014\020\220\005\220U\230\377!\2306\240\021\240\"\240\357A\330\020\026\265\000r\230\023\377\230A\230U\240&\250\001\377\250\021\330\020\034\230K\240\377q\250\006\250a\250q\330\377\020\023\2202\220S\230\001w\330\024\0323\0002\230W\273\000\317U\250!\340\002\n\200A\022\260\3677\270!\207\000R\270s\300\377\"\300K\310q\320PV{\320V\205C[\320[\\b\005/\036\240q\340\245\004V\335 \256\006\373q\330\234\010\010\022\220\"\320\377\024&\240a\240v\250Q\177\250d\260&\270\002""\270\225@\307\025\220W\245\000\272 \306#\031\320?\032,\250M\270\021\027\001\013\004\357\230%\230w\345@C\250w\373\260a\237A\010\200{\220#\377\220R\220t\230>\250\027\373\260\005\346 \023\270A\270_w\310B\310\202`\023\2203\262@\277q\330\010\030\230\n\371\000\002\253\250)\313 Se\003\023\322A\014\357\210E\220\025\036\002\014\030\230\177\003\2301\230M\250\021\234a\367\025\220Z\233Bi\250r\260\327\021\340\010\034\r\031\236`%\230\276\316\000\026\220b\320\030\317`\250\377=\270\001\270\024\270V\300s2\300\246@\373%3\230a\"\000\375\020\324!9\240B\240e\250\3557\314@1\330d\004A\330\010\177\025\220Q\220l\240!\276\007\376\264`\013\210=\230\007\230u\277\240D\250\014\260F\356 3\377\270c\300\035\310d\320R\377^\320^d\320de\320\377eh\320hk\320kl\377\330\014\037\230q\240\014\250\377A\250S\260\001\340\014\036\373\230j\315B}\270B\270g\347\300R\300\354 \203e1\330\020\337\024\220E\230\025\212\002\024#\273\2401\212\000b\250\007\331\000\025\373\260aB\002\340\004\021\220\021\327\330\004\030\204`\004\222\000\340\004\277\005\330\010\026\320\026\326\0011\377\330\r\016\330\020\033\2301\377\320\034F\300a\330\020%\337\240Q\330\024\025\000\000\220X?\230Q\230c\240\021\010\003\016\003\374\000\t\020\005\031\230\022\230:\240\377R\240r\250\021\360\006\000\273\t\r\351\047\017\210v\376\000b\357\230\004\230C\244!\024\220A\235\220\257`\230B\230\222\000\024\005\010\347\240\003\240\273\002\022\007\010\014\210\353A\210\245\">\323\204\001\330\014\020s\220\001\265\206\001\237\206\001c\230\021\006\007\317\320\013\033\230\201@\032\004\340\004\007\013\2101";
-    PyObject *data = __Pyx_DecompressString_LZSS(cstring, 2248, 2943);
+    #elif (CYTHON_COMPRESS_STRINGS) > 0 && (CYTHON_COMPRESS_STRINGS) <= 90 /* compression: lzss (2882 bytes) */
+static const char cstring[] = "\377 at 0x o\377bject>))\377 < n_var\367s (\001\010+ 1 \377(.: <Mem\377oryView \377of <cont\377iguous a?nd dirB\001\007\r\373in\021\005strid{ed\"\010 or \004\031\363><(\tA\006>?Ca\377nnot ass\377ign to r\377ead-only\353 m\240\002v\242\000Fai\371ll\000\033\000alloc\377ate mode\375l\254\000rrayIn\337valid\017\002, \347exp\201 \233\000\047c\047\376\223\001\047fortra\237n\047, gg\000%\005s\357hape\261\000 ax\337is NoQ\000th\376\303 Cython <\021\000^\000iberk\000\212\000\276\357\001cter \"\000n\377 PEP-484\366\251\"re\360!s su\267bcl\305\000es\320!b\337uilti\317\000yp\377es. If y_ou ne\301\003p\355\000\376%\tthen se\335t[\000e \047\216\"at\377ion_typiwng\047\214Dive\237!\377False.ad\373d_\270 ecard\373in\376\000ty le\377ngth (cn\337p.nda\231!co\363ll\221`J\000s.ab\377cdisable{en\002\001gcis\004\003\377dno defa\377ult __re\377duce__ d\275ul\002non-\360@v\367ial\033\000cini\377t__numpy\377._core.m\3325\000ij\002 f\243Fim9p\367 \033\tuma\233\000\022\r\177reg_off\366b\367tab\007\002must\367 ha\354\001he s\367ame\325\004src/\375p\376@da/_ac\367cel\234Bd/c_\377gibbs.py\313xu\327\002 \242i\225\003da\207ta.\013\020\205c\366\204\001\323\204\003s\347.vr\215\002\307%ASC\377IIEllips\377isSequen\353ce\272\205\001.\277\205\007__P\373yx\001\000Dict_\377NextRef_\331_\304D\311 __\231b__\376\001\005getitem\362\r\001d0\001\027\000func<\035\001\030\000stat1\002\300#\3363\001main\003\002od\313ulM\002n\225 M\001ne\371wT\001\371\000_chec\007ksuT\000\n\001?\004\025\001\307`\374\317@\037\001unpick\226?\000En \005v\365 M\003qGualO\005\377E\210fc\227\205\002\354\277\001\233dex\314\001set\035_\203\005set\262\006\003\006.\007wtes\270`_is\264a\277outine\353`s\357olve\315a_th\336\374\206\001sabc\342\206\005_b\177ufferas\233\210\007\376\323\204\002asyncio\371.\375`B\003sbase\365c\201d_\260`plec\377_kikuchi\230\230c\247\205\001\244\205\010cl{\001\322 t\377raceback\377cls_arrcoolor\252Ces\007\003\347off\327\001\000\n_pt@$\004\346\211\001/\003\360\211\001\022\003\317\211\001_\323\"\376\270\000pycount\356""\000\002ing\000\005_pc\013ur\347bd\234A\000\002\231!\302\212\003\376\343`odeenum\376\201\210\002errorfa\373ll\246\001_orde\277rsflag\002\000o\377at64form\373at\347\210\004iidin\367dex\250\206\001ial_\237popin\"\000\357as\376\000\002izeklog\374\236\002\001\003_pmmax\035_\315\207\001mem\365\211\001\342\211\001\344\211\003\334\352\211\003\356\001nn_\233\"sn\007_it\233\211\001\327\207\001\006\003\020\000\362#\031s\367\213\003\234\204\001nb\316!\003\000\244\210\001\377_kndimne\377ighbors_?listnp\203\204\001\362D\256\320\207\002obj\331\002_\341\212\001p\024\224@\353\206\003.\345\206\t.\243e\010\021\206\207\004\364\361\000\364\000_\276\213\001randsom\257#\354\207\001acc\000\004\003_p\371\207\004\200\210\004\n\003\267\215\001\224\210\001\311C\247reg\246\000\375 e\231\204\016r\377eturnsse\237edset\274\211\004\327\213\002s\376\336 startst\337epsto\001\000ru\177ctsweep\267D\300\000\t\311a\367\210\004\376\210\004\334`\247\212\001st{bl\221\204\001temp\212\214\001\355up\000ot\320@cvu\375n\232!update\177vvalues\264\210\003\363vr\356@\010\001pos_opvr_\276\001on\000\006\377_pxO\200\001\360\016\377\000\005\006\330\004\005\330)\361*\002\001\006\000\t\000\005\006\3600\377\000\t \230{\250&\260\377\001\260\021\330\010/\250r\377\3201C\3001\300M\320\377QW\320WY\320Y`\377\320`e\320ef\330\010\377#\2401\330\010\033\230;\377\240f\250A\250W\260B\233\260a\013\0011\340\021\000\026\000!\335\240;\000\036\230a!\004*\250\377!\330\010\035\230Q\360\010\357\000\t\034\2304\0021\360\014\377\000\005\010\200w\210c\220\376f\000\016\210k\230\021\230!\377\360\006\000\005\t\210\005\210\357U\220!\220\\\000\013\210;\377\220a\220s\230\"\230A\377\330\014\027\220{\240!\240\3751\024\014\016\210a\210r\220\377\030\230\033\240A\240Q\330\377\010\021\220\022\320\023%\240\377Q\240n\260A\260T\270\317\026\270r\300Y\002\037\003\026\230\375v\030\000a\340\010\013\2106\277\220\021\220\"\220FU\003\022\376l\0002\220V\230:\240V\377\2501\250F\260!\2602\377\260V\2702\270Q\330\014\376\025\003Z\230z\250\026\250q?\260\006\260a\260rO""\004\024\004\377]\240!\340\014\020\220\005\377\220U\230!\2306\240\021\177\240\"\240A\330\020\026\265\000\377r\230\023\230A\230U\240\377&\250\001\250\021\330\020\034\377\230K\240q\250\006\250a\377\250q\330\020\023\2202\220\277S\230\001\330\024\0323\0002{\230W\273\000U\250!\340\002\n\276\200A\022\2607\270!\207\000R\377\270s\300\"\300K\310q\337\320PV\320V\205C[\320{[\\b\005\036\240q\340\245\004\331V\335 \256\006q\330\234\010\010\022\377\220\"\320\024&\240a\240\377v\250Q\250d\260&\270;\002\270\225@\025\220W\245\000\272 \376\306#\031\320\032,\250M\270y\021\027\001\013\004\230%\230w\345@\337C\250w\260a\237A\010\200\377{\220#\220R\220t\230\337>\250\027\260\005\346 \023\270\277A\270_\310B\310\202`\023\373\2203\262@q\330\010\030\230]\n\371\000\002\250)\313 Se\003}\023\322A\014\210E\220\025\036\002\377\014\030\230\003\2301\230M\273\250\021\234a\025\220Z\233Bi\277\250r\260\021\340\010\034\r\031\366\236`%\230\316\000\026\220b\320\375\030\317`\250=\270\001\270\024\237\270V\3002\300\246@\373%3\353\230a\"\000\020\324!9\240Bo\240e\2507\314@1\330d\004\377A\330\010\025\220Q\220l\363\240!\276\007\264`\013\210=\230\377\007\230u\240D\250\014\260\375F\356 3\270c\300\035\310\377d\320R^\320^d\320\377de\320eh\320hk\377\320kl\330\014\037\230q\377\240\014\250A\250S\260\001\337\340\014\036\230j\315B}\270?B\270g\300R\300\354 \203e\3771\330\020\024\220E\230\025\336\212\002\024#\2401\212\000b\250\335\007\331\000\025\260aB\002\340\004\277\021\220\021\330\004\030\204`\004\376\222\000\340\004\005\330\010\026\320\375\026\326\0011\330\r\016\330\020\377\033\2301\320\034F\300a\377\330\020%\240Q\330\024\025\376\000\000\220X\230Q\230c\240\341\021\010\003\016\003\000\t\020\005\031\230\022\377\230:\240R\240r\250\021\337\360\006\000\t\r\351\047\017\210}v\376\000b\230\004\230C\244!\357\024\220A\220\257`\230B\230<\222\000\024\005\010\240\003\240\273\002\022\007_\010\014\210A\210\245\">\323\204\001\237\330\014\020\220\001\265\206\001\237\206\001c{\230\021\006\007\320\013\033\230\201@\376\032\004\340\004\013""\2101\200\001\377\360\036\000\005\006\360\022\000?\005\026\220S\230\006\235B\360\000>\004\004\340\004\007\200t\214\206\002\320a\376\266`\016\210j\230\001\320\031\337/\250q\260\004\212B?\310\357!\3101\330$\000v\210V\277\2201\220C\220r\334\0002\361\230\256\204\002&\002\212a6\260\026\260\377q\3208K\3101\310B\337\310b\320PQ-\001w\210Uf\336\000S\344`7\201\206\004\010Y\002\376\257\000\004\034\230A\330\004\010\376\342\207\t4\210q\220\003\2202\273\220Q\352\207\001t\2301\035\001\022\353\320\022\256\205\001q{\001r\210\023\377\210B\210c\220\022\2203\377\220b\230\003\2308\2403\377\240a\330\010\t\330\004$\377\240A\240W\250A\250V\377\2607\270&\300\001\300\023\237\300B\300g\310\200\000\210\210\001h\377\250a\250v\260X\270V\377\3001\300C\300r\310\027\320\230\002\032\0263\026\301aG\234\210\002\047\270\377\026\270q\300\003\3002\300\367W\310Ax\003X\250Q\250\377f\260H\270F\300!\300?3\300b\310\007\310\260\000\350\206\001\367y\260\001\227 y\300\006\300\377a\300s\310\"\310G\320\357ST\330\004\215\204\001F\250!\375\250\262!v\270Q\270c\300\377\022\3007\310!\330\t\n\376\346\211\001q\320\030:\270!\330\345\014\232\210\0011\245a\216`4\240s\372-\0004\220BJ\270k\310\034\377\320UV\330\033&\240k\373\260\034=\000f\300A\300T\377\310\035\320VW\330\033$\377\240N\260%\260r\3209\377O\310r\320Q\\\320\\\177^\320^`\320`a";
+    PyObject *data = __Pyx_DecompressString_LZSS(cstring, 2882, 3753);
     #define __Pyx_DecompressString_UNUSED
     if (unlikely(!data)) __PYX_ERR(0, 1, __pyx_L1_error)
     const char* const bytes = __Pyx_PyBytes_AsString(data);
     #if !CYTHON_ASSUME_SAFE_MACROS
     if (likely(bytes)); else { Py_DECREF(data); __PYX_ERR(0, 1, __pyx_L1_error) }
     #endif
-    #else /* compression: none (2943 bytes) */
-static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and direct><contiguous and indirect><strided and direct or indirect><strided and direct><strided and indirect>>?Cannot assign to read-only memoryviewFailed to allocate models arrayInvalid mode, expected \047c\047 or \047fortran\047, got Invalid shape in axis Note that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the \047annotation_typing\047 directive to False.add_notecnp.ndarraycollections.abcdisableenablegcisenabledno default __reduce__ due to non-trivial __cinit__numpy._core.multiarray failed to importnumpy._core.umath failed to importsrc/pateda/_accelerated/c_gibbs.pyxunable to allocate array data.unable to allocate shape and strides.ASCIIEllipsisSequenceView.MemoryView__Pyx_PyDict_NextRef__annotate____class____class_getitem____dict____func____getstate____import____main____module____name____new____pyx_checksum__pyx_state__pyx_type__pyx_unpickle_Enum__pyx_vtable____qualname____reduce____reduce_cython____reduce_ex____set_name____setstate____setstate_cython____test___is_coroutine_resolve_num_threadsabcallocate_bufferascontiguousarrayasyncio.coroutinesbasecc_gibbs_samplecardinalitycline_in_tracebackcls_arrcolor_classescolor_offsetscolor_offsets_ptrcolor_varscolor_vars_ptrcontig_tablescopycountcurr_offdtypedtype_is_objectencodeenumerateerrorfallback_ordersflagsfloat64formatfortranidindexinitial_popint64itemsitemsizekmax_cardmemviewmodemodelsmodels_ptrn_colorsn_iterationsn_samplesn_varsnamenb_arrnb_card_kndimneighbors_listnpnum_threadsnumpyobjorder_modepackpateda._accelerated._threadspateda._accelerated.c_gibbspoppop_viewregisterresolve_num_threadsreturnsseedsetdefaultshapesizestartstepstopstructsweep_orderssweep_orders_ptrtablestbl_arrtemperaturetotal_cvunpackupdatevvaluesxO\200\001\360\016\000\005\006\330\004\005\330)*\330\004\005\330\004\005\330\004\005\330\005\006\3600\000\t \230{\250&\260\001\260\021\330\010/\250r\3201C\3001\300M\320QW\320W""Y\320Y`\320`e\320ef\330\010#\2401\330\010\033\230;\240f\250A\250W\260B\260a\330\010\033\2301\340\010\033\2301\330\010!\240\021\330\010\036\230a\330\010#\2401\330\010*\250!\330\010\035\230Q\360\010\000\t\034\2301\330\010\033\2301\360\014\000\005\010\200w\210c\220\021\330\010\016\210k\230\021\230!\360\006\000\005\t\210\005\210U\220!\2201\330\010\013\210;\220a\220s\230\"\230A\330\014\027\220{\240!\2401\360\006\000\005\t\210\005\210U\220!\2201\330\010\016\210a\210r\220\030\230\033\240A\240Q\330\010\021\220\022\320\023%\240Q\240n\260A\260T\270\026\270r\300\021\330\010\016\210a\210r\220\030\230\026\230v\240Q\240a\340\010\013\2106\220\021\220\"\220F\230\"\230A\330\014\022\220!\2202\220V\230:\240V\2501\250F\260!\2602\260V\2702\270Q\330\014\022\220!\2202\220Z\230z\250\026\250q\260\006\260a\260r\270\026\270r\300\021\330\014\022\220!\2202\220]\240!\340\014\020\220\005\220U\230!\2306\240\021\240\"\240A\330\020\026\220a\220r\230\023\230A\230U\240&\250\001\250\021\330\020\034\230K\240q\250\006\250a\250q\330\020\023\2202\220S\230\001\330\024\032\230!\2302\230W\240A\240U\250!\340\024\032\230!\2302\230W\240A\240U\250&\260\001\260\022\2607\270!\2702\270R\270s\300\"\300K\310q\320PV\320VW\320WY\320Y[\320[\\\330\020\026\220a\220r\230\036\240q\340\014\022\220!\2202\220V\2301\330\014\022\220!\2202\220Z\230q\330\014\022\220!\2202\220]\240!\340\010\022\220\"\320\024&\240a\240v\250Q\250d\260&\270\002\270!\330\010\025\220W\230A\230Q\330\010\016\210a\210r\220\031\320\032,\250M\270\021\270!\330\010\016\210a\210r\220\031\230%\230w\240f\250C\250w\260a\360\006\000\005\010\200{\220#\220R\220t\230>\250\027\260\005\260T\270\023\270A\270_\310B\310a\330\010\023\2203\220a\220q\330\010\030\230\n\240&\250\002\250)\2602\260S\270\002\270!\330\010\023\2201\330\010\014\210E\220\025\220a\220q\330\014\030\230\003\2301\230M\250\021\250!\330\010\025\220Z\230v\240Q\240i\250r\260\021\340\010\023\2201\330\010\014\210E\220\025\220a\220q\330\014\031\230\021\230%\230q\330\014\026\220b\320\030*\250!\250=\270\001\270""\024\270V\3002\300Q\330\014\020\220\005\220U\230!\2303\230a\230q\330\020\032\230!\2309\240B\240e\2507\260!\2601\330\014\030\230\003\2301\230A\330\010\025\220Q\220l\240!\360\006\000\005\010\200{\220#\220Q\330\010\013\210=\230\007\230u\240D\250\014\260F\270!\2703\270c\300\035\310d\320R^\320^d\320de\320eh\320hk\320kl\330\014\037\230q\240\014\250A\250S\260\001\340\014\036\230j\250\006\250a\250}\270B\270g\300R\300q\330\014\020\220\005\220U\230!\2301\330\020\024\220E\230\025\230a\230q\330\024#\2401\240B\240b\250\007\250r\260\025\260a\330\014\037\230q\340\004\021\220\021\330\004\030\230\001\330\004\025\220Q\340\004\005\330\010\026\320\026*\250!\2501\330\r\016\330\020\033\2301\320\034F\300a\330\020%\240Q\330\024\025\330\024\025\220X\230Q\230c\240\021\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\031\230\022\230:\240R\240r\250\021\360\006\000\t\r\210E\220\025\220a\220q\330\014\017\210v\220Q\220b\230\004\230C\230q\330\020\024\220A\220V\2301\230B\230a\330\014\017\210v\220Q\220b\230\010\240\003\2401\330\020\024\220A\220V\2301\230B\230a\330\010\014\210A\210Q\330\010\013\210>\230\023\230A\330\014\020\220\001\220\021\330\010\013\210;\220c\230\021\330\014\020\220\001\220\021\330\010\013\320\013\033\2303\230a\330\014\020\220\001\220\021\340\004\013\2101";
+    #else /* compression: none (3753 bytes) */
+static const char bytes[] = " at 0x object>)) < n_vars () < n_vars + 1 (.: <MemoryView of <contiguous and direct><contiguous and indirect><strided and direct or indirect><strided and direct><strided and indirect>>?Cannot assign to read-only memoryviewFailed to allocate models arrayInvalid mode, expected \047c\047 or \047fortran\047, got Invalid shape in axis Note that Cython is deliberately stricter than PEP-484 and rejects subclasses of builtin types. If you need to pass subclasses then set the \047annotation_typing\047 directive to False.add_notecardinality length (cnp.ndarraycollections.abcdisableenablegcisenabledno default __reduce__ due to non-trivial __cinit__numpy._core.multiarray failed to importnumpy._core.umath failed to importreg_off and tab_off must have the same lengthsrc/pateda/_accelerated/c_gibbs.pyxunable to allocate array data.unable to allocate shape and strides.vr_off length (ASCIIEllipsisSequenceView.MemoryView__Pyx_PyDict_NextRef__annotate____class____class_getitem____dict____func____getstate____import____main____module____name____new____pyx_checksum__pyx_state__pyx_type__pyx_unpickle_Enum__pyx_vtable____qualname____reduce____reduce_cython____reduce_ex____set_name____setstate____setstate_cython____test___is_coroutine_resolve_num_threadsabcallocate_bufferascontiguousarrayasyncio.coroutinesbasecc_gibbs_samplec_kikuchi_gibbscardcardinalitycline_in_tracebackcls_arrcolor_classescolor_offsetscolor_offsets_ptrcolor_varscolor_vars_ptrcontig_tablescopycountcountingcounting_pcurr_offdtypedtype_is_objectencodeenumerateerrorfallback_ordersflagsfloat64formatfortraniidindexinitial_popint64itemsitemsizeklog_tablog_tab_pmmax_cardmemviewmodemodelsmodels_ptrnn_colorsn_iterationsn_itersn_samplesn_varsnamenb_arrnb_card_kndimneighbors_listnpnum_threadsnumpyobjorder_modepackpateda._accelerated._threadspateda._accelerated.c_gibbspoppop_viewrandom_orderreg_accreg_acc_preg_offreg_off_preg_varsreg_vars_pregisterresolve_num_threadsreturnsseedsetdefaultshapesizestartstepstopstructsweep_orderssweep_or""ders_ptrtab_offtab_off_ptablestbl_arrtemperaturetotal_cvunpackupdatevvaluesvr_offvr_posvr_pos_pvr_regionvr_region_pxO\200\001\360\016\000\005\006\330\004\005\330)*\330\004\005\330\004\005\330\004\005\330\005\006\3600\000\t \230{\250&\260\001\260\021\330\010/\250r\3201C\3001\300M\320QW\320WY\320Y`\320`e\320ef\330\010#\2401\330\010\033\230;\240f\250A\250W\260B\260a\330\010\033\2301\340\010\033\2301\330\010!\240\021\330\010\036\230a\330\010#\2401\330\010*\250!\330\010\035\230Q\360\010\000\t\034\2301\330\010\033\2301\360\014\000\005\010\200w\210c\220\021\330\010\016\210k\230\021\230!\360\006\000\005\t\210\005\210U\220!\2201\330\010\013\210;\220a\220s\230\"\230A\330\014\027\220{\240!\2401\360\006\000\005\t\210\005\210U\220!\2201\330\010\016\210a\210r\220\030\230\033\240A\240Q\330\010\021\220\022\320\023%\240Q\240n\260A\260T\270\026\270r\300\021\330\010\016\210a\210r\220\030\230\026\230v\240Q\240a\340\010\013\2106\220\021\220\"\220F\230\"\230A\330\014\022\220!\2202\220V\230:\240V\2501\250F\260!\2602\260V\2702\270Q\330\014\022\220!\2202\220Z\230z\250\026\250q\260\006\260a\260r\270\026\270r\300\021\330\014\022\220!\2202\220]\240!\340\014\020\220\005\220U\230!\2306\240\021\240\"\240A\330\020\026\220a\220r\230\023\230A\230U\240&\250\001\250\021\330\020\034\230K\240q\250\006\250a\250q\330\020\023\2202\220S\230\001\330\024\032\230!\2302\230W\240A\240U\250!\340\024\032\230!\2302\230W\240A\240U\250&\260\001\260\022\2607\270!\2702\270R\270s\300\"\300K\310q\320PV\320VW\320WY\320Y[\320[\\\330\020\026\220a\220r\230\036\240q\340\014\022\220!\2202\220V\2301\330\014\022\220!\2202\220Z\230q\330\014\022\220!\2202\220]\240!\340\010\022\220\"\320\024&\240a\240v\250Q\250d\260&\270\002\270!\330\010\025\220W\230A\230Q\330\010\016\210a\210r\220\031\320\032,\250M\270\021\270!\330\010\016\210a\210r\220\031\230%\230w\240f\250C\250w\260a\360\006\000\005\010\200{\220#\220R\220t\230>\250\027\260\005\260T\270\023\270A\270_\310B\310a\330\010\023\2203\220a\220q\330\010\030\230\n\240&\250\002\250)\2602""\260S\270\002\270!\330\010\023\2201\330\010\014\210E\220\025\220a\220q\330\014\030\230\003\2301\230M\250\021\250!\330\010\025\220Z\230v\240Q\240i\250r\260\021\340\010\023\2201\330\010\014\210E\220\025\220a\220q\330\014\031\230\021\230%\230q\330\014\026\220b\320\030*\250!\250=\270\001\270\024\270V\3002\300Q\330\014\020\220\005\220U\230!\2303\230a\230q\330\020\032\230!\2309\240B\240e\2507\260!\2601\330\014\030\230\003\2301\230A\330\010\025\220Q\220l\240!\360\006\000\005\010\200{\220#\220Q\330\010\013\210=\230\007\230u\240D\250\014\260F\270!\2703\270c\300\035\310d\320R^\320^d\320de\320eh\320hk\320kl\330\014\037\230q\240\014\250A\250S\260\001\340\014\036\230j\250\006\250a\250}\270B\270g\300R\300q\330\014\020\220\005\220U\230!\2301\330\020\024\220E\230\025\230a\230q\330\024#\2401\240B\240b\250\007\250r\260\025\260a\330\014\037\230q\340\004\021\220\021\330\004\030\230\001\330\004\025\220Q\340\004\005\330\010\026\320\026*\250!\2501\330\r\016\330\020\033\2301\320\034F\300a\330\020%\240Q\330\024\025\330\024\025\220X\230Q\230c\240\021\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\025\330\024\031\230\022\230:\240R\240r\250\021\360\006\000\t\r\210E\220\025\220a\220q\330\014\017\210v\220Q\220b\230\004\230C\230q\330\020\024\220A\220V\2301\230B\230a\330\014\017\210v\220Q\220b\230\010\240\003\2401\330\020\024\220A\220V\2301\230B\230a\330\010\014\210A\210Q\330\010\013\210>\230\023\230A\330\014\020\220\001\220\021\330\010\013\210;\220c\230\021\330\014\020\220\001\220\021\330\010\013\320\013\033\2303\230a\330\014\020\220\001\220\021\340\004\013\2101\200\001\360\036\000\005\006\360\022\000\005\026\220S\230\006\230a\230q\330\004\025\220S\230\006\230a\230q\340\004\007\200t\2106\220\021\220#\220R\220q\330\010\016\210j\230\001\320\031/\250q\260\004\260F\270!\270?\310!\3101\330\004\007\200v\210V\2201\220C\220r\230\022\2302\230Q\330\010\016\210j\230\001\320\031*\250!\2506\260\026\260q\3208K\3101\310B\310b\320PQ\330\004""\007\200w\210f\220A\220S\230\003\2307\240&\250\001\250\021\330\010\016\210j\230\001\230\021\330\004\034\230A\330\004\010\210\005\210U\220!\2201\330\010\013\2104\210q\220\003\2202\220Q\330\014\027\220t\2301\230A\330\004\022\320\022&\240a\240q\330\004\007\200r\210\023\210B\210c\220\022\2203\220b\230\003\2308\2403\240a\330\010\t\330\004$\240A\240W\250A\250V\2607\270&\300\001\300\023\300B\300g\310Q\330\004%\240Q\240h\250a\250v\260X\270V\3001\300C\300r\310\027\320PQ\330\004$\240A\240W\250A\250V\2607\270&\300\001\300\023\300B\300g\310Q\330\004$\240A\240W\250A\250V\2607\270&\300\001\300\023\300B\300g\310Q\330\004#\2401\240G\2501\250F\260\047\270\026\270q\300\003\3002\300W\310A\330\004$\240A\240X\250Q\250f\260H\270F\300!\3003\300b\310\007\310q\330\004&\240a\240y\260\001\260\026\260y\300\006\300a\300s\310\"\310G\320ST\330\004#\2401\240F\250!\2506\260\026\260v\270Q\270c\300\022\3007\310!\330\t\n\330\014\027\220q\320\030:\270!\330\014\032\230!\2301\230C\230q\240\003\2404\240s\250!\2504\250q\260\004\260J\270k\310\034\320UV\330\033&\240k\260\034\270Q\270f\300A\300T\310\035\320VW\330\033$\240N\260%\260r\3209O\310r\320Q\\\320\\^\320^`\320`a";
     PyObject *data = NULL;
     #define __Pyx_DecompressString_UNUSED
     #define __Pyx_DecompressString_LZSS_UNUSED
     #endif
     PyObject **stringtab = __pyx_mstate->__pyx_string_tab;
     Py_ssize_t pos = 0;
-    for (int i = 0; i < 144; i++) {
+    for (int i = 0; i < 174; i++) {
       Py_ssize_t bytes_length = str_length_index[i].length;
       PyObject *string = PyUnicode_DecodeUTF8(bytes + pos, bytes_length, NULL);
-      if (likely(string) && i >= 30) PyUnicode_InternInPlace(&string);
+      if (likely(string) && i >= 36) PyUnicode_InternInPlace(&string);
       if (unlikely(!string)) {
         Py_XDECREF(data);
         __PYX_ERR(0, 1, __pyx_L1_error)
@@ -27089,8 +28774,8 @@ static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and dir
       stringtab[i] = string;
       pos += bytes_length;
     }
-    for (int i = 144; i < 146; i++) {
-      Py_ssize_t bytes_length = bytes_length_index[i-144].length;
+    for (int i = 174; i < 177; i++) {
+      Py_ssize_t bytes_length = bytes_length_index[i-174].length;
       PyObject *string = PyBytes_FromStringAndSize(bytes + pos, bytes_length);
       stringtab[i] = string;
       pos += bytes_length;
@@ -27100,15 +28785,15 @@ static const char bytes[] = " at 0x object>.: <MemoryView of <contiguous and dir
       }
     }
     Py_XDECREF(data);
-    for (Py_ssize_t i = 0; i < 146; i++) {
+    for (Py_ssize_t i = 0; i < 177; i++) {
       if (unlikely(PyObject_Hash(stringtab[i]) == -1)) {
         __PYX_ERR(0, 1, __pyx_L1_error)
       }
     }
     #if CYTHON_IMMORTAL_CONSTANTS
     {
-      PyObject **table = stringtab + 144;
-      for (Py_ssize_t i=0; i<2; ++i) {
+      PyObject **table = stringtab + 174;
+      for (Py_ssize_t i=0; i<3; ++i) {
         #if PY_VERSION_HEX >= 0x030F0000
         PyUnstable_SetImmortal(table[i]);
         #elif CYTHON_COMPILING_IN_CPYTHON_FREETHREADING
@@ -27175,7 +28860,7 @@ typedef struct {
     unsigned int num_kwonly_args : 1;
     unsigned int nlocals : 6;
     unsigned int flags : 10;
-    unsigned int first_line : 8;
+    unsigned int first_line : 9;
 } __Pyx_PyCode_New_function_description;
 #ifdef __cplusplus
 } /* anonymous namespace */
@@ -27198,6 +28883,11 @@ static int __Pyx_CreateCodeObjects(__pyx_mstatetype *__pyx_mstate) {
     const __Pyx_PyCode_New_function_description descr = {12, 0, 0, 36, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 210};
     PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_initial_pop, __pyx_mstate->__pyx_n_u_n_vars, __pyx_mstate->__pyx_n_u_n_iterations, __pyx_mstate->__pyx_n_u_neighbors_list, __pyx_mstate->__pyx_n_u_tables, __pyx_mstate->__pyx_n_u_cardinality, __pyx_mstate->__pyx_n_u_temperature, __pyx_mstate->__pyx_n_u_order_mode, __pyx_mstate->__pyx_n_u_sweep_orders, __pyx_mstate->__pyx_n_u_color_classes, __pyx_mstate->__pyx_n_u_seed, __pyx_mstate->__pyx_n_u_num_threads, __pyx_mstate->__pyx_n_u_n_samples, __pyx_mstate->__pyx_n_u_pop, __pyx_mstate->__pyx_n_u_pop_view, __pyx_mstate->__pyx_n_u_models, __pyx_mstate->__pyx_n_u_max_card, __pyx_mstate->__pyx_n_u_v, __pyx_mstate->__pyx_n_u_k, __pyx_mstate->__pyx_n_u_nb_card_k, __pyx_mstate->__pyx_n_u_n_colors, __pyx_mstate->__pyx_n_u_color_offsets, __pyx_mstate->__pyx_n_u_color_vars, __pyx_mstate->__pyx_n_u_fallback_orders, __pyx_mstate->__pyx_n_u_sweep_orders_ptr, __pyx_mstate->__pyx_n_u_contig_tables, __pyx_mstate->__pyx_n_u_tbl_arr, __pyx_mstate->__pyx_n_u_nb_arr, __pyx_mstate->__pyx_n_u_total_cv, __pyx_mstate->__pyx_n_u_curr_off, __pyx_mstate->__pyx_n_u_models_ptr, __pyx_mstate->__pyx_n_u_color_offsets_ptr, __pyx_mstate->__pyx_n_u_color_vars_ptr, __pyx_mstate->__pyx_n_u_s, __pyx_mstate->__pyx_n_u_c, __pyx_mstate->__pyx_n_u_cls_arr};
     __pyx_mstate_global->__pyx_codeobj_tab[0] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_src_pateda__accelerated_c_gibbs, __pyx_mstate->__pyx_n_u_c_gibbs_sample, __pyx_mstate->__pyx_kp_b_iso88591_0_r1C1MQWWYY_eef_1_fAWBa_1_1_a, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[0])) goto bad;
+  }
+  {
+    const __Pyx_PyCode_New_function_description descr = {15, 0, 0, 28, (unsigned int)(CO_OPTIMIZED|CO_NEWLOCALS), 450};
+    PyObject* const varnames[] = {__pyx_mstate->__pyx_n_u_pop, __pyx_mstate->__pyx_n_u_card, __pyx_mstate->__pyx_n_u_reg_off, __pyx_mstate->__pyx_n_u_reg_vars, __pyx_mstate->__pyx_n_u_reg_acc, __pyx_mstate->__pyx_n_u_tab_off, __pyx_mstate->__pyx_n_u_log_tab, __pyx_mstate->__pyx_n_u_counting, __pyx_mstate->__pyx_n_u_vr_off, __pyx_mstate->__pyx_n_u_vr_region, __pyx_mstate->__pyx_n_u_vr_pos, __pyx_mstate->__pyx_n_u_n_iters, __pyx_mstate->__pyx_n_u_random_order, __pyx_mstate->__pyx_n_u_seed, __pyx_mstate->__pyx_n_u_num_threads, __pyx_mstate->__pyx_n_u_m, __pyx_mstate->__pyx_n_u_n, __pyx_mstate->__pyx_n_u_s, __pyx_mstate->__pyx_n_u_i, __pyx_mstate->__pyx_n_u_max_card, __pyx_mstate->__pyx_n_u_reg_off_p, __pyx_mstate->__pyx_n_u_reg_vars_p, __pyx_mstate->__pyx_n_u_reg_acc_p, __pyx_mstate->__pyx_n_u_tab_off_p, __pyx_mstate->__pyx_n_u_log_tab_p, __pyx_mstate->__pyx_n_u_counting_p, __pyx_mstate->__pyx_n_u_vr_region_p, __pyx_mstate->__pyx_n_u_vr_pos_p};
+    __pyx_mstate_global->__pyx_codeobj_tab[1] = __Pyx_PyCode_New(descr, varnames, __pyx_mstate->__pyx_kp_u_src_pateda__accelerated_c_gibbs, __pyx_mstate->__pyx_n_u_c_kikuchi_gibbs, __pyx_mstate->__pyx_kp_b_iso88591_S_aq_S_aq_t6_Rq_j_q_F_1_vV1Cr_2, tuple_dedup_map); if (unlikely(!__pyx_mstate_global->__pyx_codeobj_tab[1])) goto bad;
   }
   Py_DECREF(tuple_dedup_map);
   return 0;
@@ -31159,6 +32849,99 @@ static CYTHON_INLINE int __Pyx_PyLong_BoolEqObjC(PyObject *op1, PyObject *op2, l
     return __Pyx_PyObject_RichCompareBool(op1, op2, Py_EQ);
 }
 
+/* CIntToPyUnicode */
+static CYTHON_INLINE PyObject* __Pyx_uchar___Pyx_PyUnicode_From_int64_t(int64_t value, Py_ssize_t width, char padding_char) {
+#ifdef __Pyx_HAS_GCC_DIAGNOSTIC
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wconversion"
+#endif
+    const int64_t neg_one = (int64_t) -1, const_zero = (int64_t) 0;
+#ifdef __Pyx_HAS_GCC_DIAGNOSTIC
+#pragma GCC diagnostic pop
+#endif
+    const int is_unsigned = neg_one > const_zero;
+    if (unlikely(!(is_unsigned || value == 0 || value > 0) ||
+                    !(sizeof(value) <= 2 || value & ~ (int64_t) 0x01fffff || __Pyx_CheckUnicodeValue((int) value)))) {
+        PyErr_SetString(PyExc_OverflowError, "%c arg not in range(0x110000)");
+        return NULL;
+    }
+    if (width <= 1) {
+        return PyUnicode_FromOrdinal((int) value);
+    }
+    return __Pyx_PyUnicode_FromOrdinal_Padded((int) value, width, padding_char);
+}
+static CYTHON_INLINE PyObject* __Pyx____Pyx_PyUnicode_From_int64_t(int64_t value, Py_ssize_t width, char padding_char, char format_char) {
+    char digits[sizeof(int64_t)*3+2];
+    char *dpos, *end = digits + sizeof(int64_t)*3+2;
+    const char *hex_digits = DIGITS_HEX;
+    Py_ssize_t length, ulength;
+    int prepend_sign, last_one_off;
+    int64_t remaining;
+#ifdef __Pyx_HAS_GCC_DIAGNOSTIC
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wconversion"
+#endif
+    const int64_t neg_one = (int64_t) -1, const_zero = (int64_t) 0;
+#ifdef __Pyx_HAS_GCC_DIAGNOSTIC
+#pragma GCC diagnostic pop
+#endif
+    const int is_unsigned = neg_one > const_zero;
+    if (format_char == 'X') {
+        hex_digits += 16;
+        format_char = 'x';
+    }
+    remaining = value;
+    last_one_off = 0;
+    dpos = end;
+    do {
+        int digit_pos;
+        switch (format_char) {
+        case 'o':
+            digit_pos = abs((int)(remaining % (8*8)));
+            remaining = (int64_t) (remaining / (8*8));
+            dpos -= 2;
+            memcpy(dpos, DIGIT_PAIRS_8 + digit_pos * 2, 2);
+            last_one_off = (digit_pos < 8);
+            break;
+        case 'd':
+            digit_pos = abs((int)(remaining % (10*10)));
+            remaining = (int64_t) (remaining / (10*10));
+            dpos -= 2;
+            memcpy(dpos, DIGIT_PAIRS_10 + digit_pos * 2, 2);
+            last_one_off = (digit_pos < 10);
+            break;
+        case 'x':
+            *(--dpos) = hex_digits[abs((int)(remaining % 16))];
+            remaining = (int64_t) (remaining / 16);
+            break;
+        default:
+            assert(0);
+            break;
+        }
+    } while (unlikely(remaining != 0));
+    assert(!last_one_off || *dpos == '0');
+    dpos += last_one_off;
+    length = end - dpos;
+    ulength = length;
+    prepend_sign = 0;
+    if (!is_unsigned && value <= neg_one) {
+        if (padding_char == ' ' || width <= length + 1) {
+            *(--dpos) = '-';
+            ++length;
+        } else {
+            prepend_sign = 1;
+        }
+        ++ulength;
+    }
+    if (width > ulength) {
+        ulength = width;
+    }
+    if (ulength == 1) {
+        return PyUnicode_FromOrdinal(*dpos);
+    }
+    return __Pyx_PyUnicode_BuildFromAscii(ulength, dpos, (int) length, prepend_sign, padding_char);
+}
+
 /* AllocateExtensionType */
 static PyObject *__Pyx_AllocateExtensionType(PyTypeObject *t, int is_final) {
     if (is_final || likely(!__Pyx_PyType_HasFeature(t, Py_TPFLAGS_IS_ABSTRACT))) {
@@ -34544,6 +36327,29 @@ __pyx_fail:
 /* MemviewDtypeToObject */
 static CYTHON_INLINE PyObject *__pyx_memview_get_nn_int64_t__const__(const char *itemp) {
     return (PyObject *) __Pyx_PyLong_From_int64_t(*(int64_t const   *) itemp);
+}
+
+/* ObjectToMemviewSlice */
+static CYTHON_INLINE __Pyx_memviewslice __Pyx_PyObject_to_MemoryviewSlice_dc_double__const__(PyObject *obj, int writable_flag) {
+    __Pyx_memviewslice result = __Pyx_MEMSLICE_INIT;
+    __Pyx_BufFmt_StackElem stack[1];
+    int axes_specs[] = { (__Pyx_MEMVIEW_DIRECT | __Pyx_MEMVIEW_CONTIG) };
+    int retcode;
+    if (obj == Py_None) {
+        result.memview = (struct __pyx_memoryview_obj *) Py_None;
+        return result;
+    }
+    retcode = __Pyx_ValidateAndInit_memviewslice(axes_specs, __Pyx_IS_C_CONTIG,
+                                                 (PyBUF_C_CONTIGUOUS | PyBUF_FORMAT) | writable_flag, 1,
+                                                 &__Pyx_TypeInfo_double__const__, stack,
+                                                 &result, obj);
+    if (unlikely(retcode == -1))
+        goto __pyx_fail;
+    return result;
+__pyx_fail:
+    result.memview = NULL;
+    result.data = NULL;
+    return result;
 }
 
 /* MemviewDtypeToObject */

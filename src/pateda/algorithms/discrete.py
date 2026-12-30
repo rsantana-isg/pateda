@@ -2513,15 +2513,18 @@ class MNEDA(_BaseEDA):
         Hard cap on region size (drops weakest-MI members of oversized cliques).
     IT : int
         Gibbs iteration factor (sweeps = ``IT * n * ln n``).
+    use_c_gibbs : bool
+        Opt in to the compiled Gibbs kernel (one independent chain per individual; same
+        limiting distribution, different random stream; see ``SampleKikuchi``).
     """
 
     def __init__(self, n_vars, cardinality, fitness_func, pop_size=100, n_gen=50,
                  selection_ratio=0.5, elitism=True, alpha=0.75, max_neighbors=9,
-                 max_clique_size=None, IT=4, random_seed=None):
+                 max_clique_size=None, IT=4, random_seed=None, use_c_gibbs=False):
         card = _to_cardinality(cardinality, n_vars)
         learner = LearnKikuchi(alpha=alpha, max_neighbors=max_neighbors,
                                max_clique_size=max_clique_size)
-        sampler = SampleKikuchi(n_samples=pop_size, IT=IT)
+        sampler = SampleKikuchi(n_samples=pop_size, IT=IT, use_c=use_c_gibbs)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
         super().__init__(eda)

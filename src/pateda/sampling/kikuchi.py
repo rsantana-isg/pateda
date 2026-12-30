@@ -32,7 +32,46 @@ from pateda.core.components import SamplingMethod
 from pateda.core.models import Model, MarkovNetworkModel
 from pateda.learning.utils.conversions import find_acc_card
 
+try:
+    from pateda._accelerated import has_c_gibbs, c_gibbs
+except ImportError:                                         # pragma: no cover
+    has_c_gibbs = lambda: False
+    c_gibbs = None
+
 _TINY = 1e-12
+
+
+def _flatten_regions(model: MarkovNetworkModel, cardinality: np.ndarray):
+    """Flat arrays for the compiled Gibbs kernel (``c_gibbs.c_kikuchi_gibbs``): region variable
+    lists and accumulated cardinalities, ``log(table + tiny)``, counting numbers and, per
+    variable, the regions containing it with the variable's position inside each."""
+    cardinality = np.asarray(cardinality, dtype=np.int64)
+    regions = [np.asarray(r, dtype=np.int64) for r in model.structure]
+    tables = model.parameters
+    counts = model.metadata["counting_numbers"]
+    regions_of_var = model.metadata["regions_of_var"]
+    n_vars = len(regions_of_var)
+    reg_off, tab_off = [0], [0]
+    reg_vars, reg_acc, log_tab = [], [], []
+    for r, rv in enumerate(regions):
+        reg_vars.append(rv)
+        reg_acc.append(np.asarray(find_acc_card(len(rv), cardinality[rv]), dtype=np.int64))
+        t = np.log(np.asarray(tables[r], dtype=float).ravel(order="F") + _TINY)
+        log_tab.append(t)
+        reg_off.append(reg_off[-1] + len(rv))
+        tab_off.append(tab_off[-1] + len(t))
+    vr_off, vr_region, vr_pos = [0], [], []
+    for i in range(n_vars):
+        for r in regions_of_var[i]:
+            vr_region.append(int(r))
+            vr_pos.append(int(np.where(regions[r] == i)[0][0]))
+        vr_off.append(len(vr_region))
+    cat = lambda xs, dt: np.ascontiguousarray(np.concatenate(xs) if xs else np.zeros(0), dtype=dt)
+    return (np.ascontiguousarray(cardinality), np.asarray(reg_off, dtype=np.int64), cat(reg_vars, np.int64),
+            cat(reg_acc, np.int64), np.asarray(tab_off, dtype=np.int64), cat(log_tab, np.float64),
+            np.ascontiguousarray([float(c) for c in counts], dtype=np.float64),
+            np.asarray(vr_off, dtype=np.int64), np.asarray(vr_region, dtype=np.int64),
+            np.asarray(vr_pos, dtype=np.int64))
 
 
 def _region_index_tables(model: MarkovNetworkModel, cardinality: np.ndarray):
@@ -94,14 +133,23 @@ class SampleKikuchi(SamplingMethod):
         Iteration factor for the auto schedule.
     random_order : bool
         Random (paper ``VS=0``) vs fixed (``VS=1``) visitation scheme.
+    use_c : bool
+        **Opt-in** (default ``False``).  Run the chains in the compiled kernel
+        (``c_gibbs.c_kikuchi_gibbs``) when available: every chain is advanced independently, with
+        its own visiting order and random stream, entirely in C (OpenMP over chains).  The NumPy
+        path advances all chains together with one shared visiting order per sweep.  Both sample
+        the same limiting distribution, but their random streams differ, so the compiled path is
+        not the default: ``kikuchi_hybrid.gibbs_sweeps`` and the seeded Kikuchi algorithms
+        (``MNEDA``, the mixtures) are documented to reproduce the NumPy stream exactly.
     """
 
     def __init__(self, n_samples: int, n_iterations: Optional[int] = None,
-                 IT: int = 4, random_order: bool = True):
+                 IT: int = 4, random_order: bool = True, use_c: bool = False):
         self.n_samples = int(n_samples)
         self.n_iterations = n_iterations
         self.IT = int(IT)
         self.random_order = bool(random_order)
+        self.use_c = bool(use_c)
 
     @staticmethod
     def _vectorized_choice(probs, rng):
@@ -129,12 +177,24 @@ class SampleKikuchi(SamplingMethod):
         if init_pop is not None:
             # chains start from the given solutions (e.g. the current population) instead of random ones
             pop = np.array(init_pop, dtype=int, copy=True)
+            if pop.ndim != 2 or pop.shape[1] != n_vars:
+                raise ValueError(
+                    f"init_pop must have shape (m, {n_vars}), got {pop.shape}"
+                )
+            if pop.size > 0 and (np.any(pop < 0) or np.any(pop >= cardinality[None, :])):
+                raise ValueError("init_pop contains values outside [0, cardinality)")
             m = pop.shape[0]
         else:
             # Initial state (paper In=0: random).
             pop = np.empty((m, n_vars), dtype=int)
             for j in range(n_vars):
                 pop[:, j] = rng.integers(0, int(cardinality[j]), size=m)
+
+        if self.use_c and has_c_gibbs() and hasattr(c_gibbs, "c_kikuchi_gibbs"):
+            pop = np.ascontiguousarray(pop, dtype=np.int64)
+            c_gibbs.c_kikuchi_gibbs(pop, *_flatten_regions(model, cardinality), int(n_iters),
+                                    bool(self.random_order), int(rng.integers(1, 2 ** 62)))
+            return pop
 
         per_var = _region_index_tables(model, cardinality)
 

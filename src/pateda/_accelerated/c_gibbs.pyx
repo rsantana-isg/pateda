@@ -370,3 +370,133 @@ def c_gibbs_sample(
             free(fallback_orders)
 
     return pop
+
+
+# ===========================================================================
+# Kikuchi (region-graph) Gibbs sampler: one independent chain per sample
+# ===========================================================================
+
+cdef void _kikuchi_chain(
+    int64_t* x,
+    int64_t n,
+    const int64_t* card,
+    int64_t max_card,
+    const int64_t* reg_off,
+    const int64_t* reg_vars,
+    const int64_t* reg_acc,
+    const int64_t* tab_off,
+    const double* log_tab,
+    const double* counting,
+    const int64_t* vr_off,
+    const int64_t* vr_region,
+    const int64_t* vr_pos,
+    int64_t n_iters,
+    bint random_order,
+    uint64_t seed
+) noexcept nogil:
+    cdef int64_t it, a, i, v, k, j, kk, pos, base, off, reg, pick
+    cdef double mx, tot, u, acc_p
+    cdef SplitMix64 rng
+    cdef int64_t* order = <int64_t*>malloc(n * sizeof(int64_t))
+    cdef double* logits = <double*>malloc(max_card * sizeof(double))
+    if order == NULL or logits == NULL:
+        if order != NULL:
+            free(order)
+        if logits != NULL:
+            free(logits)
+        return
+    sm64_seed(&rng, seed)
+    for i in range(n):
+        order[i] = i
+    for it in range(n_iters):
+        if random_order:
+            c_shuffle(order, n, &rng)
+        for a in range(n):
+            i = order[a]
+            k = card[i]
+            for v in range(k):
+                logits[v] = 0.0
+            for j in range(vr_off[i], vr_off[i + 1]):
+                reg = vr_region[j]
+                pos = vr_pos[j]
+                off = reg_off[reg]
+                base = 0                                   # config index with X_i = 0
+                for kk in range(reg_off[reg + 1] - off):
+                    if kk != pos:
+                        base += x[reg_vars[off + kk]] * reg_acc[off + kk]
+                for v in range(k):
+                    logits[v] += counting[reg] * log_tab[tab_off[reg] + base + v * reg_acc[off + pos]]
+            mx = logits[0]
+            for v in range(1, k):
+                if logits[v] > mx:
+                    mx = logits[v]
+            tot = 0.0
+            for v in range(k):
+                logits[v] = exp(logits[v] - mx)
+                tot = tot + logits[v]
+            u = sm64_uniform(&rng) * tot
+            acc_p = 0.0
+            pick = k - 1
+            for v in range(k):
+                acc_p = acc_p + logits[v]
+                if u < acc_p:
+                    pick = v
+                    break
+            x[i] = pick
+    free(order)
+    free(logits)
+
+
+def c_kikuchi_gibbs(
+    int64_t[:, ::1] pop,
+    const int64_t[::1] card,
+    const int64_t[::1] reg_off,        # (n_regions + 1) offsets into reg_vars / reg_acc
+    const int64_t[::1] reg_vars,       # flattened region variable lists
+    const int64_t[::1] reg_acc,        # flattened accumulated cardinalities of every region
+    const int64_t[::1] tab_off,        # (n_regions + 1) offsets into log_tab
+    const double[::1] log_tab,         # flattened log(table + tiny) of every region
+    const double[::1] counting,        # counting numbers c_R
+    const int64_t[::1] vr_off,         # (n_vars + 1) offsets into vr_region / vr_pos
+    const int64_t[::1] vr_region,      # regions containing each variable
+    const int64_t[::1] vr_pos,         # position of the variable inside each of those regions
+    int64_t n_iters,
+    bint random_order,
+    uint64_t seed,
+    int num_threads=0
+):
+    """Gibbs sweeps on a Kikuchi approximation, in place on ``pop`` (``m`` chains, ``n`` variables).
+
+    Every chain is independent (its own SplitMix64 stream and, with ``random_order``, its own
+    visiting order per sweep).  The full conditional of ``X_i`` is
+    ``softmax_v( sum_{R containing i} c_R * log p_R(x_R with x_i = v) )`` (Santana 2005, Eq. 15),
+    evaluated in log space exactly as ``SampleKikuchi``.  Threads: OpenMP over chains.
+    """
+    cdef int64_t m = pop.shape[0]
+    cdef int64_t n = pop.shape[1]
+    cdef int64_t s, i
+    if card.shape[0] < n:
+        raise ValueError(f"cardinality length ({card.shape[0]}) < n_vars ({n})")
+    if vr_off.shape[0] < n + 1:
+        raise ValueError(f"vr_off length ({vr_off.shape[0]}) < n_vars + 1 ({n + 1})")
+    if reg_off.shape[0] != tab_off.shape[0]:
+        raise ValueError("reg_off and tab_off must have the same length")
+    cdef int64_t max_card = 1
+    for i in range(n):
+        if card[i] > max_card:
+            max_card = card[i]
+    num_threads = _resolve_num_threads(num_threads)
+    if m == 0 or n == 0 or n_iters <= 0:
+        return
+    cdef const int64_t* reg_off_p = &reg_off[0] if reg_off.shape[0] > 0 else NULL
+    cdef const int64_t* reg_vars_p = &reg_vars[0] if reg_vars.shape[0] > 0 else NULL
+    cdef const int64_t* reg_acc_p = &reg_acc[0] if reg_acc.shape[0] > 0 else NULL
+    cdef const int64_t* tab_off_p = &tab_off[0] if tab_off.shape[0] > 0 else NULL
+    cdef const double* log_tab_p = &log_tab[0] if log_tab.shape[0] > 0 else NULL
+    cdef const double* counting_p = &counting[0] if counting.shape[0] > 0 else NULL
+    cdef const int64_t* vr_region_p = &vr_region[0] if vr_region.shape[0] > 0 else NULL
+    cdef const int64_t* vr_pos_p = &vr_pos[0] if vr_pos.shape[0] > 0 else NULL
+    with nogil:
+        for s in prange(m, schedule='static', num_threads=num_threads):
+            _kikuchi_chain(&pop[s, 0], n, &card[0], max_card, reg_off_p, reg_vars_p, reg_acc_p,
+                           tab_off_p, log_tab_p, counting_p, &vr_off[0], vr_region_p, vr_pos_p,
+                           n_iters, random_order, seed + 0x9e3779b97f4a7c15ULL * <uint64_t>(s + 1))
