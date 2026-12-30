@@ -125,25 +125,31 @@ class SamplePartialFDA(SamplingMethod):
         if aux_pop is None:
             # All positions NaN → standard full sampling
             templates = np.full((n_samples, n_vars), np.nan)
-        elif aux_pop.ndim == 1:
-            if aux_pop.shape[0] != n_vars:
-                raise ValueError(
-                    f"1-D aux_pop must have length n_vars={n_vars}, "
-                    f"got {aux_pop.shape[0]}"
-                )
-            templates = np.tile(aux_pop.astype(float), (n_samples, 1))
         else:
-            if aux_pop.shape[1] != n_vars:
+            aux_arr = np.asarray(aux_pop)
+            if aux_arr.ndim == 1:
+                if aux_arr.shape[0] != n_vars:
+                    raise ValueError(
+                        f"1-D aux_pop must have length n_vars={n_vars}, "
+                        f"got {aux_arr.shape[0]}"
+                    )
+                templates = np.tile(aux_arr.astype(float), (n_samples, 1))
+            elif aux_arr.ndim == 2:
+                if aux_arr.shape[1] != n_vars:
+                    raise ValueError(
+                        f"2-D aux_pop must have {n_vars} columns, "
+                        f"got {aux_arr.shape[1]}"
+                    )
+                if aux_arr.shape[0] != n_samples:
+                    raise ValueError(
+                        f"Number of templates ({aux_arr.shape[0]}) "
+                        f"does not match n_samples ({n_samples})"
+                    )
+                templates = aux_arr.astype(float)
+            else:
                 raise ValueError(
-                    f"2-D aux_pop must have {n_vars} columns, "
-                    f"got {aux_pop.shape[1]}"
+                    f"aux_pop must be 1-D or 2-D, got {aux_arr.ndim}-D"
                 )
-            if aux_pop.shape[0] != n_samples:
-                raise ValueError(
-                    f"Number of templates ({aux_pop.shape[0]}) "
-                    f"does not match n_samples ({n_samples})"
-                )
-            templates = aux_pop.astype(float)
 
         # ------------------------------------------------------------------
         # Initialize output: fixed values copied from template, NaN → -1
@@ -155,100 +161,64 @@ class SamplePartialFDA(SamplingMethod):
         # ------------------------------------------------------------------
         # Process cliques in topological order
         # ------------------------------------------------------------------
+        # Batched over the individuals: the Python loop is over cliques only.  For every clique the
+        # rows that still have unassigned new variables (and an assigned overlap) are drawn from
+        # the clique's conditional table *restricted to the cells compatible with the values the
+        # template already fixed* (the same marginalisation as the per-individual code), by inverse CDF.
         for c in range(n_cliques):
             n_overlap = int(cliques[c, 0])
             n_new = int(cliques[c, 1])
-
             overlap_vars = (
                 cliques[c, 2 : 2 + n_overlap].astype(int)
                 if n_overlap > 0
                 else np.array([], dtype=int)
             )
             new_vars = cliques[c, 2 + n_overlap : 2 + n_overlap + n_new].astype(int)
-            table = tables[c]
-
             new_card = cardinality[new_vars]
-            new_acc_card = find_acc_card(n_new, new_card)
+            new_acc_card = _pv.acc_card(new_card)
+            n_cells = int(np.prod(new_card))
 
-            # Pre-compute overlap lookup structures (only once per clique)
+            nan_pos = new_pop[:, new_vars] == -1                  # (n_samples, n_new): to sample
+            rows_mask = nan_pos.any(axis=1)
             if n_overlap > 0:
-                overlap_card = cardinality[overlap_vars]
-                overlap_acc_card = find_acc_card(n_overlap, overlap_card)
+                ov = new_pop[:, overlap_vars]
+                rows_mask &= ~(ov == -1).any(axis=1)              # overlap not assigned yet: skip row
+            rows = np.flatnonzero(rows_mask)
+            if rows.size == 0:
+                continue
+
+            table = np.asarray(tables[c], dtype=float)
+            if n_overlap > 0:
+                cfg = new_pop[np.ix_(rows, overlap_vars)].astype(np.int64) @ _pv.acc_card(cardinality[overlap_vars])
+                J = table.reshape(-1, n_cells)[cfg]               # (rows, n_cells)
             else:
-                overlap_acc_card = np.array([], dtype=int)
+                J = np.broadcast_to(table.reshape(1, n_cells), (rows.size, n_cells))
 
-            for j in range(n_samples):
-                # Identify which of the new_vars need to be sampled
-                nan_positions = new_pop[j, new_vars] == -1  # True → needs sampling
-
-                if not np.any(nan_positions):
-                    # All new_vars already fixed by template; nothing to do
-                    continue
-
-                # Get overlap variable values (must all be assigned by now)
-                if n_overlap > 0:
-                    overlap_vals = new_pop[j, overlap_vars]
-                    if np.any(overlap_vals == -1):
-                        # Overlap vars not yet assigned — clique ordering issue;
-                        # skip and leave unsampled (will raise RuntimeError below)
-                        continue
-                    k = num_convert_card(overlap_vals, n_overlap, overlap_acc_card)
-                    joint_probs = table[k, :].copy()
-                else:
-                    joint_probs = table.ravel().copy()
-
-                if np.all(nan_positions):
-                    # --------------------------------------------------------
-                    # All new_vars are NaN: standard conditional sampling
-                    # --------------------------------------------------------
-                    prob_sum = np.sum(joint_probs)
-                    if prob_sum > 0:
-                        joint_probs /= prob_sum
-                    else:
-                        joint_probs = np.ones(len(joint_probs)) / len(joint_probs)
-
-                    cumsum = np.cumsum(joint_probs)
-                    idx = int(np.searchsorted(cumsum, rng.random()))
-                    idx = min(idx, len(joint_probs) - 1)
-
-                    var_values = index_convert_card(idx, n_new, new_acc_card)
-                    new_pop[j, new_vars] = var_values
-
-                else:
-                    # --------------------------------------------------------
-                    # Mixed case: some new_vars fixed, some NaN
-                    # Marginalise over fixed positions to sample only NaN ones.
-                    # --------------------------------------------------------
-                    # The flat table uses LSB-first (little-endian) indexing:
-                    #   flat_idx = v0*1 + v1*card0 + v2*card0*card1 + ...
-                    # This matches numpy F-order (Fortran/column-major), so
-                    # we must reshape AND ravel with order='F' to keep axes
-                    # aligned with the acc_card convention used throughout.
-                    shape = tuple(new_card)
-                    probs_tensor = joint_probs.reshape(shape, order='F')
-
-                    # Slice out the fixed-variable dimensions
-                    slices = [slice(None)] * n_new
-                    for pos in np.where(~nan_positions)[0]:
-                        slices[pos] = int(new_pop[j, new_vars[pos]])
-
-                    marginal = probs_tensor[tuple(slices)].ravel(order='F')
-
-                    prob_sum = np.sum(marginal)
-                    if prob_sum > 0:
-                        marginal /= prob_sum
-                    else:
-                        marginal = np.ones(len(marginal)) / len(marginal)
-
-                    cumsum = np.cumsum(marginal)
-                    idx = int(np.searchsorted(cumsum, rng.random()))
-                    idx = min(idx, len(marginal) - 1)
-
-                    nan_new_vars = new_vars[nan_positions]
-                    nan_new_card = cardinality[nan_new_vars]
-                    nan_acc_card = find_acc_card(len(nan_new_vars), nan_new_card)
-                    var_values = index_convert_card(idx, len(nan_new_vars), nan_acc_card)
-                    new_pop[j, nan_new_vars] = var_values
+            cell_vals = _pv.decode(np.arange(n_cells), new_acc_card, new_card)   # (n_cells, n_new)
+            fixed = ~nan_pos[rows]
+            cur = new_pop[np.ix_(rows, new_vars)]
+            match = np.ones((rows.size, n_cells), dtype=bool)
+            for pidx in range(n_new):
+                fp = fixed[:, pidx]
+                if fp.any():
+                    match[fp] &= cell_vals[None, :, pidx] == cur[fp, pidx][:, None]
+            W = J * match
+            tot = W.sum(axis=1)
+            dead = tot <= 0.0                                     # no mass: uniform over compatible cells
+            if dead.any():
+                if not np.all(match[dead].any(axis=1)):
+                    raise ValueError(
+                        "Fixed template values are outside the valid cardinality domain "
+                        f"for clique {c} variables {new_vars.tolist()}"
+                    )
+                W[dead] = match[dead].astype(float)
+                tot = W.sum(axis=1)
+            cdf = np.cumsum(W / tot[:, None], axis=1)
+            # Strictly < cdf[:, -1] so rounding in cumsum can never select a trailing zero-weight cell
+            u = np.minimum(rng.random(rows.size) * cdf[:, -1], np.nextafter(cdf[:, -1], 0.0))
+            idx = np.minimum((cdf <= u[:, None]).sum(axis=1), n_cells - 1)
+            vals = cell_vals[idx]
+            new_pop[np.ix_(rows, new_vars)] = np.where(nan_pos[rows], vals, cur)
 
         # ------------------------------------------------------------------
         # Sanity check: all positions must be assigned
