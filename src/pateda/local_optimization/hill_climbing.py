@@ -41,6 +41,7 @@ from pateda.local_optimization.budgeted_search import (
     _BudgetEvaluator,
     best_improvement_descent,
     first_improvement_descent,
+    fused_search,
     random_neighbor,
 )
 try:
@@ -103,6 +104,9 @@ class StochasticHillClimber(BudgetedLocalSearch):
         cardinality: np.ndarray,
         rng: np.random.Generator,
     ) -> Tuple[np.ndarray, float]:
+        fused = fused_search("random", x, fx, evaluator, cardinality, rng)
+        if fused is not None:
+            return fused
         if has_c_local_search():
             card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
             x_arr = np.ascontiguousarray(x, dtype=np.int64)

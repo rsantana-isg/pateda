@@ -112,6 +112,14 @@ class UBQPInstance:
 
         self._c_data = c_data
 
+    def fused_spec(self):
+        """Compiled-objective description for the fused local search (single objective only)."""
+        if self.n_objectives != 1 or not has_c_problems():
+            return None
+        self._ensure_c_data()
+        edge_i, edge_j, weights = self._c_data[0][:3]
+        return ("ubqp", (edge_i, edge_j, weights))
+
     def _ensure_csr_mats(self):
         """Build and cache sparse CSR weight matrices for vectorized batch evaluation."""
         if self._csr_mats is not None:

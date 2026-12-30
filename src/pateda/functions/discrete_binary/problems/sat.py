@@ -55,7 +55,10 @@ class SATInstance:
         self.n_objectives = len(self.formulas)
 
     def _prepare_c_arrays(self):
-        if hasattr(self, "_c_formulas") and len(self._c_formulas) == len(self.formulas):
+        if (hasattr(self, "_c_formulas")
+                and len(self._c_formulas) == len(self.formulas)
+                and all((cf is None) == (not f) and (cf is None or len(cf[0]) == len(f))
+                        for cf, f in zip(self._c_formulas, self.formulas))):
             return
         self._c_formulas = []
         for formula in self.formulas:
@@ -69,6 +72,13 @@ class SATInstance:
             n2 = np.ascontiguousarray([c[4] for c in formula], dtype=np.int64)
             n3 = np.ascontiguousarray([c[5] for c in formula], dtype=np.int64)
             self._c_formulas.append((v1, v2, v3, n1, n2, n3))
+
+    def fused_spec(self):
+        """Compiled-objective description for the fused local search (single formula only)."""
+        if len(self.formulas) != 1 or not self.formulas[0] or not has_c_problems():
+            return None
+        self._prepare_c_arrays()
+        return ("sat", tuple(self._c_formulas[0]))
 
     def evaluate(self, solution: np.ndarray) -> np.ndarray:
         """

@@ -317,6 +317,29 @@ class NKLandscape:
             solution, self.structure, self.tables, self.cardinality
         )
 
+    def fused_spec(self):
+        """Compiled-objective description for the fused local search (built from current state)."""
+        if not has_c_problems():
+            return None
+        factor_flat = (
+            np.concatenate([np.asarray(f, dtype=np.int64) for f in self.structure])
+            if self.structure else np.zeros(0, dtype=np.int64)
+        )
+        factor_lengths = np.array([len(f) for f in self.structure], dtype=np.int64)
+        factor_offsets = np.zeros(len(self.structure), dtype=np.int64)
+        if len(factor_lengths) > 1:
+            np.cumsum(factor_lengths[:-1], out=factor_offsets[1:])
+        tables_flat = (
+            np.concatenate([np.asarray(t, dtype=np.float64).ravel() for t in self.tables])
+            if self.tables else np.zeros(0, dtype=np.float64)
+        )
+        table_lengths = np.array([len(t) for t in self.tables], dtype=np.int64)
+        table_offsets = np.zeros(len(self.tables), dtype=np.int64)
+        if len(table_lengths) > 1:
+            np.cumsum(table_lengths[:-1], out=table_offsets[1:])
+        card_arr = np.ascontiguousarray(self.cardinality, dtype=np.int64)
+        return ("nk", (factor_flat, factor_offsets, factor_lengths, tables_flat, table_offsets, card_arr))
+
     def evaluate_population(self, population: np.ndarray) -> np.ndarray:
         """
         Evaluate a population of solutions

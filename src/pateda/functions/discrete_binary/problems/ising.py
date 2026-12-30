@@ -274,4 +274,13 @@ def create_ising_objective_function(n: int, inst: int, instances_dir: str = None
         return eval_ising(solution, lattice, inter)
 
     objective_function.evaluate_population = objective_function
+
+    def fused_spec():
+        """Compiled-objective description for the fused local search."""
+        if not has_c_problems():
+            return None
+        edge_i, edge_j, weights = _prepare_ising_c_data(lattice, inter)[:3]
+        return ("ising", (edge_i, edge_j, weights))
+
+    objective_function.fused_spec = fused_spec
     return objective_function

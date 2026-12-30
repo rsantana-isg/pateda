@@ -73,7 +73,10 @@ class _BudgetEvaluator:
 
     def __call__(self, x: np.ndarray) -> float:
         self.n_evals += 1
-        return float(self.func(x))
+        r = self.func(x)
+        # single-objective fitness may come back as a 1-element array (e.g. ``UBQPInstance``);
+        # converting an ndim > 0 array with float() is deprecated in NumPy
+        return float(np.ravel(r)[0]) if np.ndim(r) else float(r)
 
     @property
     def exhausted(self) -> bool:
@@ -82,6 +85,71 @@ class _BudgetEvaluator:
     @property
     def remaining(self) -> int:
         return max(0, self.budget - self.n_evals)
+
+
+# ---------------------------------------------------------------------------
+# Fused (callback-free) local search for compiled objectives
+# ---------------------------------------------------------------------------
+
+def _fused_spec_of(func):
+    """``(tracker, spec)`` for an objective that advertises a compiled description.
+
+    Looks through the global evaluation counter (``_EvaluationTracker``) and bound methods: the
+    objective (or its instance) may expose ``fused_spec()`` -> ``(kind, arrays)`` (UBQP, Ising,
+    NK, deceptive3, MAX-SAT).  ``spec`` is ``None`` for any other objective."""
+    from pateda.stop_conditions.max_evaluations import _EvaluationTracker
+    tracker = None
+    if isinstance(func, _EvaluationTracker):
+        tracker, func = func, func.func
+    candidates = [func]
+    owner = getattr(func, "__self__", None)
+    if owner is not None and getattr(func, "__name__", None) in ("evaluate", "__call__"):
+        candidates.append(owner)
+    for obj in candidates:
+        fs = getattr(obj, "fused_spec", None)
+        if callable(fs):
+            spec = fs()
+            if spec is not None:
+                return tracker, spec
+    return tracker, None
+
+
+_FUSED_MODES = {"best": 0, "first": 1, "random": 2}
+
+
+def fused_search(mode: str, x: np.ndarray, fx: float, evaluator: "_BudgetEvaluator",
+                 cardinality: np.ndarray, rng: np.random.Generator):
+    """Run a whole best-/first-improvement descent (or RMHC) inside C when the objective is one
+    of the compiled ones; returns ``(x, f)`` or ``None`` when the fused path does not apply.
+
+    The accounting mirrors the Python loops: ``evaluator.n_evals`` (per-solution budget) and the
+    global ``_EvaluationTracker`` (count, best point, hard budget) are updated with the number of
+    neighbors evaluated, and ``BudgetExhausted`` is raised exactly when a neighbor would have been
+    evaluated with the global budget spent.  Moves are drawn from an internal generator seeded
+    from ``rng`` (the stream differs from the Python path; the distribution does not)."""
+    if not has_c_local_search() or not hasattr(c_local_search, "c_fused_descent"):
+        return None
+    tracker, spec = _fused_spec_of(evaluator.func)
+    if spec is None:
+        return None
+    kind_name, arrays = spec
+    kind = c_local_search._FUSED_KINDS[kind_name]
+    big = 1 << 62
+    b_trk = big if (tracker is None or tracker.budget is None) else max(0, tracker.budget - tracker.n_evals)
+    xb, fb, used, code, sx, sf, seval = c_local_search.c_fused_descent(
+        kind, tuple(arrays), np.ascontiguousarray(x, dtype=np.int64), float(fx),
+        np.ascontiguousarray(cardinality, dtype=np.int64), int(evaluator.remaining), int(b_trk),
+        _FUSED_MODES[mode], int(rng.integers(1, 2 ** 62)))
+    evaluator.n_evals += int(used)
+    if tracker is not None:
+        base = tracker.n_evals
+        tracker.n_evals += int(used)
+        if seval > 0 and (tracker.best_fitness is None or sf > tracker.best_fitness):
+            tracker.best_fitness, tracker.best_x, tracker.best_eval = float(sf), np.array(sx), base + int(seval)
+        if code == 2:
+            from pateda.stop_conditions.max_evaluations import BudgetExhausted
+            raise BudgetExhausted(tracker.n_evals)
+    return xb, float(fb)
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +207,9 @@ def best_improvement_descent(
     binary variables this is exactly the deterministic hill climber (DHC) of
     Radetic et al. (2009): "flip the bit that produces the maximum improvement".
     """
+    fused = fused_search("best", x, fx, evaluator, cardinality, rng)
+    if fused is not None:
+        return fused
     if has_c_local_search():
         card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
         x_arr = np.ascontiguousarray(x, dtype=np.int64)
@@ -189,6 +260,9 @@ def first_improvement_descent(
     Neighbors are scanned in random order and the *first* improving change is
     applied immediately (Algorithm 6, "first descent", of Hansen &
     Mladenović).  Cheaper per improvement than steepest ascent."""
+    fused = fused_search("first", x, fx, evaluator, cardinality, rng)
+    if fused is not None:
+        return fused
     if has_c_local_search():
         card_arr = np.ascontiguousarray(cardinality, dtype=np.int64)
         x_arr = np.ascontiguousarray(x, dtype=np.int64)

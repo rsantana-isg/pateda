@@ -94,3 +94,12 @@ def evaluate_deceptive3_population(population: np.ndarray) -> np.ndarray:
 
 deceptive3.evaluate_population = evaluate_deceptive3_population
 
+
+def _deceptive3_fused_spec():
+    """Compiled-objective description for the fused local search."""
+    from pateda._accelerated import has_c_problems
+    return ("deceptive3", ()) if has_c_problems() else None
+
+
+deceptive3.fused_spec = _deceptive3_fused_spec
+
