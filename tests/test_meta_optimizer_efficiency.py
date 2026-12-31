@@ -38,7 +38,7 @@ def test_worker_payload_with_batch_objective_runs_inner_eda():
                     fitness_population=onemax_pop),
         inner_pop=30, inner_gen=4, meta_pop=2, meta_gens=1, seed=0)
     spec = opt._random_spec()
-    q, t, ok = mo._evaluate_spec_worker(opt._payload(spec))
+    q, t, ok = mo._evaluate_spec_worker(opt._payload(spec))[:3]
     assert ok and 0.0 < q <= 1.0
     # Same pipeline without the batch objective.  (Not asserted equal: the LearnIntFDA /
     # SampleIntFDA pipeline drawn by this seed is itself not reproducible between runs --
@@ -47,7 +47,7 @@ def test_worker_payload_with_batch_objective_runs_inner_eda():
     opt2 = PipelineMetaOptimizer(
         MetaProblem(fitness=onemax, n_vars=12, cardinality=np.full(12, 2), optimum=12.0),
         inner_pop=30, inner_gen=4, meta_pop=2, meta_gens=1, seed=0)
-    q2, _, ok2 = mo._evaluate_spec_worker(opt2._payload(spec))
+    q2, _, ok2 = mo._evaluate_spec_worker(opt2._payload(spec))[:3]
     assert ok2 and 0.0 < q2 <= 1.0
 
 

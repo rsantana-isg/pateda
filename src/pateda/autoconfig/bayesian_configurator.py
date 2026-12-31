@@ -33,10 +33,10 @@ class SearchSpace:
         self.specs = []
         for n, spec in space.items():
             kind = spec[0]
-            if kind in ("float", "int", "log"):
+            if kind in ("float", "int", "log", "log_int"):
                 if len(spec) != 3 or not spec[1] < spec[2]:
                     raise ValueError(f"{n}: need ({kind!r}, low, high) with low < high")
-                if kind == "log" and spec[1] <= 0:
+                if kind in ("log", "log_int") and spec[1] <= 0:
                     raise ValueError(f"{n}: log parameters need low > 0")
             elif kind == "choice":
                 if len(spec) != 2 or len(spec[1]) < 1:
@@ -54,6 +54,9 @@ class SearchSpace:
                 out[name] = float(spec[1] + t * (spec[2] - spec[1]))
             elif kind == "log":
                 out[name] = float(np.exp(np.log(spec[1]) + t * (np.log(spec[2]) - np.log(spec[1]))))
+            elif kind == "log_int":
+                val = np.exp(np.log(spec[1]) + t * (np.log(spec[2]) - np.log(spec[1])))
+                out[name] = int(np.clip(np.round(val), spec[1], spec[2]))
             elif kind == "int":
                 out[name] = int(np.clip(np.floor(spec[1] + t * (spec[2] - spec[1] + 1)), spec[1], spec[2]))
             else:
@@ -81,6 +84,67 @@ class BayesianAutoConfigurator(AutoConfigurator):
         self.seed = seed
         self.history: List[Tuple[Dict[str, Any], float]] = []
         self._U: List[np.ndarray] = []
+
+    # ------------------------------------------------- search space from a pipeline
+    @staticmethod
+    def space_from_spec(spec, names: Optional[List[str]] = None,
+                        include_global: bool = False) -> Dict[str, Tuple]:
+        """The search space of the parameters θ of a :class:`~pateda.pipelines.PipelineSpec`
+        (its ``param_schema()``): float/int ranges (log-scaled where the schema says so),
+        categorical choices.  ``names`` restricts the parameters; the pipeline-level
+        ``pop_size`` / ``n_gen`` are left out unless ``include_global``."""
+        from pateda.pipelines.grammar import GLOBAL_PARAMS
+        glob = {g.name for g in GLOBAL_PARAMS}
+        space: Dict[str, Tuple] = {}
+        for p in spec.param_schema():
+            if names is not None and p.name not in names:
+                continue
+            if names is None and p.name in glob and not include_global:
+                continue
+            if p.type in ("cat",):
+                space[p.name] = ("choice", list(p.choices))
+            elif p.type == "bool":
+                space[p.name] = ("choice", [False, True])
+            elif p.log:
+                space[p.name] = ("log_int" if p.type == "int" else "log", p.low, p.high)
+            else:
+                space[p.name] = (p.type if p.type == "int" else "float", p.low, p.high)
+        return space
+
+    @classmethod
+    def from_pipeline_spec(cls, spec, evaluate: Callable[[Any], float],
+                           names: Optional[List[str]] = None, include_global: bool = False,
+                           seed: Optional[int] = None) -> "BayesianAutoConfigurator":
+        """Bayesian refinement of the parameters θ of a pipeline found by the structure search.
+
+        ``evaluate(spec) -> float`` scores a :class:`~pateda.pipelines.PipelineSpec` (to
+        maximise); it receives ``spec`` with the candidate θ applied (values clipped and
+        coerced by the schema).  ``PipelineMetaOptimizer.theta_objective`` builds an
+        ``evaluate`` over theta dicts directly; see :meth:`configure` for the run options.
+        The best θ is ``step()``; ``refined_spec()`` returns the spec carrying it.
+        """
+        space = cls.space_from_spec(spec, names, include_global)
+        if not space:
+            raise ValueError("the pipeline has no tunable parameters")
+        by_name = {p.name: p for p in spec.param_schema()}
+
+        def objective(cfg):
+            theta = {k: by_name[k].coerce(v) for k, v in cfg.items()}
+            return evaluate(spec.with_theta(**theta))
+
+        self = cls(space, objective, seed=seed)
+        self._base_spec = spec
+        self._by_name = by_name
+        return self
+
+    def refined_spec(self):
+        """The pipeline spec with the best θ found (after :meth:`configure`)."""
+        if not hasattr(self, "_base_spec"):
+            raise RuntimeError("refined_spec() requires a configurator created with from_pipeline_spec()")
+        self._require()
+        best = self.step()
+        return self._base_spec.with_theta(**{k: self._by_name[k].coerce(v)
+                                             for k, v in best.items()})
 
     # ------------------------------------------------------------------ GP / EI
     @staticmethod
