@@ -9,7 +9,7 @@ python3 examples/01_getting_started/umda_onemax.py
 
 Scripts that write figures take an optional output directory as their last argument. Runtimes below were measured on a 16-core workstation with several scripts running in parallel, so they are upper bounds: **fast** < 30 s, **medium** 30 s – 2.5 min, **long** > 2.5 min, **very long** > 15 min (cluster-scale studies; run them with the optional arguments to shrink them). New examples were timed individually and are all fast.
 
-Neural-network EDAs (VAE, GAN, DbD, ...) and permutation EDAs live in the companion packages `pateda_nn` and `perm_pateda`; `11_cli_tools/discrete_EDA*.py` need `pateda_nn` installed. `_excluded_neural_examples/` holds two launch scripts that belong to `pateda_nn` and are kept only for reference. `_common/` contains helpers shared by a few examples.
+Examples under `10_benchmark_problems/external_data/` need data that pateda does not redistribute (see each docstring for the source and licence). Neural-network EDAs (VAE, GAN, DbD, ...) and permutation EDAs live in the companion packages `pateda_nn` and `perm_pateda`; `11_cli_tools/discrete_EDA*.py` need `pateda_nn` installed. `_excluded_neural_examples/` holds two launch scripts that belong to `pateda_nn` and are kept only for reference. `_common/` contains helpers shared by a few examples.
 
 
 ## `01_getting_started` — Getting started (User Guide §3–4)
@@ -112,6 +112,8 @@ MAP / k-MPC queries and MPC-based sampling.
 | `bayesian_tree_ising_mpe.py` | Bayesian Tree EDA with MPE Sampling for the Ising Model | fast |
 | `example_map_sampling.py` | Example: MAP-based Sampling for Markov Network EDAs | medium |
 | `kmpc_exact_inference.py` | Exact k most probable configurations (k-MPC) of a learned model (User Guide, Sec. 5.7) | fast |
+| `ebna_pls_mpc_nk.py` | EBNA with probabilistic logic sampling vs PLS + most probable configuration on an NK landscape. Positional args: `SEED [N_VARS] [K] [POP] [N_GEN]` | fast |
+| `ebna_multiobj_sat.py` | Multi-objective EBNA (non-dominated selection, Pareto elitism) on a two-formula 3-SAT problem; reports the front and hypervolume. Positional args: `SEED [N_VARS] [N_CLAUSES] [POP] [N_GEN]` | fast |
 | `mpc_markov_and_mixture.py` | Most-probable configuration (MPC) for Markov-chain and mixture-of-trees models. | fast |
 
 ## `07_knowledge_extraction_and_visualization` — Knowledge extraction and visualization (User Guide §9)
@@ -125,6 +127,7 @@ Dependency analysis, response to selection, network measures, Gaussian and vine 
 | `gaussian_network_analysis.py` | Analysing the models of a Gaussian-network EDA (User Guide, Sec. 9.4) | fast |
 | `network_measures_and_plots.py` | Network measures and structure visualizations from one cached run (User Guide, Sec. 9.3) | fast |
 | `vine_copula_analysis.py` | Analysing the regular-vine models of a copula EDA (User Guide, Sec. 9.4) | fast |
+| `bn_structure_filtering.py` | Filtering the Bayesian-network structures learned over runs and generations by edge frequency, precision/recall against the true NK graph, ViewPCStruct parallel-coordinate figure. Positional args: `SEED [N_VARS] [K] [N_RUNS] [N_GEN] [MIN_COUNT] [OUTPUT_PDF]` | fast |
 
 ## `08_prior_knowledge_and_constraints` — Injecting a-priori knowledge and transfer (User Guide §9.5, §10)
 
@@ -143,7 +146,7 @@ Model operators, the pipeline grammar, meta-optimization of pipelines.
 
 | Script | What it shows | Runtime |
 |---|---|---|
-| `autoconfig_unified.py` | Unified automatic-configuration interface (Problem P10). | fast |
+| `autoconfig_unified.py` | Unified automatic-configuration interface (Problem P10): pipeline meta-search, RL policy (needs `pateda[rl]`), contextual LinUCB bandit and Gaussian-process Bayesian optimisation of EDA hyper-parameters. | medium |
 | `eda_pipeline_grammar_demo.py` | EDA pipeline grammar: feasibility and coverage | medium |
 | `grammar_problem_specific_components.py` | Using the components the generic pipeline grammar does not cover | fast |
 | `model_operators_modmod_modconv.py` | Model operators: transforming a learned model (User Guide, Sec. 12.1) | fast |
@@ -153,7 +156,7 @@ Model operators, the pipeline grammar, meta-optimization of pipelines.
 
 ## `10_benchmark_problems` — Benchmark problems (User Guide §7)
 
-Additively decomposable functions, graph problems, quantum braid benchmark.
+Additively decomposable functions, graph problems, quantum braid benchmark, qubit routing, and external-data problems (GNBG, contact-graph MRF) whose data is *not* shipped with pateda.
 
 | Script | What it shows | Runtime |
 |---|---|---|
@@ -164,6 +167,9 @@ Additively decomposable functions, graph problems, quantum braid benchmark.
 | `quantum_braid/braid_icosahedral_benchmark.py` | Icosahedral braid benchmark. | medium |
 | `quantum_braid/eda_braid_benchmark.py` | Run an EDA on the quantum-gate braid benchmark -- the same way Ising / MAX-SAT | fast |
 | `quantum_braid/eda_braid_icosahedral.py` | Evaluate UMDA, Tree-EDA and MK-EDA on the icosahedral braid benchmark. | medium |
+| `quantum_routing/eda_qubit_routing.py` | Qubit routing (layout synthesis, Problem E): initial placement + SWAP sequence on a device coupling graph, validated route. Positional args: `SEED [DEVICE] [N_LOGICAL] [N_GATES] [ALGORITHM] [POP] [N_GEN] [METRIC]` | fast |
+| `external_data/gnbg_external_example.py` | Continuous EDAs on GNBG instances read from the upstream `.mat` files (not bundled); self-checks the stored optimum. Positional args: `SEED INSTANCE GNBG_DIR [ALGORITHM] [POP] [N_GEN]` | fast (needs the data) |
+| `external_data/contact_graph_mrf_external_example.py` | Contact-graph MRF (protein-style energies) with user-supplied potentials / contact map; synthetic lattice if none is given. Positional args: `SEED ALGORITHM [POTENTIAL CONTACTS] [POP] [N_GEN]` | fast |
 
 ## `11_cli_tools` — Command-line tools (User Guide §2.3)
 
