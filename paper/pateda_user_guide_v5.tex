@@ -40,7 +40,7 @@
 
 \title{%
   \textbf{pateda:  Solving optimization problems with Estimation of Distribution Algorithms implemented in Python}\\[0.5em]
-  \large User Guide --- Version 5.1 (pateda 0.6)
+  \large User Guide --- Version 5.2 (pateda 0.6)
 }
 \author{
   Roberto Santana\\
@@ -2296,6 +2296,39 @@ The grammar's generality is measured by the fraction of pateda's discrete-EDA co
 
 \texttt{PipelineMetaOptimizer} searches the space of pipelines defined by the grammar with a grammar-guided genetic algorithm.  Each candidate is a whole pipeline, evaluated by building it and running it on a target problem at a \emph{fixed inner budget} (population size and number of generations); this yields two conflicting objectives --- the best objective value reached (to maximize) and the wall-clock time spent (to minimize).  Because these objectives trade off, the search uses NSGA-II selection \citep{Deb_et_al:2002} and returns the \emph{Pareto set} of pipelines, from the cheap-but-weaker to the strong-but-slower, rather than a single winner.  The genetic operators respect the grammar: crossover swaps whole slots between parents --- selection, replacement, local search, mutation, and the model block (learner $+$ model operators $+$ sampler) as a unit --- and mutation re-derives one slot, so every offspring stays type-consistent.  On a difficult, fully deceptive problem (a concatenated trap-5, where univariate models are fast but stall and linkage-learning models are slower but succeed) the meta-optimizer recovers the whole quality/time trade-off automatically, letting a practitioner pick the pipeline at the knee of the front for their time budget.
 
+\paragraph{Objective modes, budgets and racing.}
+The inner run can be capped by an evaluation budget (\texttt{budget}, or per problem in \texttt{MetaProblem}), and the target can be a \emph{list} of \texttt{MetaProblem}s with per-problem budget, weight and success tolerance, aggregated over problems and seeds.  Each pipeline yields a vector of metrics --- \texttt{quality}, \texttt{success} rate, \texttt{evals} (median unique evaluations to the optimum over successful runs) and \texttt{time} --- and the objective set is selectable: \texttt{"legacy"} (quality, time; the previous behaviour), \texttt{"success"}, \texttt{"evals\_given\_success"}, \texttt{"success\_evals"}, or any tuple of metrics; NSGA-II handles any number of objectives.  Optional \emph{racing} (\texttt{racing=True}) evaluates pipelines on increasing numbers of seeds and discards the weak ones early, in the manner of successive halving \citep{Jamieson_and_Talwalkar:2016,Li_et_al:2018}; \texttt{staged=True} first optimises success and then evaluations among the near-best-success pipelines.  Every evaluated pipeline is appended to a JSON-lines log (\texttt{log\_path}: objectives, $\theta$, wall time, worker id, evaluation hash) from which a search can be resumed (\texttt{resume=True}).  The module \texttt{pateda.pipelines.analysis} supplies terminal enrichment (log-odds with a permutation test), pairwise co-occurrence, parameter importance (random forest and fANOVA-style variance) and a leave-one-out ablation driver.  The \texttt{pipeline} configurator of Section~\ref{sec:autoconfig} exposes these options and a \texttt{refine()} step that tunes $\theta$ of the best structure with the Bayesian configurator.
+
+
+\subsection{Parameterised terminals and pipeline serialisation}
+\label{sec:theta}
+
+The grammar of the previous subsections is structural: a terminal such as \texttt{Truncation} fixes its ratio.  Each terminal now carries a \emph{parameter schema} (\texttt{ParamSpec}: name, type, range, log-scale flag, default, documentation) and a pipeline carries a parameter dictionary $\theta$ (selection ratio, tournament size, Boltzmann inverse temperature, learner complexity $k$ and \texttt{max\_parents}, RTR window, local-search fraction and budget, novelty maximum flips, mixture-of-trees size, \ldots) in addition to the global parameters \texttt{pop\_size} and \texttt{n\_gen}.  The defaults equal the values that were hard-coded before, so an empty $\theta$ reproduces the historical behaviour.  $\theta$ is normalised (coerced, clipped to range, parameters inactive for the pipeline dropped, unknown names rejected), so that two specifications that build the same pipeline compare equal.
+
+A \texttt{PipelineSpec} is serialisable: \texttt{to\_dict}/\texttt{from\_dict} (JSON-safe), \texttt{to\_string}/\texttt{from\_string} (canonical, round-trippable), and \texttt{build\_pipeline} accepts a spec, a dictionary, a string or a terminal list.  \texttt{terminals\_to\_candidate} converts a derivation into the record used for leaderboards.
+
+\begin{lstlisting}
+from pateda.pipelines import as_spec, build_pipeline, sample_derivation
+spec = as_spec(sample_derivation(rng=rng)).with_theta(pop_size=300, sel_ratio=0.4)
+assert type(spec).from_dict(spec.to_dict()) == spec          # round trip
+eda = build_pipeline(spec.to_string(), n_vars=40, cardinality=card,
+                     fitness_func=f, random_seed=1)           # same run for a fixed seed
+\end{lstlisting}
+
+\subsection{Unique-evaluation accounting and evaluation budgets}
+\label{sec:evalacct}
+
+Population-based search revisits solutions, so the number of fitness calls is not the number of \emph{distinct} evaluations.  \texttt{EDA(..., cache\_evaluations=True)} (or the objective wrapper \texttt{EvaluationCache}) evaluates each distinct solution once; the statistics then expose \texttt{n\_evaluations}, \texttt{n\_unique\_evals}, \texttt{n\_calls}, \texttt{duplicate\_fraction} and \texttt{evaluations\_at\_best}.  The stop condition \texttt{MaxEvaluations(B)} counts unique evaluations in this mode and is a hard cap (the last batch is truncated at $B$).  Components that declare \texttt{needs\_archive} (for example \texttt{ArchiveLearning}) receive the archive of evaluated solutions, and local searches that declare \texttt{accepts\_rng} receive the run's random generator, so that runs remain reproducible.
+
+\subsection{Extended vocabulary and new components}
+\label{sec:vocab}
+
+The base grammar is unchanged; an \emph{extended vocabulary} is opt-in (\texttt{extended\_rules()}, or \texttt{vocabulary="extended"} in the meta-optimizer).  It adds replacement (\texttt{ParentOffspring}, \texttt{Crowding}), the junction-tree learners and samplers (\texttt{LearnJT\_direct}, \texttt{LT}, \texttt{FLT}, \texttt{NMI\_GTest}, \texttt{Screened}; \texttt{SampleJTPartial}, \texttt{SampleJTMPC}, \texttt{SampleJTPartialMPC}), the mixture of trees (\texttt{n\_trees}, uniform or EM weights), the hBOA-Light variants A1--A5, an archive-based seeding (\texttt{ArchiveInit}), and three new components:
+\texttt{GuidedHC}, a model-guided first-improvement hill climber that flips the least-supported bits first;
+\texttt{NoveltyMutation}, which avoids re-creating archived solutions; and
+\texttt{ArchiveLearning}, a learning wrapper that mixes the evaluated-solution archive into the data seen by the learner.
+Terminals outside the base grammar are registered but are not productions of the base rules, so default derivations are unaffected.
+
 \subsection{Automatic Configuration}
 \label{sec:autoconfig}
 
@@ -2353,7 +2386,10 @@ Three action spaces are available:
 
 A component that fails at run time skips the generation and is penalised instead of aborting the episode. \texttt{python -m pateda.rl.selftest}, \texttt{factored\_selftest} and \texttt{hybrid\_selftest} check the environments.
 PPO \citep{Schulman_et_al:2017} is implemented in the package (no external RL library is required). \emph{Caveat:} the performance of policies trained in the hybrid and grammar spaces has not been
-benchmarked, and the episodes of \texttt{TreeEDAM} and mixture-of-trees recipes are not reproducible because their learners use NumPy's global generator.
+benchmarked.  Episodes are reproducible for a fixed seed, including those of \texttt{TreeEDAM} and mixture-of-trees recipes, whose learners now use the run's generator.
+
+\paragraph{Evaluation budgets, benchmark suite and operator coverage.}
+Episodes can be capped in (unique) evaluations (\texttt{eval\_budget}, \texttt{unique\_evals}) instead of generations.  The reward \texttt{aocc\_evals} is the area over the convergence curve computed on unique evaluations (\texttt{aocc\_from\_fitness\_log} reproduces it offline from a run log), and the descriptors can be extended with the remaining budget and the duplicate rate.  \texttt{pateda.rl.suite} provides seven binary families with known or best-known optimum --- Trap-5, StepTrap-7, HIFF, a gauge-transformed Ising torus, nearest-neighbour NK, random QUBO and planted-optimum decomposable (POD) problems --- at several sizes, with random instances, a seed-based held-out split and domain randomisation (\texttt{SuiteProblemFactory}, \texttt{SuiteSampler}); the optimum is used only in the reward.  \texttt{OperatorHybridEnv} adds operator heads to the hybrid space: guided hill climbing (with its fraction), duplicate avoidance and partial sampling (with its fraction).  \texttt{with\_preference} and \texttt{lambda\_sweep} implement preference-conditioned control and a quality--time front; \texttt{ActionLogEnv} records the actions per generation, and \texttt{operator\_usage}/\texttt{action\_frequencies} summarise them by run phase and problem family.  \texttt{GrammarEDAEnv(theta\_head=True)} adds heads for the $\theta$ schema of Section~\ref{sec:theta}.  \texttt{HybridPPO} accepts a \texttt{HybridSpec} describing the heads and their gating, and can be restored with \texttt{load()}.
 
 \paragraph{Alignment with the pipeline grammar.}
 \texttt{pateda.rl.grammar\_align} keeps the RL spaces consistent with the grammar of Section~\ref{sec:pipelines}.
