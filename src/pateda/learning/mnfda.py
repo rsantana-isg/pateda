@@ -99,6 +99,8 @@ class LearnMNFDA(LearningMethod):
             candidate parents share the maximum overlap during forest assembly.
     """
 
+    accepts_rng = True
+
     def __init__(
         self,
         max_clique_size: int = 5,
@@ -172,7 +174,7 @@ class LearnMNFDA(LearningMethod):
             from pateda.learning.utils.mnfda_fast import (
                 permutation_null_mi, permutation_pvalues)
             mi_null = permutation_null_mi(population, cardinality, weights,
-                                          rng=self._rng)
+                                          rng=params.get("rng") or self._rng)
             data = np.asarray(population, dtype=int)
             if weights is None:
                 marg = data.mean(axis=0)
@@ -231,7 +233,7 @@ class LearnMNFDA(LearningMethod):
         cliques = remove_subsumed_cliques(cliques)
 
         # Step 4: running-intersection forest (bounded treewidth).
-        structure = build_running_intersection_forest(cliques, rng=self._rng)
+        structure = build_running_intersection_forest(cliques, rng=params.get("rng") or self._rng)
 
         # Step 5: clique probability tables.
         tables = compute_clique_tables_fast(

@@ -116,6 +116,8 @@ class LearnMixtureTrees(LearningMethod):
     combining multiple trees with different structures.
     """
 
+    accepts_rng = True
+
     def __init__(
         self,
         n_components: int = 3,
@@ -165,9 +167,9 @@ class LearnMixtureTrees(LearningMethod):
         self.truncation_ratio = truncation_ratio
         self.adaptive_mu = adaptive_mu
         self.min_prior = min_prior
-
-        if random_seed is not None:
-            np.random.seed(random_seed)
+        self._init_rng = (
+            np.random.default_rng(random_seed) if random_seed is not None else None
+        )
 
     def _learn_component_tree(
         self,
@@ -176,6 +178,7 @@ class LearnMixtureTrees(LearningMethod):
         n_vars: int,
         cardinality: np.ndarray,
         p: Optional[np.ndarray] = None,
+        rng: Optional[np.random.Generator] = None,
     ) -> TreeModel:
         """
         Learn a single tree component using LearnTreeModel (Chow-Liu).
@@ -192,11 +195,15 @@ class LearnMixtureTrees(LearningMethod):
         components (≈33 % shared edges) than BMDA (≈67 %).
         """
         learner = LearnTreeModel(alpha=self.alpha)
+        active_rng = rng if rng is not None else self._init_rng
 
         if component_id > 0 and len(population) > 10:
             # Bootstrap sampling: creates a different MI matrix per component
             # → different maximum-spanning-tree → genuinely diverse structures
-            indices = np.random.choice(len(population), len(population), replace=True)
+            if active_rng is not None:
+                indices = active_rng.choice(len(population), len(population), replace=True)
+            else:
+                indices = np.random.choice(len(population), len(population), replace=True)
             component_pop = population[indices]
             # Resample the selection probabilities to match the bootstrap and
             # renormalise so they still sum to 1 over the component sample.
@@ -213,6 +220,8 @@ class LearnMixtureTrees(LearningMethod):
         learn_kwargs = {}
         if component_p is not None:
             learn_kwargs["p"] = component_p
+        if active_rng is not None:
+            learn_kwargs["rng"] = active_rng
 
         fda_model = learner.learn(
             generation=0,
@@ -749,6 +758,7 @@ class LearnMixtureTrees(LearningMethod):
 
         # Customized selection: per-individual probabilities (None -> uniform).
         p = params.get("p", None)
+        rng = params.get("rng", None)
 
         # Learn multiple tree components
         components = []
@@ -757,7 +767,7 @@ class LearnMixtureTrees(LearningMethod):
 
         for j in range(n_components):
             tree_component = self._learn_component_tree(
-                j, population, n_vars, cardinality, p=p
+                j, population, n_vars, cardinality, p=p, rng=rng
             )
             components.append(tree_component)
             component_structures.append(tree_component.structure)

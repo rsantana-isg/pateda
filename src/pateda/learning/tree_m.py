@@ -242,6 +242,7 @@ class LearnTreeModelM(LearnTreeModel):
             conditional tables) sampled with
             :class:`~pateda.sampling.fda.SampleFDA`.
         """
+        self._rng = params.get("rng")
         alpha = params.get("alpha", self.alpha)
         cardinality = np.asarray(cardinality, dtype=int)
 

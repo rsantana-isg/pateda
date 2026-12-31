@@ -39,6 +39,8 @@ class LearnPBIL(LearningMethod):
     diversity in the population.
     """
 
+    accepts_rng = True
+
     def __init__(
         self,
         alpha: float = 0.1,
@@ -137,10 +139,13 @@ class LearnPBIL(LearningMethod):
 
             # Apply mutation if specified
             if mutation_prob > 0:
+                rng = params.get("rng")
                 for val in range(k):
-                    if np.random.random() < mutation_prob:
+                    u1 = rng.random() if rng is not None else np.random.random()
+                    if u1 < mutation_prob:
                         # Mutate this probability
-                        direction = 1 if np.random.random() < 0.5 else -1
+                        u2 = rng.random() if rng is not None else np.random.random()
+                        direction = 1 if u2 < 0.5 else -1
                         updated_prob[val] += direction * mutation_shift
                         # Clip to valid range
                         updated_prob[val] = np.clip(updated_prob[val], 0.0, 1.0)

@@ -379,3 +379,22 @@ def test_audit_regressions_split_leak_pickling_budget_and_import_isolation():
     for fam in ("trap5", "steptrap7", "hiff"):
         with pytest.raises(ValueError):
             S.make_suite_problem(fam, 0, 1)
+
+
+def test_factored_env_gate_7c_is_deterministic_including_treem_and_mot():
+    from pateda.rl.factored import FactoredEDAEnv, HEAD_SIZES, MODELS
+    from pateda.rl.factored_selftest import phase7_env
+
+    assert phase7_env() is True
+
+    # Explicitly exercise TreeEDAM and MoT (with and without MPC) twice from clean resets
+    for model_name in ("TreeEDAM", "MoT", "PBIL", "MNFDA"):
+        m_idx = MODELS.index(model_name)
+        for mpc in (0, 1):
+            a = [m_idx, 0, 1, mpc, 0, 2, 0, 0, 1, 1]
+            runs = []
+            for _ in range(2):
+                env = FactoredEDAEnv(pop_size=40, budget=3, fixed_instance=(19, 16, 3))
+                env.reset()
+                runs.append([env.step(a)[4]["best_so_far"] for _ in range(3)])
+            assert runs[0] == runs[1], f"{model_name} (mpc={mpc}) non-deterministic: {runs}"
