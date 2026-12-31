@@ -146,6 +146,8 @@ def terminals_to_action(terminals: Sequence[str]) -> Optional[List[int]]:
                 break
     if model is None:
         return None
+    if spec.replacement not in ("Elitist", "Generational"):
+        return None
     a = [0] * len(F.HEAD_SIZES)
     a[F.H_MODEL] = F.MODELS.index(model)
     a[1] = bn_idx
@@ -278,12 +280,58 @@ class GrammarActionSpace:
         return cls.sanitize(a)
 
 
-def grammar_action_to_recipe(action, pop_size: int, n_gen: int = 1):
+# --------------------------------------------------------------------------- #
+# Parameter head: the theta schema of the grammar (change requests G2 / R6)
+# --------------------------------------------------------------------------- #
+# Continuous heads, one per shared θ parameter name of the grammar's schema
+# (``pateda.pipelines.grammar.ParamSpec``).  A head is *active* when the pipeline derived from the
+# discrete action has a terminal that uses that parameter, so the RL space and the static
+# meta-search read the very same ranges, scales and defaults.
+THETA_HEAD_NAMES = ["selection_ratio", "laplace_alpha", "max_parents", "learner_k", "prune_K",
+                    "tournament_size", "boltzmann_beta"]
+N_THETA = len(THETA_HEAD_NAMES)
+
+
+def theta_spec(name: str):
+    """The grammar's :class:`ParamSpec` of θ head ``name`` (the first terminal that declares it)."""
+    for term in G.TERMINALS.values():
+        for p in term.params:
+            if p.name == name:
+                return p
+    raise KeyError(name)
+
+
+def decode_theta(u) -> Dict[str, object]:
+    """Map ``u in [-1, 1]^N_THETA`` (clipped) to θ values using the grammar's ranges (log scale where
+    the schema says so, integers rounded)."""
+    u = np.clip(np.asarray(u, dtype=float).ravel(), -1.0, 1.0)
+    if u.size != N_THETA:
+        raise ValueError(f"expected {N_THETA} theta values, got {u.size}")
+    out = {}
+    for name, x in zip(THETA_HEAD_NAMES, u):
+        p = theta_spec(name)
+        t = (x + 1.0) / 2.0
+        v = (np.exp(np.log(p.low) + t * (np.log(p.high) - np.log(p.low))) if p.log
+             else p.low + t * (p.high - p.low))
+        out[name] = p.coerce(v)
+    return out
+
+
+def active_theta(action) -> np.ndarray:
+    """Boolean mask over :data:`THETA_HEAD_NAMES` of the θ heads used by the pipeline of ``action``."""
+    spec = G.parse_derivation(GrammarActionSpace.to_terminals(action))
+    used = {p.name for p in spec.param_schema()}
+    return np.array([n in used for n in THETA_HEAD_NAMES])
+
+
+def grammar_action_to_recipe(action, pop_size: int, n_gen: int = 1, theta=None):
     """Assemble the grammar pipeline of ``action`` with the grammar's own builders and return a
-    :class:`pateda.rl.actions.Recipe` (learning, sampling, selection, replacement)."""
+    :class:`pateda.rl.actions.Recipe` (learning, sampling, selection, replacement).  ``theta``
+    (a dict, e.g. from :func:`decode_theta`) sets the pipeline's parameters; entries the pipeline
+    does not use are ignored."""
     from pateda.rl.actions import Recipe
     terminals = GrammarActionSpace.to_terminals(action)
-    spec = G.parse_derivation(terminals)
+    spec = G.parse_derivation(terminals, theta)
     comps = G.build_components(spec, pop_size, n_gen)
     return Recipe(name="/".join(t for t in terminals if G.TERMINALS[t].role not in ("noop", "stop", "seeding")),
                   learning=comps.learning, sampling=comps.sampling, selection=comps.selection,

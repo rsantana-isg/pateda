@@ -15,11 +15,16 @@ regardless of the training reward.
   aocc       : terminal reward = area over the convergence curve of the
                normalised best-so-far (in [0,1]); rewards reaching good fitness
                *early* (quality + speed).
+  aocc_evals : like ``aocc`` but over **evaluations** (unique ones when the env counts
+               unique evaluations) instead of generations: the terminal reward is
+               :func:`aocc_from_fitness_log` of the run's evaluation log, so it is
+               independent of the population size and of how many evaluations a
+               generation spends (restarts, local search, duplicates).
 """
 import numpy as np
 
 EPS = 1e-9
-REWARD_NAMES = ["closeness", "response", "aocc"]
+REWARD_NAMES = ["closeness", "response", "aocc", "aocc_evals"]
 
 
 class Reward:
@@ -36,11 +41,16 @@ class Reward:
         self.ref0 = float(ref0)
         self.range0 = max(float(range0), EPS)
         self.budget = int(budget)
-        self._span = max(self.opt - self.ref0, EPS)      # for closeness/aocc
+        self._span = (max(self.opt - self.ref0, EPS)
+                      if np.isfinite(self.opt) and np.isfinite(self.ref0) else EPS)
         self._aocc_sum = 0.0
         self._aocc_steps = 0
 
     def _norm_best(self, best_so_far: float) -> float:
+        if not np.isfinite(self.opt) or not np.isfinite(self.ref0):
+            return float("nan")
+        if self.opt <= self.ref0:
+            return 1.0 if best_so_far >= self.opt - EPS else 0.0
         return float(np.clip((best_so_far - self.ref0) / self._span, 0.0, 1.0))
 
     def step(self, best_so_far: float, prev_best_so_far: float,
@@ -51,7 +61,11 @@ class Reward:
             # episode return telescopes to final_closeness - gen0_closeness in [0,1].
             return max(0.0, self._norm_best(best_so_far) - self._norm_best(prev_best_so_far))
         if self.kind == "response":
-            return float((mean_f - prev_mean) / (prev_std + EPS))
+            if prev_std <= EPS:
+                return 0.0
+            return float(np.clip((mean_f - prev_mean) / (prev_std + EPS), -100.0, 100.0))
+        if self.kind == "aocc_evals":
+            return 0.0                    # terminal reward is added by the env from the run log
         if self.kind == "aocc":
             self._aocc_sum += self._norm_best(best_so_far)
             self._aocc_steps += 1
@@ -67,3 +81,30 @@ def make_reward(kind: str):
     def factory(opt, ref0, range0, budget):
         return Reward(kind, opt, ref0, range0, budget)
     return factory
+
+
+def aocc_from_fitness_log(fitness_log, opt: float, ref0: float, budget: int) -> float:
+    """Area over the convergence curve of the normalised best-so-far, over evaluations.
+
+    ``fitness_log`` holds the fitness of every *performed* evaluation in order (the unique
+    ones when the env counts unique evaluations).  The curve is the running maximum
+    normalised as ``(best - ref0) / (opt - ref0)`` clipped to [0, 1]; it is truncated at
+    ``budget`` evaluations, and a run that stops earlier (optimum reached, budget not spent)
+    keeps its last value until ``budget`` -- finishing early is rewarded.  The result is the
+    mean of the curve over ``budget`` evaluations, in [0, 1].
+    """
+    f = np.asarray(fitness_log, dtype=float).ravel()
+    budget = int(budget)
+    if f.size == 0 or budget <= 0:
+        return 0.0
+    opt_f, ref_f = float(opt), float(ref0)
+    if not (np.isfinite(opt_f) and np.isfinite(ref_f)):
+        return float("nan")
+    best = np.maximum.accumulate(f)[:budget]
+    if opt_f <= ref_f:
+        curve = np.where(best >= opt_f - EPS, 1.0, 0.0)
+    else:
+        curve = np.clip((best - ref_f) / (opt_f - ref_f), 0.0, 1.0)
+    if curve.size < budget:
+        curve = np.concatenate([curve, np.full(budget - curve.size, curve[-1])])
+    return float(curve.mean())

@@ -8,6 +8,9 @@ Gaussian log-probabilities of the *active* continuous dimensions (inactive dimen
 influence the generation, so they must not receive policy gradient).  The continuous sample is
 stored un-clipped; the environment clips it to ``[-1, 1]``.
 """
+from dataclasses import dataclass
+from typing import Callable, FrozenSet, List, Sequence, Tuple
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -22,16 +25,42 @@ from pateda.rl.hybrid import (BOLTZMANN_IDX, HYB_HEAD_SIZES, HYB_MODEL_GATES, HY
 N_FLAT = N_DISCRETE + N_CONT
 
 
-def _apply_gates(logits, model_idx, seltype_idx):
-    for h, allowed in HYB_MODEL_GATES:
-        logits[h] = _force_default(logits[h], ~_isin(model_idx, allowed))
-    for h, allowed in HYB_SELTYPE_GATES:
-        logits[h] = _force_default(logits[h], ~_isin(seltype_idx, allowed))
-    return logits
+@dataclass
+class HybridSpec:
+    """Shape of a hybrid action space the PPO can learn: categorical head sizes, number of
+    continuous parameters, the gates that disable a head depending on another head's value
+    (``(target, controller, allowed controller values)``) and the mask of the continuous
+    dimensions that matter for a discrete choice.  The default spec is the 9 + 4 space of
+    :mod:`pateda.rl.hybrid`; :mod:`pateda.rl.hybrid_ops` defines the operator-coverage one."""
+    head_sizes: Sequence[int]
+    n_cont: int
+    gates: Sequence[Tuple[int, int, FrozenSet[int]]]
+    cont_mask: Callable          # (d: LongTensor (B, n_discrete)) -> FloatTensor (B, n_cont)
+
+    @property
+    def n_discrete(self) -> int:
+        return len(self.head_sizes)
+
+    @property
+    def n_flat(self) -> int:
+        return self.n_discrete + self.n_cont
+
+    @property
+    def controllers(self) -> List[int]:
+        return sorted({c for _, c, _ in self.gates})
+
+
+def _default_cont_mask(d):
+    B = d.shape[0]
+    m = torch.ones(B, N_CONT, device=d.device)
+    m[:, 2] = (d[:, H_WEIGHTING] == BOLTZMANN_IDX).float()
+    m[:, 3] = (d[:, H_MODEL] == MNFDA_IDX).float()
+    return m
 
 
 def _cont_mask(model_idx, weighting_idx):
-    """(B, 4) float mask of the continuous dimensions that matter for the discrete choice."""
+    """(B, 4) float mask of the continuous dimensions that matter for the discrete choice
+    (kept for callers that only have the model and weighting indices)."""
     B = model_idx.shape[0]
     m = torch.ones(B, N_CONT, device=model_idx.device)
     m[:, 2] = (weighting_idx == BOLTZMANN_IDX).float()
@@ -39,17 +68,33 @@ def _cont_mask(model_idx, weighting_idx):
     return m
 
 
+DEFAULT_SPEC = HybridSpec(
+    head_sizes=list(HYB_HEAD_SIZES), n_cont=N_CONT,
+    gates=[(h, H_MODEL, a) for h, a in HYB_MODEL_GATES]
+    + [(h, H_SELTYPE, a) for h, a in HYB_SELTYPE_GATES],
+    cont_mask=_default_cont_mask)
+
+
+def _apply_gates(logits, d, spec=DEFAULT_SPEC):
+    """Force the gated heads to their default where the controlling head disables them
+    (``d`` needs valid values only in the controller columns)."""
+    for target, ctrl, allowed in spec.gates:
+        logits[target] = _force_default(logits[target], ~_isin(d[:, ctrl], allowed))
+    return logits
+
+
 class HybridActorCritic(nn.Module):
-    def __init__(self, obs_dim, hidden=(256, 256), init_log_std=-0.5):
+    def __init__(self, obs_dim, hidden=(256, 256), init_log_std=-0.5, spec=DEFAULT_SPEC):
         super().__init__()
+        n_cont = spec.n_cont
         layers, d = [], obs_dim
         for h in hidden:
             layers += [nn.Linear(d, h), nn.Tanh()]
             d = h
         self.body = nn.Sequential(*layers)
-        self.heads = nn.ModuleList([nn.Linear(d, s) for s in HYB_HEAD_SIZES])
-        self.mean = nn.Linear(d, N_CONT)
-        self.log_std = nn.Parameter(torch.full((N_CONT,), float(init_log_std)))
+        self.heads = nn.ModuleList([nn.Linear(d, s) for s in spec.head_sizes])
+        self.mean = nn.Linear(d, n_cont)
+        self.log_std = nn.Parameter(torch.full((n_cont,), float(init_log_std)))
         self.v = nn.Linear(d, 1)
 
     def forward(self, x):
@@ -59,32 +104,44 @@ class HybridActorCritic(nn.Module):
 
 class HybridPPO:
     def __init__(self, env, hidden=(256, 256), lr=3e-4, gamma=0.99, lam=0.95, clip=0.2, epochs=8,
-                 minibatch=256, ent_coef=0.02, vf_coef=0.5, seed=0, device="cpu"):
+                 minibatch=256, ent_coef=0.02, vf_coef=0.5, seed=0, device="cpu",
+                 spec=DEFAULT_SPEC):
+        self.spec = spec
+        act_sp = getattr(env, "action_space", None)
+        if hasattr(act_sp, "spaces") and "discrete" in act_sp.spaces and "continuous" in act_sp.spaces:
+            env_disc = list(act_sp.spaces["discrete"].nvec)
+            env_cont = int(act_sp.spaces["continuous"].shape[0])
+            if env_disc != list(spec.head_sizes) or env_cont != int(spec.n_cont):
+                raise ValueError(
+                    f"env action space (discrete={env_disc}, cont={env_cont}) does not match "
+                    f"HybridSpec (head_sizes={list(spec.head_sizes)}, n_cont={spec.n_cont})"
+                )
         self.obs_dim = env.observation_space.shape[0]
         torch.manual_seed(seed)
-        self.net = HybridActorCritic(self.obs_dim, hidden).to(device)
+        self.net = HybridActorCritic(self.obs_dim, hidden, spec=spec).to(device)
         self.opt = torch.optim.Adam(self.net.parameters(), lr=lr)
         self.gamma, self.lam, self.clip = gamma, lam, clip
         self.epochs, self.mb, self.ent_coef, self.vf_coef = epochs, minibatch, ent_coef, vf_coef
         self.device = device
         self.rms = RunningMeanStd(self.obs_dim)
         self.hist = {"ep_ret": [], "ep_normbest": []}
-        self.n_flat = N_FLAT
+        self.n_flat = spec.n_flat
 
     # ---- policy evaluation --------------------------------------------------
     def _eval(self, obs_t, act_t):
         """(logp, entropy, value) of stored flat actions (discrete ints as floats + raw Gaussian)."""
         logits, mean, value = self.net(obs_t)
-        d = act_t[:, :N_DISCRETE].long()
-        u = act_t[:, N_DISCRETE:]
-        logits = _apply_gates(logits, d[:, H_MODEL], d[:, H_SELTYPE])
+        nd = self.spec.n_discrete
+        d = act_t[:, :nd].long()
+        u = act_t[:, nd:]
+        logits = _apply_gates(logits, d, self.spec)
         logp = torch.zeros(obs_t.shape[0], device=obs_t.device)
         ent = torch.zeros_like(logp)
-        for i in range(N_DISCRETE):
+        for i in range(nd):
             dist = torch.distributions.Categorical(logits=logits[i])
             logp = logp + dist.log_prob(d[:, i])
             ent = ent + dist.entropy()
-        mask = _cont_mask(d[:, H_MODEL], d[:, H_WEIGHTING])
+        mask = self.spec.cont_mask(d)
         g = torch.distributions.Normal(mean, self.net.log_std.exp().expand_as(mean))
         logp = logp + (g.log_prob(u) * mask).sum(-1)
         ent = ent + (g.entropy() * mask).sum(-1)
@@ -98,12 +155,26 @@ class HybridPPO:
             def pick(l):
                 return (torch.distributions.Categorical(logits=l).sample()
                         if sample else l.argmax(-1))
-            a_model, a_seltype = pick(logits[H_MODEL]), pick(logits[H_SELTYPE])
-            logits = _apply_gates(logits, a_model, a_seltype)
-            acts = []
-            for i in range(N_DISCRETE):
-                acts.append(a_model if i == H_MODEL else a_seltype if i == H_SELTYPE
-                            else pick(logits[i]))
+            nd = self.spec.n_discrete
+            # Sample controllers in topological order so chained gates (A -> B -> C) work
+            sampled: dict = {}
+            d_cur = torch.zeros(o.shape[0], nd, dtype=torch.long, device=o.device)
+            targets = {t for t, _, _ in self.spec.gates}
+            remaining_ctrls = list(self.spec.controllers)
+            cur_logits = list(logits)
+            while remaining_ctrls:
+                ready = [c for c in remaining_ctrls
+                         if c not in targets or all(ctrl in sampled for t, ctrl, _ in self.spec.gates if t == c)]
+                if not ready:
+                    ready = list(remaining_ctrls)
+                for c in ready:
+                    sampled[c] = pick(cur_logits[c])
+                    d_cur[:, c] = sampled[c]
+                    remaining_ctrls.remove(c)
+                for target, ctrl, allowed in self.spec.gates:
+                    if ctrl in sampled and target not in sampled:
+                        cur_logits[target] = _force_default(logits[target], ~_isin(d_cur[:, ctrl], allowed))
+            acts = [sampled[i] if i in sampled else pick(cur_logits[i]) for i in range(nd)]
             d = torch.stack(acts, dim=1)
             std = self.net.log_std.exp().expand_as(mean)
             u = mean + std * torch.randn_like(mean) if sample else mean
@@ -118,7 +189,7 @@ class HybridPPO:
             self._vobs, _ = vec.reset()
             self._vret = np.zeros(K)
         O = np.zeros((n_iters, K, self.obs_dim), np.float32)
-        A = np.zeros((n_iters, K, N_FLAT), np.float32)
+        A = np.zeros((n_iters, K, self.spec.n_flat), np.float32)
         LP = np.zeros((n_iters, K), np.float32)
         V = np.zeros((n_iters, K), np.float32)
         R = np.zeros((n_iters, K), np.float32)
@@ -151,7 +222,7 @@ class HybridPPO:
     def update(self, batch):
         O, A, LP, V, R, D, last_v = batch
         adv, ret = self._gae(R, V, D, last_v)
-        obs, act = O.reshape(-1, self.obs_dim), A.reshape(-1, N_FLAT)
+        obs, act = O.reshape(-1, self.obs_dim), A.reshape(-1, self.spec.n_flat)
         adv = adv.reshape(-1)
         adv = (adv - adv.mean()) / (adv.std() + 1e-8)
         T = lambda x: torch.as_tensor(x, dtype=torch.float32, device=self.device)
@@ -194,6 +265,14 @@ class HybridPPO:
     def save(self, path):
         torch.save({"net": self.net.state_dict(),
                     "rms": (self.rms.mean, self.rms.var, self.rms.count)}, path)
+
+    def load(self, path):
+        """Restore the weights and the observation normaliser written by :meth:`save` (the
+        PPO must have been built with the same observation size, hidden sizes and spec)."""
+        ck = torch.load(path, map_location=self.device, weights_only=False)
+        self.net.load_state_dict(ck["net"])
+        self.rms.mean, self.rms.var, self.rms.count = ck["rms"]
+        return self
 
 
 class HybridPolicy:

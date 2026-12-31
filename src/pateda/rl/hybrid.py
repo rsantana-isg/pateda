@@ -45,7 +45,8 @@ from pateda.sampling.fda_mpc import SampleFDAWithMPC
 
 from pateda.rl import factored as F
 from pateda.rl.actions import Recipe
-from pateda.rl.descriptors import (compute_descriptors, N_DESCRIPTORS_EXT, _per_locus_entropy)
+from pateda.rl.descriptors import (compute_descriptors, N_DESCRIPTORS_EXT, N_DESCRIPTORS_EVALS,
+                                   _per_locus_entropy)
 from pateda.rl.env import EDAEnv
 from pateda.rl.problems import make_fitness
 
@@ -119,10 +120,10 @@ def split_action(action):
         if arr.size != N_DISCRETE + N_CONT:
             raise ValueError(f"flat action must have {N_DISCRETE + N_CONT} entries, got {arr.size}")
         d, c = arr[:N_DISCRETE], arr[N_DISCRETE:]
-    d = np.asarray(d)
+    d = np.asarray(d).ravel()
     if not np.all(np.equal(np.mod(d, 1), 0)):
         raise ValueError("discrete heads must be integers")
-    return sanitize_discrete(d.astype(int)), np.asarray(c, dtype=float)
+    return sanitize_discrete(d.astype(int)), np.asarray(c, dtype=float).ravel()
 
 
 def _factored_proxy(d) -> List[int]:
@@ -174,26 +175,33 @@ def build_hybrid_recipe(d, c, problem, pop, ngen, seed, cache) -> Recipe:
 class HybridFactoredEDAEnv(EDAEnv):
     """EDAEnv over the hybrid action space with restart control and extended descriptors."""
 
-    def __init__(self, **kwargs):
+    def __init__(self, eval_descriptors: bool = False, **kwargs):
+        """``eval_descriptors=True`` appends the duplicate rate to the observation (width
+        ``N_DESCRIPTORS_EVALS``); the evaluation-budget options (``eval_budget``,
+        ``unique_evals``) and the ``aocc_evals`` reward come from :class:`EDAEnv`."""
         kwargs.setdefault("menu", None)
         super().__init__(**kwargs)
+        self.eval_descriptors = bool(eval_descriptors)
+        self._ext_mode = "evals" if eval_descriptors else True
         self.action_space = spaces.Dict({
             "discrete": spaces.MultiDiscrete(HYB_HEAD_SIZES),
             "continuous": spaces.Box(-1.0, 1.0, shape=(N_CONT,), dtype=np.float32)})
-        self.observation_space = spaces.Box(low=-np.inf, high=np.inf, shape=(N_DESCRIPTORS_EXT,),
-                                            dtype=np.float32)
+        self.observation_space = spaces.Box(
+            low=-np.inf, high=np.inf, dtype=np.float32,
+            shape=(N_DESCRIPTORS_EVALS if eval_descriptors else N_DESCRIPTORS_EXT,))
 
     def _on_reset_build(self):
         self._cache = {}
         self.recipes = None
 
     def _obs(self):
+        self.state.dup_rate = self.dup_rate
         return compute_descriptors(self.pop, self.fit, self.card, self.state, self.rng,
-                                   self.sel_ratio, extended=True)
+                                   self.sel_ratio, extended=self._ext_mode)
 
     def reset(self, *, seed=None, options=None):
         _, info = super().reset(seed=seed, options=options)
-        self.evals_budget = float((self.budget + 1) * self.pop_size)
+        # evals_budget: eval_budget if given, else the nominal (budget + 1) * pop_size (EDAEnv)
         self.state.evals_budget = self.evals_budget
         self.state.evals_used = float(self.evals)
         self.best_x = self.pop[int(np.argmax(self.fit))].copy()
@@ -208,22 +216,37 @@ class HybridFactoredEDAEnv(EDAEnv):
         self.pop = strat.regenerate(self.n, self.pop_size, self.card, self.best_x,
                                     float(self.state.best_so_far), rng=self.rng)
         self.fit = self._evaluate(self.pop)
+        rb = float(self.fit.max())
+        if rb >= self.state.best_so_far:
+            self.best_x = self.pop[int(np.argmax(self.fit))].copy()
         # Clear cached stateful learners (e.g. LearnPBIL probability vector) on restart
         self._cache.clear()
         self.state.n_restarts += 1
         self.state.gens_since_restart = 0
         self.state.prev_div_pop = _per_locus_entropy(self.pop, self.card)
+        return rb
 
     def step(self, action):
         import time
         d, u = split_action(action)
         c = decode_continuous(u)
         active = active_continuous(d)
+        if self._done:
+            best_so_far = self.state.best_so_far
+            norm_best = (self.reward_obj._norm_best(best_so_far) if np.isfinite(self.opt)
+                         else float("nan"))
+            info = {"best_so_far": best_so_far, "norm_best": norm_best, "evals": self.evals,
+                    "gen": self.state.gen, "gen_time": 0.0, "dup_rate": self.dup_rate,
+                    "restart": RESTART_MODES[d[H_RESTART]], "n_restarts": self.state.n_restarts,
+                    "failed": False, "params": c, "recipe": "done",
+                    "inactive": [n for n, a in zip(CONT_NAMES, active) if not a]}
+            return self._obs(), 0.0, True, False, info
         prev_best = self.state.best_so_far
+        restart_best = -np.inf
         t0 = time.perf_counter()
         restarted = d[H_RESTART] > 0
-        if restarted:
-            self._restart(d[H_RESTART])
+        if restarted and self.evals < self.evals_budget:
+            restart_best = self._restart(d[H_RESTART])
         failed = False
         recipe = None
         if self.evals < self.evals_budget:
@@ -238,28 +261,34 @@ class HybridFactoredEDAEnv(EDAEnv):
 
         mean_f, std_f = float(self.fit.mean()), float(self.fit.std())
         best_f = float(self.fit.max())
-        if best_f >= self.state.best_so_far:
+        if best_f >= max(self.state.best_so_far, restart_best):
             self.best_x = self.pop[int(np.argmax(self.fit))].copy()
-        best_so_far = max(prev_best, best_f)
+        best_so_far = max(prev_best, best_f, restart_best)
         div_pop = _per_locus_entropy(self.pop, self.card)
         self.state.evals_used = float(self.evals)
         done = (self.state.gen + 1) >= self.budget or self.evals >= self.evals_budget
+        self._done = bool(done)
         reward = self.reward_obj.step(best_so_far, prev_best, mean_f, self.state.prev_mean,
                                       self.state.prev_std, done)
+        if done and self.reward_kind == "aocc_evals":
+            reward += self.aocc_evals()
         if failed:
             reward += FAILURE_PENALTY
         if self.time_limit is not None and gen_time > self.time_limit:
             reward += self.time_penalty
         if self.time_coef:
             reward -= self.time_coef * gen_time
+        self.state.dup_rate = self.dup_rate
         obs = compute_descriptors(self.pop, self.fit, self.card, self.state, self.rng,
-                                  self.sel_ratio, extended=True)
-        self.state.update(mean_f, std_f, best_f, div_pop)
+                                  self.sel_ratio, extended=self._ext_mode)
+        self.state.update(mean_f, std_f, max(best_f, restart_best), div_pop)
         norm_best = (self.reward_obj._norm_best(best_so_far) if np.isfinite(self.opt)
                      else float("nan"))
+        recipe_name = (recipe.name if recipe is not None
+                       else ("failed" if failed else "budget_exhausted"))
         info = {"best_so_far": best_so_far, "norm_best": norm_best, "evals": self.evals,
-                "gen": self.state.gen, "gen_time": gen_time, "restart": RESTART_MODES[d[H_RESTART]],
+                "gen": self.state.gen, "gen_time": gen_time, "dup_rate": self.dup_rate, "restart": RESTART_MODES[d[H_RESTART]],
                 "n_restarts": self.state.n_restarts, "failed": failed, "params": c,
-                "recipe": recipe.name if recipe is not None else "failed",
+                "recipe": recipe_name,
                 "inactive": [n for n, a in zip(CONT_NAMES, active) if not a]}
         return obs, float(reward), bool(done), False, info

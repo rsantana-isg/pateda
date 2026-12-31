@@ -110,3 +110,10 @@ class InstanceSampler:
                 if is_valid(fid, dim):
                     return fid, dim, int(self.rng.integers(1, 1 << 30))
         raise RuntimeError("no valid (fid, dim) instance")
+
+
+# Benchmark suite for RL training / held-out evaluation (change request R3): see pateda.rl.suite.
+from pateda.rl.suite import (  # noqa: E402,F401
+    SUITE_NAMES, SuiteProblem, SuiteProblemFactory, SuiteSampler, make_suite_problem,
+    suite_env_kwargs, family_of,
+)

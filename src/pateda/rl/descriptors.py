@@ -45,6 +45,14 @@ EXT_DESCRIPTOR_NAMES = [
 ]
 ALL_DESCRIPTOR_NAMES = DESCRIPTOR_NAMES + EXT_DESCRIPTOR_NAMES
 N_DESCRIPTORS_EXT = len(ALL_DESCRIPTOR_NAMES)
+
+# Evaluation-accounting extension (opt-in: ``extended="evals"``): the extended vector followed by
+# the share of evaluation requests that were duplicates (answered from the env's memo).  The
+# remaining budget is ``evals_left`` of the extended set (counted in unique evaluations when the
+# env runs with ``unique_evals=True``).
+EVAL_DESCRIPTOR_NAMES = ["dup_rate"]
+EVALS_DESCRIPTOR_NAMES = ALL_DESCRIPTOR_NAMES + EVAL_DESCRIPTOR_NAMES
+N_DESCRIPTORS_EVALS = len(EVALS_DESCRIPTOR_NAMES)
 IMPROVE_EMA_DECAY = 0.7
 
 
@@ -66,6 +74,7 @@ class SearchState:
     n_restarts: int = 0
     gens_since_restart: int = 0
     improve_ema: float = 0.0
+    dup_rate: float = 0.0           # duplicate share of the evaluation requests (unique-eval envs)
 
     def update(self, mean_f: float, std_f: float, best_f: float, div_pop: float):
         improved = best_f > self.best_so_far + EPS
@@ -134,7 +143,8 @@ def compute_descriptors(pop: np.ndarray, fitness: np.ndarray,
     ``(pop, fitness)`` given the rolling ``state``.  Does not mutate ``state``.
 
     ``extended=True`` appends the budget/history descriptors of ``EXT_DESCRIPTOR_NAMES``
-    (width ``N_DESCRIPTORS_EXT``)."""
+    (width ``N_DESCRIPTORS_EXT``); ``extended="evals"`` also appends the duplicate rate
+    (width ``N_DESCRIPTORS_EVALS``)."""
     if rng is None:
         rng = np.random.default_rng()
     pop = np.asarray(pop, dtype=int)
@@ -155,12 +165,14 @@ def compute_descriptors(pop: np.ndarray, fitness: np.ndarray,
 
     d = {
         "budget": state.gen / max(state.budget, 1),
-        "fit_cov_pop": std_f / (abs(mean_f) + EPS),
-        "fit_cov_sel": std_sel / (abs(mean_sel) + EPS),
+        "fit_cov_pop": float(np.clip(std_f / max(abs(mean_f), 1e-3 * r0, EPS), 0.0, 100.0)),
+        "fit_cov_sel": float(np.clip(std_sel / max(abs(mean_sel), 1e-3 * r0, EPS), 0.0, 100.0)),
         "div_pop": div_pop,
         "div_sel": div_sel,
-        "sel_differential": (mean_sel - mean_f) / (std_f + EPS),
-        "response": (mean_f - state.prev_mean) / (state.prev_std + EPS),
+        "sel_differential": (0.0 if std_f <= EPS
+                             else float(np.clip((mean_sel - mean_f) / (std_f + EPS), -100.0, 100.0))),
+        "response": (0.0 if state.prev_std <= EPS
+                     else float(np.clip((mean_f - state.prev_mean) / (state.prev_std + EPS), -100.0, 100.0))),
         "uni_loglik_sel": -div_sel,
         "epistasis_mi": _mean_pairwise_mi(sel_pop, cardinality, rng),
         "best_improve": (max(state.best_so_far, best_f) - state.best_so_far) / r0
@@ -183,4 +195,7 @@ def compute_descriptors(pop: np.ndarray, fitness: np.ndarray,
         d["improve_ema"] = state.improve_ema
         d["best_age"] = state.gens_since_improve / max(state.gen, 1)
         names = ALL_DESCRIPTOR_NAMES
+        if extended == "evals":
+            d["dup_rate"] = state.dup_rate
+            names = EVALS_DESCRIPTOR_NAMES
     return np.array([d[name] for name in names], dtype=np.float32)
