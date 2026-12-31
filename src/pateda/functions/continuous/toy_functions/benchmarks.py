@@ -288,6 +288,59 @@ def sum_function(x: np.ndarray) -> Union[float, np.ndarray]:
         return np.sum(x, axis=1)
 
 
+def sum_of_powers(x: np.ndarray) -> Union[float, np.ndarray]:
+    """
+    Sum of different powers: f(x) = sum_i |x_i|^(i+1)
+
+    Global minimum: f(0, ..., 0) = 0
+    Domain: typically [-1, 1]^n
+    Unimodal; the powers grow with the index, so the landscape is increasingly flat
+    around the optimum for large i.
+    """
+    x = np.asarray(x, dtype=float)
+    powers = np.arange(2, x.shape[-1] + 2, dtype=float)
+    return np.sum(np.abs(x) ** powers, axis=-1)
+
+
+def dixon_price(x: np.ndarray) -> Union[float, np.ndarray]:
+    """
+    Dixon-Price function: f(x) = (x_1 - 1)^2 + sum_{i=2}^n i (2 x_i^2 - x_{i-1})^2
+
+    Global minimum: f(x*) = 0 at x*_i = 2^(-(2^i - 2) / 2^i)  (see :func:`dixon_price_optimum`)
+    Domain: typically [-10, 10]^n
+    """
+    x = np.asarray(x, dtype=float)
+    n = x.shape[-1]
+    first = (x[..., 0] - 1.0) ** 2
+    if n == 1:
+        return first
+    i = np.arange(2, n + 1, dtype=float)
+    rest = np.sum(i * (2.0 * x[..., 1:] ** 2 - x[..., :-1]) ** 2, axis=-1)
+    return first + rest
+
+
+def dixon_price_optimum(n: int) -> np.ndarray:
+    """Global minimiser of :func:`dixon_price` in ``n`` dimensions."""
+    i = np.arange(1, n + 1, dtype=float)
+    # Algebraically identical to 2^(-(2^i - 2)/2^i) without 2^i overflow for n >= 1024
+    return 2.0 ** (2.0 ** (1.0 - i) - 1.0)
+
+
+STYBLINSKI_TANG_ARGMIN = -2.903534027771178
+STYBLINSKI_TANG_MIN_PER_DIM = -39.16616570377142
+
+
+def styblinski_tang(x: np.ndarray) -> Union[float, np.ndarray]:
+    """
+    Styblinski-Tang function: f(x) = 0.5 * sum_i (x_i^4 - 16 x_i^2 + 5 x_i)
+
+    Global minimum: f(x*) = -39.16616570377142 * n at x*_i = -2.903534027771178
+    Domain: [-5, 5]^n.  Multimodal (2^n local minima, one global).
+    """
+    x = np.asarray(x, dtype=float)
+    return 0.5 * np.sum(x ** 4 - 16.0 * x ** 2 + 5.0 * x, axis=-1)
+
+
 # Dictionary of all available functions
 CONTINUOUS_FUNCTIONS = {
     'sphere': sphere,
@@ -299,6 +352,9 @@ CONTINUOUS_FUNCTIONS = {
     'levy': levy,
     'michalewicz': michalewicz,
     'zakharov': zakharov,
+    'sum_of_powers': sum_of_powers,
+    'dixon_price': dixon_price,
+    'styblinski_tang': styblinski_tang,
     'sum': sum_function,
 }
 

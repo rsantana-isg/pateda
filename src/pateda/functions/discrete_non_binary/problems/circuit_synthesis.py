@@ -451,11 +451,15 @@ class CircuitSynthesisProblem:
                            truncate_to_best: bool = True) -> List[GateSpec]:
         """Decode a solution into the list of (gate, qubits) actually used.
 
-        With ``truncate_to_best`` the list is cut at ``best_prefix_length`` -- the
-        minimal-gate compiled circuit for this sequence.
+        With ``truncate_to_best`` the list is cut at ``best_care_prefix_length`` when a
+        care subspace is configured, otherwise at ``best_prefix_length``.
         """
         x = np.asarray(x).ravel()
-        L = self.best_prefix_length(x) if truncate_to_best else len(x)
+        if truncate_to_best:
+            L = (self.best_care_prefix_length(x) if getattr(self, "care", None) is not None
+                 else self.best_prefix_length(x))
+        else:
+            L = len(x)
         return [self.alphabet[int(x[i])] for i in range(L)]
 
 
@@ -560,8 +564,8 @@ def _toffoli() -> np.ndarray:
 
 
 NAMED_TARGET_QUBITS = {"H": 1, "T": 1, "S": 1, "X": 1, "Y": 1, "Z": 1,
-                       "CX": 2, "CZ": 2, "SWAP": 2, "iSWAP": 2, "QFT2": 2,
-                       "Toffoli": 3, "Fredkin": 3, "QFT3": 3}
+                       "CX": 2, "CZ": 2, "SWAP": 2, "iSWAP": 2, "QFT2": 2, "B": 2,
+                       "Toffoli": 3, "Fredkin": 3, "QFT3": 3, "CCZ": 3, "Peres": 3}
 
 
 def named_target(name: str, seed: Optional[int] = None) -> Tuple[np.ndarray, int]:
@@ -587,11 +591,144 @@ def named_target(name: str, seed: Optional[int] = None) -> Tuple[np.ndarray, int
         # control = qubit 0 (bit0); swap qubits 1,2.  control set & qubits differ:
         # (bit1,bit2)=(1,0)->idx 3, (0,1)->idx 5, so swap 3 <-> 5.
         M = np.eye(8, dtype=complex); M[[3, 5], :] = M[[5, 3], :]; return M, 3
+    ext = _extended_named_target(key)
+    if ext is not None:
+        return ext
     m = key.lower().replace("randq", "") if key.lower().startswith("randq") else None
     if m is not None and m.isdigit():
         q = int(m)
         return haar_unitary(1 << q, seed), q
-    raise ValueError(f"unknown target {name!r}; known: {sorted(NAMED_TARGET_QUBITS)} + RANDq<k>")
+    raise ValueError(
+        f"unknown target {name!r}; known: {sorted(NAMED_TARGET_QUBITS)} + MCX<k>/MCZ<k>/RANDq<k>"
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Extended target catalog: Berkeley B gate, multi-controlled gates, Peres, and
+# state-preparation targets (W, Dicke, valence-bond).  Little-endian qubits.
+# --------------------------------------------------------------------------- #
+def berkeley_b_gate() -> np.ndarray:
+    """Berkeley B gate ``exp(i (pi/4 XX + pi/8 YY))`` (Zhang et al., PRL 93, 020502):
+    any two-qubit unitary needs at most two B gates (plus single-qubit gates)."""
+    c1, s1 = np.cos(np.pi / 8), np.sin(np.pi / 8)
+    c3, s3 = np.cos(3 * np.pi / 8), np.sin(3 * np.pi / 8)
+    return np.array([[c1, 0, 0, 1j * s1],
+                     [0, c3, 1j * s3, 0],
+                     [0, 1j * s3, c3, 0],
+                     [1j * s1, 0, 0, c1]], dtype=complex)
+
+
+def multi_controlled_gate(n_qubits: int, kind: str = "X") -> np.ndarray:
+    """Multi-controlled X or Z on ``n_qubits`` qubits: controls are qubits ``0..n-2`` and the
+    target is qubit ``n-1`` (``MCX3`` is the Toffoli, ``MCZ3`` is CCZ)."""
+    if n_qubits < 2:
+        raise ValueError("a multi-controlled gate needs at least 2 qubits")
+    d = 1 << n_qubits
+    last = d - 1
+    M = np.eye(d, dtype=complex)
+    if kind.upper() == "X":
+        a, b = last >> 1, last      # all controls set, target toggled
+        M[[a, b], :] = M[[b, a], :]
+    elif kind.upper() == "Z":
+        M[last, last] = -1.0
+    else:
+        raise ValueError("kind must be 'X' or 'Z'")
+    return M
+
+
+def _peres() -> np.ndarray:
+    """Peres gate (a, b, c) -> (a, a xor b, ab xor c): Toffoli followed by CNOT(a -> b)."""
+    cx_ab = embed_gate(CX, [0, 1], 3)
+    return cx_ab @ _toffoli()
+
+
+def w_state(n_qubits: int) -> np.ndarray:
+    """``|W_n> = (1/sqrt(n)) sum_k |0..1_k..0>`` (uniform over Hamming weight 1)."""
+    return dicke_state(n_qubits, 1)
+
+
+def dicke_state(n_qubits: int, k: int) -> np.ndarray:
+    """Dicke state ``|D^n_k>``: uniform superposition of all basis states of Hamming weight ``k``."""
+    if not 0 <= k <= n_qubits:
+        raise ValueError("need 0 <= k <= n_qubits")
+    idx = np.arange(1 << n_qubits)
+    weights = np.array([bin(int(i)).count("1") for i in idx])
+    v = (weights == k).astype(complex)
+    return v / np.linalg.norm(v)
+
+
+def vbs_state(n_qubits: int) -> np.ndarray:
+    """Dimerised valence-bond (singlet) state: singlets ``(|01> - |10>)/sqrt(2)`` on qubit pairs
+    ``(0,1), (2,3), ...`` (``n_qubits`` even)."""
+    if n_qubits <= 0 or n_qubits % 2:
+        raise ValueError("vbs_state needs a positive even number of qubits")
+    singlet = np.array([0.0, 1.0, -1.0, 0.0], dtype=complex) / np.sqrt(2)
+    v = np.array([1.0 + 0j])
+    for _ in range(n_qubits // 2):
+        v = np.kron(singlet, v)             # later pairs occupy the more significant bits
+    return v
+
+
+def state_preparation_unitary(state: np.ndarray) -> np.ndarray:
+    """A unitary whose first column is ``state``, i.e. ``U|0..0> = state`` (QR completion)."""
+    psi = np.asarray(state, dtype=complex).ravel()
+    nrm = np.linalg.norm(psi)
+    if nrm == 0:
+        raise ValueError("state must be non-zero")
+    psi = psi / nrm
+    M = np.eye(psi.size, dtype=complex)
+    M[:, 0] = psi
+    Q, R = np.linalg.qr(M)
+    Q = Q * R[0, 0]          # |R00| = 1: restores Q[:, 0] == psi exactly (QR fixes it up to R00)
+    return Q
+
+
+def named_state(name: str) -> Tuple[np.ndarray, int]:
+    """``(state_vector, n_qubits)`` for ``W<n>``, ``Dicke<n>_<k>`` or ``VBS<n>`` (e.g. ``W4``)."""
+    low = name.lower()
+    try:
+        if low.startswith("dicke"):
+            n, k = low[5:].split("_")
+            return dicke_state(int(n), int(k)), int(n)
+        if low.startswith("vbs"):
+            return vbs_state(int(low[3:])), int(low[3:])
+        if low.startswith("w") and low[1:].isdigit():
+            return w_state(int(low[1:])), int(low[1:])
+    except ValueError as exc:
+        raise ValueError(f"bad state name {name!r}: {exc}") from None
+    raise ValueError(f"unknown state {name!r}; use W<n>, Dicke<n>_<k> or VBS<n>")
+
+
+def make_state_preparation_problem(state, n_layers: int, **kwargs) -> CircuitSynthesisProblem:
+    """Synthesis problem preparing ``state`` from ``|0..0>`` (only the first column of ``U``
+    is a care entry; see :func:`state_prep_care`).  ``state`` is a vector or a name from
+    :func:`named_state`."""
+    if isinstance(state, str):
+        vec, q = named_state(state)
+        kwargs.setdefault("name", f"{state}_n{n_layers}")
+    else:
+        vec = np.asarray(state, dtype=complex).ravel()
+        q = int(round(np.log2(vec.size)))
+        if (1 << q) != vec.size:
+            raise ValueError("state length must be a power of two")
+    target = state_preparation_unitary(vec)
+    return make_circuit_synthesis_problem(target, n_layers, n_qubits=q,
+                                          care=state_prep_care(q), **kwargs)
+
+
+def _extended_named_target(key: str):
+    low = key.lower()
+    if key in ("B", "Berkeley", "BERKELEY"):
+        return berkeley_b_gate(), 2
+    if key == "CCZ":
+        return multi_controlled_gate(3, "Z"), 3
+    if key == "Peres":
+        return _peres(), 3
+    for pref, kind in (("mcx", "X"), ("mcz", "Z")):
+        if low.startswith(pref) and low[3:].isdigit():
+            q = int(low[3:])
+            return multi_controlled_gate(q, kind), q
+    return None
 
 
 def haar_unitary(dim: int, seed: Optional[int] = None) -> np.ndarray:

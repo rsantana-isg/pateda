@@ -49,6 +49,25 @@ from pateda.functions.discrete_non_binary.problems.clique_covering import (
     eval_clique_covering,
     create_clique_covering_objective_function,
 )
+from pateda.functions.discrete_non_binary.problems.contact_graph_mrf import (
+    ContactGraphMRFProblem,
+    create_contact_graph_mrf_objective_function,
+)
+from pateda.functions.discrete_non_binary.problems.qubit_routing import (
+    QubitRoutingProblem,
+    RoutedCircuit,
+    validate_route,
+    create_qubit_routing_objective_function,
+    coupling_graph,
+    COUPLING_GRAPHS,
+    line_graph,
+    ring_graph,
+    grid_graph,
+    heavy_hex_graph,
+    random_cx_circuit,
+    qft_like_circuit,
+    ghz_circuit,
+)
 from pateda.functions.discrete_non_binary.problems.braid import (
     TAU,
     TAU_ICO,
@@ -117,6 +136,14 @@ from pateda.functions.discrete_non_binary.problems.circuit_synthesis import (
     state_prep_care,
     partial_fidelity,
     create_care_objective_function,
+    berkeley_b_gate,
+    multi_controlled_gate,
+    w_state,
+    dicke_state,
+    vbs_state,
+    state_preparation_unitary,
+    named_state,
+    make_state_preparation_problem,
 )
 from pateda.functions.discrete_non_binary.problems.brickwork_synthesis import (
     BrickworkSynthesisProblem,
@@ -144,6 +171,12 @@ from pateda.functions.discrete_non_binary.problems.circuit_reduction import (
 )
 
 __all__ = [
+    'QubitRoutingProblem', 'RoutedCircuit', 'validate_route',
+    'create_qubit_routing_objective_function', 'coupling_graph', 'COUPLING_GRAPHS',
+    'line_graph', 'ring_graph', 'grid_graph', 'heavy_hex_graph',
+    'random_cx_circuit', 'qft_like_circuit', 'ghz_circuit',
+    'ContactGraphMRFProblem',
+    'create_contact_graph_mrf_objective_function',
     "create_fibonacci_hp_sequence",
     "eval_chain",
     "evaluate_hp_energy",
@@ -245,6 +278,14 @@ __all__ = [
     "state_prep_care",
     "partial_fidelity",
     "create_care_objective_function",
+    "berkeley_b_gate",
+    "multi_controlled_gate",
+    "w_state",
+    "dicke_state",
+    "vbs_state",
+    "state_preparation_unitary",
+    "named_state",
+    "make_state_preparation_problem",
     # Spatial / brickwork encoding (min-depth objective)
     "BrickworkSynthesisProblem",
     "make_brickwork_problem",
