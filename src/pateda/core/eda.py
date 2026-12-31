@@ -36,6 +36,18 @@ class Statistics:
     best_fitness_overall: Optional[Union[float, np.ndarray]] = None
     generation_found: Optional[int] = None
 
+    # Evaluation accounting of the run (set by EDA.run).  ``n_evaluations`` counts the
+    # evaluations performed -- the *unique* solutions when the EDA was built with
+    # ``cache_evaluations=True``; ``n_calls`` counts every request and
+    # ``duplicate_fraction`` is the share of requests answered from the memo
+    # (always 0 without ``cache_evaluations``).  ``evaluations_at_best`` is the
+    # evaluation index at which ``best_fitness_overall`` was first reached.
+    n_evaluations: Optional[int] = None
+    n_unique_evals: Optional[int] = None
+    n_calls: Optional[int] = None
+    duplicate_fraction: Optional[float] = None
+    evaluations_at_best: Optional[int] = None
+
     # Custom statistics from StatisticsMethod
     custom: Dict[str, List[Any]] = field(default_factory=dict)
 
@@ -172,6 +184,7 @@ class EDA:
         random_seed: Optional[int] = None,
         selection_weighting: str = "uniform",
         weighting_beta: float = 1.0,
+        cache_evaluations: bool = False,
     ):
         """
         Initialize EDA
@@ -193,6 +206,14 @@ class EDA:
                         identical to the classic EDA.
             weighting_beta: Inverse-temperature used by the ``"boltzmann"``
                         weighting (ignored otherwise).
+            cache_evaluations: Count **unique** evaluations. A solution already
+                        evaluated in the current run is answered from a memo, is not
+                        evaluated again and does not consume an ``MaxEvaluations``
+                        budget.  ``Statistics.n_unique_evals`` / ``duplicate_fraction``
+                        report the savings.  Default ``False`` (every request is
+                        evaluated and counted, the historical behaviour).  When the
+                        population converges the count stays flat, so pair an
+                        evaluation budget with a generation cap.
 
         Raises:
             ValueError: If components are invalid or incompatible
@@ -203,6 +224,7 @@ class EDA:
         self.components = components
         self.selection_weighting = selection_weighting
         self.weighting_beta = weighting_beta
+        self.cache_evaluations = bool(cache_evaluations)
 
         # Initialize random number generator
         self.rng = np.random.default_rng(random_seed)
@@ -432,6 +454,8 @@ class EDA:
         if self.components.restart is not None:
             reset_all = getattr(self.components.restart, "reset_all", None)
             (reset_all or self.components.restart.reset)()
+        if self.components.mutation is not None and hasattr(self.components.mutation, "reset"):
+            self.components.mutation.reset()
 
         # Install the evaluation-counting wrapper around the objective so that
         # *every* fitness evaluation is counted -- population evaluations and the
@@ -449,7 +473,12 @@ class EDA:
             else self.fitness_func
         )
         budget = find_evaluation_budget(self.components.stop_condition)
-        self._eval_tracker = _EvaluationTracker(base_fitness, budget=budget)
+        needs_archive = any(getattr(c, "needs_archive", False) for c in (
+            self.components.mutation, self.components.learning, self.components.local_opt,
+            self.components.seeding, self.components.sampling))
+        self._eval_tracker = _EvaluationTracker(base_fitness, budget=budget,
+                                                unique=self.cache_evaluations,
+                                                archive=needs_archive)
         self.fitness_func = self._eval_tracker
 
         # Main evolution loop
@@ -460,7 +489,9 @@ class EDA:
             print(f"Starting EDA execution: {self.pop_size} individuals, "
                   f"{self.n_vars} variables")
 
-        while continue_evolution:
+        try:
+          while continue_evolution:
+            self._eval_tracker.current_gen = self.generation
             if self.generation == 0:
                 # Initial population
                 if verbose:
@@ -468,6 +499,8 @@ class EDA:
 
                 seed_params = dict(self.components.seeding_params)
                 seed_params.setdefault("fitness_func", self.fitness_func)
+                if getattr(self.components.seeding, "needs_archive", False):
+                    seed_params["archive"] = self._eval_tracker
                 try:
                     self.population = self.components.seeding.seed(
                         self.n_vars,
@@ -486,6 +519,8 @@ class EDA:
                         self.cardinality,
                         **self._repair_kwargs(),
                     )
+                    if hasattr(self.components.seeding, "pop_fitness"):
+                        self.components.seeding.pop_fitness = None
 
                 # Evaluate fitness.  A BudgetExhausted here means the evaluation
                 # budget was reached mid-population: stop gracefully (the best-so-far
@@ -506,6 +541,10 @@ class EDA:
                     if self.components.local_opt is not None:
                         lo_params = dict(self.components.local_opt_params)
                         lo_params.setdefault("model", self.model)
+                        if getattr(self.components.local_opt, "accepts_rng", False):
+                            lo_params.setdefault("rng", self.rng)
+                        if getattr(self.components.local_opt, "needs_archive", False):
+                            lo_params["archive"] = self._eval_tracker
                         lo_result = self.components.local_opt.optimize(
                             self.population,
                             self.fitness,
@@ -520,10 +559,11 @@ class EDA:
 
             else:
                 # Subsequent generations: sample from model
-                #if verbose:
-                #    print(f"Generation {self.generation}")
-                
-
+                samp_params = self._generation_kwargs(
+                    self.components.sampling.sample,
+                    self.components.sampling_params)
+                if getattr(self.components.sampling, "needs_archive", False):
+                    samp_params = {**samp_params, "archive": self._eval_tracker}
                 new_pop = self.components.sampling.sample(
                     self.n_vars,
                     self.model,
@@ -531,9 +571,7 @@ class EDA:
                     self.population,
                     self.fitness,
                     rng=self.rng,
-                    **self._generation_kwargs(
-                        self.components.sampling.sample,
-                        self.components.sampling_params),
+                    **samp_params,
                 )
 
                 if getattr(self, "_pop_size_changed", False) and new_pop.shape[0] != self.pop_size:
@@ -551,12 +589,15 @@ class EDA:
 
                 # Apply mutation if specified
                 if self.components.mutation is not None:
+                    mut_params = dict(self.components.mutation_params)
+                    if getattr(self.components.mutation, "needs_archive", False):
+                        mut_params["archive"] = self._eval_tracker
                     new_pop = self.components.mutation.mutate(
                         self.n_vars,
                         self.cardinality,
                         new_pop,
                         rng=self.rng,
-                        **self.components.mutation_params,
+                        **mut_params,
                     )
 
                 # Evaluate fitness.  A BudgetExhausted here (population or the
@@ -572,6 +613,10 @@ class EDA:
                     if self.components.local_opt is not None:
                         lo_params = dict(self.components.local_opt_params)
                         lo_params.setdefault("model", self.model)
+                        if getattr(self.components.local_opt, "accepts_rng", False):
+                            lo_params.setdefault("rng", self.rng)
+                        if getattr(self.components.local_opt, "needs_archive", False):
+                            lo_params["archive"] = self._eval_tracker
                         lo_result = self.components.local_opt.optimize(
                             new_pop,
                             new_fitness,
@@ -651,8 +696,7 @@ class EDA:
                         new_pop = self.components.repairing.repair(
                             new_pop,
                             self.cardinality,
-                            rng=self.rng,
-                            **self.components.repairing_params,
+                            **self._repair_kwargs(),
                         )
                     try:
                         new_fit = self.evaluate_fitness(new_pop)
@@ -689,7 +733,6 @@ class EDA:
             #    print(f"  Selected {len(selected_pop)} individuals for learning")
 
             # Customized selection: turn the selected fitness into a
-            # Customized selection: turn the selected fitness into a
             # per-individual probability vector p (sum == 1).  With the default
             # "uniform" weighting this is None and the learning methods take
             # their classic unweighted path.
@@ -716,6 +759,8 @@ class EDA:
             learning_params = dict(self.components.learning_params)
             if p is not None:
                 learning_params["p"] = p
+            if getattr(self.components.learning, "needs_archive", False):
+                learning_params["archive"] = self._eval_tracker
 
             # Learning.  Learners that declare ``accepts_rng`` get the EDA's generator, so
             # their random tie-breaking is reproducible for a fixed ``random_seed``.
@@ -775,8 +820,15 @@ class EDA:
                 self.fitness,
                 **stop_params,
             )
+            if (self._eval_tracker.budget is not None
+                    and self._eval_tracker.n_evals >= self._eval_tracker.budget):
+                continue_evolution = False
 
             self.generation += 1
+        finally:
+            # Restore the un-wrapped objective so repeated runs (or exceptions) do not
+            # leave a stale tracker wrapped around ``fitness_func``.
+            self.fitness_func = self._eval_tracker.func
 
         # Reconcile the best-so-far.  When the budget interrupted a generation
         # (or the very first population), the per-generation statistics may not
@@ -791,11 +843,15 @@ class EDA:
         ):
             statistics.best_fitness_overall = tracker.best_fitness
             statistics.best_individual = tracker.best_x
-            if statistics.generation_found is None:
-                statistics.generation_found = self.generation
+            statistics.generation_found = (
+                tracker.best_gen if tracker.best_gen is not None else self.generation
+            )
 
-        # Restore the un-wrapped objective so repeated runs do not stack wrappers.
-        self.fitness_func = tracker.func
+        statistics.n_evaluations = tracker.n_evals
+        statistics.n_unique_evals = tracker.n_evals if tracker.unique else None
+        statistics.n_calls = tracker.n_calls
+        statistics.duplicate_fraction = tracker.duplicate_fraction
+        statistics.evaluations_at_best = tracker.best_eval
 
         if verbose:
             print(f"\nEDA completed after {self.generation} generations "
