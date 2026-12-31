@@ -42,13 +42,16 @@ dependencies = [
     # and sampling to the bayes_nets library (replaces the former pgmpy use).
     # pateda 0.2.0 uses the expanded structure-learning API of bayes_nets 0.2.0
     # (fit(method=...) with the full set of learners); require that version.
-    "bayes_nets>=0.2.0",
+    "bayes_nets>=0.2.2",
     "typing-extensions>=4.0",
 ]
 
 [project.optional-dependencies]
 accelerated = ["Cython>=3.0.0"]
 copula = ["pyvinecopulib>=0.6"]
+# RL operator control (pateda.rl): PPO agent, Gymnasium environment and the PBO suite used for
+# training.  Core pateda never imports these.
+rl = ["torch>=2.0", "gymnasium>=0.29", "ioh>=0.3.9"]
 dev = [
     "pytest>=7",
     "pytest-cov>=3",

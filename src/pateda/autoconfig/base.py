@@ -5,7 +5,7 @@ Two very different existing approaches both *automatically configure* an EDA:
 * **Pipeline meta-search** (``pateda.pipelines``) — an offline, *static* search over
   combinations of EDA components (a grammar of learners / samplers / operators /
   selection / replacement) that returns the best pipeline(s).
-* **RL operator control** (``rl_eda``) — an online, *dynamic* policy that picks an
+* **RL operator control** (``pateda.rl``) — an online, *dynamic* policy that picks an
   operator recipe *each generation* from the current search state.
 
 :class:`AutoConfigurator` is the thin, shared façade over both (and over future

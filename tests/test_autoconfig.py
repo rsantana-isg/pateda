@@ -30,11 +30,12 @@ def test_builtins_registered():
     assert "pipeline" in names and "rl" in names
     assert get_configurator_info("pipeline").kind == "static"
     assert get_configurator_info("rl").kind == "dynamic"
-    assert get_configurator_info("rl").requires == ("torch", "gymnasium", "rl_eda")
+    # Phase 2: rl_eda moved into the package as pateda.rl (extra pateda[rl]); only torch/gymnasium remain
+    assert get_configurator_info("rl").requires == ("torch", "gymnasium")
 
 
 def test_import_does_not_pull_heavy_deps():
-    # importing pateda.autoconfig must not import torch or rl_eda (lazy RL factory)
+    # importing pateda.autoconfig must not import torch or pateda.rl's heavy deps (lazy RL factory)
     for mod in ("pateda.autoconfig", "pateda.autoconfig.registry",
                 "pateda.autoconfig.pipeline_configurator"):
         __import__(mod)
@@ -91,7 +92,7 @@ def test_pipeline_requires_problem_and_configure_first():
 def test_rl_configurator_via_unified_interface():
     pytest.importorskip("torch")
     pytest.importorskip("gymnasium")
-    pytest.importorskip("rl_eda")
+    pytest.importorskip("pateda.rl")
 
     rl = create_configurator("rl")
     assert isinstance(rl, AutoConfigurator) and rl.is_dynamic is True
@@ -122,7 +123,7 @@ def test_existing_public_apis_unchanged():
         sample_derivation, MODEL_OPERATORS,
     )
     assert PipelineMetaOptimizer is not None and MP is MetaProblem
-    rl_eda = pytest.importorskip("rl_eda")
+    rl_pkg = pytest.importorskip("pateda.rl")
     for attr in ("compute_descriptors", "DESCRIPTOR_NAMES", "ActionMenu",
                  "DEFAULT_MENU", "make_reward", "InstanceSampler"):
-        assert hasattr(rl_eda, attr)
+        assert hasattr(rl_pkg, attr)

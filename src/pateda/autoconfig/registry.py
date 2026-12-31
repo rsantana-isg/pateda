@@ -3,8 +3,8 @@
 A small name -> factory registry so that auto-configurators can be discovered and
 created uniformly, and new approaches added without touching call sites. Factories
 may be **lazy** (a callable that imports its dependencies only when invoked), which
-is how the RL configurator is registered without making ``torch`` / ``gymnasium`` /
-``rl_eda`` a hard dependency of ``pateda``.
+is how the RL configurator is registered without making ``torch`` /
+``gymnasium`` a hard dependency of ``pateda``.
 """
 
 from dataclasses import dataclass, field
@@ -86,8 +86,8 @@ def create_configurator(name: str, *args, **kwargs) -> AutoConfigurator:
     missing = [m for m in info.requires if not _importable(m)]
     if missing:
         hint = (
-            " Install them and ensure the rl_eda package is importable."
-            if "rl_eda" in missing
+            " Install the optional extra: pip install 'pateda[rl]'."
+            if name == "rl"
             else f" Install the missing dependencies ({', '.join(missing)})."
         )
         raise ImportError(
@@ -107,10 +107,8 @@ def _lazy_factory(dotted: str) -> Callable[..., AutoConfigurator]:
         except ImportError as err:
             top = module_name.split(".")[0]
             extra_hint = (
-                f" '{top}' is not part of the PyPI 'pateda' distribution; it lives "
-                "in the companion research tree and will ship as the optional "
-                "extra 'pateda[rl]' in a later release."
-                if top == "rl_eda"
+                " Install the optional extra: pip install 'pateda[rl]'."
+                if module_name.startswith("pateda.rl")
                 else ""
             )
             raise ImportError(

@@ -9,19 +9,24 @@ Registered out of the box:
 
 * ``"pipeline"`` — :class:`PipelineAutoConfigurator`, wrapping the grammar-based
   meta-search in :mod:`pateda.pipelines` (static, offline).
-* ``"rl"`` — the RL operator-control configurator in ``rl_eda`` (dynamic, per
-  generation). Registered **lazily**: ``rl_eda`` / ``torch`` / ``gymnasium`` are not
-  imported unless it is actually created, so ``pateda`` keeps no heavy dependency.
+* ``"rl"`` — the RL operator-control configurator in :mod:`pateda.rl` (dynamic, per
+  generation; ``pip install "pateda[rl]"``). Registered **lazily**: ``torch`` and
+  ``gymnasium`` are not imported unless it is actually created, so ``pateda`` keeps no
+  heavy dependency.
+* ``"bandit"`` — :class:`BanditAutoConfigurator`, a contextual LinUCB bandit over search-state
+  descriptors (dynamic, torch-free).
+* ``"bayesian"`` — :class:`BayesianAutoConfigurator`, Gaussian-process Bayesian optimisation
+  of EDA hyper-parameters (static, offline, torch-free).
 
 Example::
 
     from pateda.autoconfig import list_configurators, create_configurator
-    list_configurators()                     # ['pipeline', 'rl']
+    list_configurators()                     # ['bandit', 'bayesian', 'pipeline', 'rl']
     cfg = create_configurator("pipeline", problem=my_meta_problem)
     cfg.configure(meta_gens=4)
     best_pipeline = cfg.best_configuration()
 
-The existing ``pateda.pipelines`` and ``rl_eda`` public APIs are unchanged; this
+The existing ``pateda.pipelines`` public API is unchanged; this
 package only adds a wrapping layer. See ``docs/autoconfig_module.md``.
 """
 
@@ -35,6 +40,8 @@ from pateda.autoconfig.registry import (
     _lazy_factory,
 )
 from pateda.autoconfig.pipeline_configurator import PipelineAutoConfigurator
+from pateda.autoconfig.bandit_configurator import BanditAutoConfigurator, LinUCBPolicy
+from pateda.autoconfig.bayesian_configurator import BayesianAutoConfigurator
 
 # --- register the built-in configurators ---------------------------------- #
 register_configurator(
@@ -44,23 +51,40 @@ register_configurator(
     description=PipelineAutoConfigurator.description,
 )
 
-# RL is registered lazily: its factory imports rl_eda (and torch/gymnasium) only
+register_configurator(
+    "bandit",
+    BanditAutoConfigurator,
+    kind="dynamic",
+    description=BanditAutoConfigurator.description,
+)
+
+register_configurator(
+    "bayesian",
+    BayesianAutoConfigurator,
+    kind="static",
+    description=BayesianAutoConfigurator.description,
+)
+
+# RL is registered lazily: its factory imports pateda.rl (and torch/gymnasium) only
 # when the configurator is actually created, so importing pateda.autoconfig never
 # pulls those heavy, optional dependencies.
 register_configurator(
     "rl",
-    _lazy_factory("rl_eda.autoconfig_adapter:RLAutoConfigurator"),
+    _lazy_factory("pateda.rl.autoconfig_adapter:RLAutoConfigurator"),
     kind="dynamic",
     description=("RL policy selecting EDA operator recipes per generation. "
-                 "Requires the optional companion package rl_eda (not in the PyPI "
-                 "wheel; planned as pateda[rl]) plus torch and gymnasium."),
-    requires=("torch", "gymnasium", "rl_eda"),
+                 "Requires the optional extra: pip install 'pateda[rl]' "
+                 "(torch, gymnasium, ioh)."),
+    requires=("torch", "gymnasium"),
 )
 
 __all__ = [
     "AutoConfigurator",
     "ConfiguratorInfo",
     "PipelineAutoConfigurator",
+    "BanditAutoConfigurator",
+    "BayesianAutoConfigurator",
+    "LinUCBPolicy",
     "register_configurator",
     "list_configurators",
     "get_configurator_info",
