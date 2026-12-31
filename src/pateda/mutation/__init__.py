@@ -58,7 +58,10 @@ from pateda.mutation.scramble import (
     SampleScrambleMutation,
 )
 
+from pateda.mutation.novelty import NoveltyMutation
+
 __all__ = [
+    "NoveltyMutation",
     "bit_flip_mutation",
     "BitFlipMutation",
     "random_reset_mutation",

@@ -46,6 +46,7 @@ from pateda.learning.mnfdag_r import LearnMNFDAGR
 from pateda.learning.mnedag import LearnMNEDAG
 from pateda.learning.tree_r import LearnTreeModelR
 from pateda.learning.moa import LearnMOA
+from pateda.learning.archive_learning import ArchiveLearning
 from pateda.learning.interaction_learning import (
     find_matrix_interactions_SAT,
     find_matrix_interactions_ising,
@@ -107,7 +108,7 @@ __all__ = [
     "LearnMNFDA",
     "LearnMNFDAG",
     "LearnMNFDAR", "LearnMNFDAGR", "LearnMNEDAG",
-    "LearnTreeModelR", "LearnTreeModelM", "LearnMOA", "LearnIntFDA",
+    "LearnTreeModelR", "LearnTreeModelM", "LearnMOA", "ArchiveLearning", "LearnIntFDA",
     "LearnRegularizedMarkov",
     "find_matrix_interactions_SAT", "find_matrix_interactions_ising",
     "find_matrix_interactions_nk",

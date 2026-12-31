@@ -32,7 +32,10 @@ from pateda.local_optimization.random_restart_hc import (
     first_improvement_climb,
 )
 
+from pateda.local_optimization.guided_hc import GuidedHC
+
 __all__ = [
+    "GuidedHC",
     "ScipyLocalSearch",
     "GreedySearch",
     "ContiguousBlockOptimizer",
