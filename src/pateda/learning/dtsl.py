@@ -11,7 +11,7 @@ learner converts into a bounded-treewidth running-intersection forest
 :class:`~pateda.core.models.MarkovNetworkModel` (for ``SampleGibbs`` / ``MAPInference``).
 
 The structure search is delegated to ``bayes_nets.learn_markov_structure``
-(``bayes_nets >= 0.2.2``); everything after it re-uses the MN-FDA machinery.
+(``bayes_nets >= 0.4.0``); everything after it re-uses the MN-FDA machinery.
 
 Reference:
 - Lowd, D., & Davis, J. (2014). Improving Markov network structure learning
@@ -38,7 +38,7 @@ from pateda.learning.utils.mnfda_fast import (
 )
 from pateda.learning.utils.weights import count_weights_from_p, normalize_probabilities
 
-MIN_BAYES_NETS = "0.2.2"
+MIN_BAYES_NETS = "0.4.0"
 
 
 def _require_dtsl():

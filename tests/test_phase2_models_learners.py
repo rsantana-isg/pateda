@@ -54,7 +54,7 @@ def test_dtsl_markov_network_output():
 def test_dtsl_informative_error_on_old_bayes_nets(monkeypatch):
     import bayes_nets
     monkeypatch.delattr(bayes_nets, "learn_markov_structure")
-    with pytest.raises(RuntimeError, match=r"bayes_nets>=0\.2\.2"):
+    with pytest.raises(RuntimeError, match=r"bayes_nets>=0\.4\.0"):
         LearnDTSL()
 
 
@@ -68,10 +68,10 @@ def test_dtsl_eda_beats_mnfda_on_trap5():
     assert np.mean(d) > np.mean(f)
 
 
-def test_dtsl_pyproject_pins_bayes_nets_022():
+def test_pyproject_pins_bayes_nets_040():
     import pathlib
     txt = (pathlib.Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
-    assert "bayes_nets>=0.2.2" in txt
+    assert "bayes_nets>=0.4.0" in txt
 
 
 # ------------------------------------------------- overlapping AP forest

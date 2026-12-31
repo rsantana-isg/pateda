@@ -51,6 +51,7 @@ the same pipelines, the same `quality` / `runtime` and the same random derivatio
   `MetaResult.best_by()` expose all metrics.
 
 ### Changed
+- **Dependency:** the minimum `bayes_nets` is now **0.4.0** (was 0.2.2). The CI job "minimum bayes_nets" pins `==0.4.0`. `bayes_nets 0.2.2`/`0.3.x` are no longer supported; DTSL's own check (`MIN_BAYES_NETS`) is raised to 0.4.0 as well.
 - `PipelineIndividual.signature()` includes θ, so pipelines that differ only in θ are cached
   separately. `PipelineSpec.terminals` no longer takes part in equality. The internal
   `_evaluate_spec_worker` takes a new payload and returns `(quality, runtime, feasible, metrics)`.

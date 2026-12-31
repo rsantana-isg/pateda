@@ -3197,7 +3197,7 @@ class DTSLEDA(_BaseEDA):
     variable's Markov blanket.  The resulting graph is turned into a
     bounded-treewidth running-intersection forest sampled by PLS.  Targets
     problems whose interactions are invisible to pairwise MI tests (e.g. large
-    Trap-5).  Requires ``bayes_nets >= 0.2.2``.
+    Trap-5).  Requires ``bayes_nets >= 0.4.0``.
 
     Parameters
     ----------

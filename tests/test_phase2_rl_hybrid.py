@@ -2,14 +2,16 @@
 import numpy as np
 import pytest
 
+# optional extras (pateda[rl]): skip the module when missing, BEFORE importing pateda.rl (which needs gymnasium)
+ioh = pytest.importorskip("ioh")
+gym = pytest.importorskip("gymnasium")
+
 from pateda.pipelines import grammar as G
 from pateda.rl import factored as F
 from pateda.rl import grammar_align as GA
 from pateda.rl.descriptors import (ALL_DESCRIPTOR_NAMES, DESCRIPTOR_NAMES, N_DESCRIPTORS,
                                    N_DESCRIPTORS_EXT, SearchState, compute_descriptors)
 
-ioh = pytest.importorskip("ioh")
-gym = pytest.importorskip("gymnasium")
 from pateda.rl.hybrid import (CONT_HIGH, CONT_LOW, CONT_NAMES, HYB_HEAD_SIZES, N_CONT, N_DISCRETE,
                               HybridFactoredEDAEnv, MNFDA_IDX, active_continuous, decode_continuous,
                               sanitize_discrete, split_action)
