@@ -5,10 +5,25 @@ Implements a simple variant of simulated annealing with exponential
 cooling schedule for discrete combinatorial optimization.
 """
 
-from typing import Any, Callable, Tuple
+import math
+from typing import Any, Callable, Optional, Tuple
 import numpy as np
 
 from pateda.core.components import LocalOptMethod
+
+
+def _scalar_fitness(val: Any) -> float:
+    if np.isscalar(val):
+        return float(val)
+    return float(np.asarray(val, dtype=float).ravel()[0])
+
+
+def _select_indices(fitness_1d: np.ndarray, subset_fraction: float) -> np.ndarray:
+    n = len(fitness_1d)
+    if subset_fraction >= 1.0 or n == 0:
+        return np.arange(n, dtype=int)
+    k = max(1, min(n, int(round(subset_fraction * n))))
+    return np.argsort(-fitness_1d, kind="stable")[:k]
 
 
 class DiscreteSimulatedAnnealing(LocalOptMethod):
@@ -28,7 +43,8 @@ class DiscreteSimulatedAnnealing(LocalOptMethod):
     This implementation uses:
     - Exponential cooling schedule: T(t) = T0 * alpha^t
     - Random neighborhood exploration (flip random variables)
-    - Configurable number of iterations and cooling parameters
+    - Optional ``subset_fraction`` and ``evaluation_budget`` controls matching
+      :class:`~pateda.local_optimization.budgeted_search.BudgetedLocalSearch`.
 
     Attributes:
         initial_temp: Initial temperature T0 (default: 1.0)
@@ -36,19 +52,11 @@ class DiscreteSimulatedAnnealing(LocalOptMethod):
         alpha: Cooling rate, must be in (0, 1) (default: 0.95)
         iterations_per_temp: Number of iterations at each temperature (default: 100)
         num_flips: Number of variables to flip simultaneously (default: 1)
-
-    Examples:
-        >>> # Optimize a population for a discrete problem
-        >>> sa = DiscreteSimulatedAnnealing(
-        ...     initial_temp=2.0,
-        ...     alpha=0.9,
-        ...     iterations_per_temp=50
-        ... )
-        >>> cardinality = np.array([10, 10, 10])  # 3 variables, 10 values each
-        >>> pop = np.random.randint(0, 10, size=(5, 3))
-        >>> fitness = np.array([fitness_func(ind) for ind in pop])
-        >>> opt_pop, opt_fitness = sa.optimize(pop, fitness, fitness_func, cardinality)
+        subset_fraction: Fraction of top individuals to optimize (default: 1.0)
+        evaluation_budget: Optional cap on total fitness evaluations per ``optimize`` call.
     """
+
+    accepts_rng = True
 
     def __init__(
         self,
@@ -57,36 +65,27 @@ class DiscreteSimulatedAnnealing(LocalOptMethod):
         alpha: float = 0.95,
         iterations_per_temp: int = 100,
         num_flips: int = 1,
+        subset_fraction: float = 1.0,
+        evaluation_budget: Optional[int] = None,
     ):
-        """
-        Initialize the Simulated Annealing method
-
-        Args:
-            initial_temp: Initial temperature T0. Higher values allow more
-                exploration at the beginning. Should be chosen based on
-                typical fitness differences in the problem.
-            final_temp: Final temperature, algorithm stops when T < final_temp.
-                Smaller values allow more thorough exploitation.
-            alpha: Cooling rate (geometric cooling). Must be in (0, 1).
-                Values closer to 1 result in slower cooling.
-                Typical range: [0.8, 0.99]
-            iterations_per_temp: Number of iterations at each temperature level.
-                More iterations improve solution quality but increase runtime.
-            num_flips: Number of variables to flip simultaneously in each move.
-                Larger values increase neighborhood size but may slow convergence.
-        """
         if not 0 < alpha < 1:
             raise ValueError(f"alpha must be in (0, 1), got {alpha}")
         if initial_temp <= final_temp:
             raise ValueError(
                 f"initial_temp ({initial_temp}) must be > final_temp ({final_temp})"
             )
+        if not 0.0 < float(subset_fraction) <= 1.0:
+            raise ValueError(f"subset_fraction must be in (0, 1], got {subset_fraction}")
+        if evaluation_budget is not None and int(evaluation_budget) < 1:
+            raise ValueError(f"evaluation_budget must be >= 1, got {evaluation_budget}")
 
-        self.initial_temp = initial_temp
-        self.final_temp = final_temp
-        self.alpha = alpha
-        self.iterations_per_temp = iterations_per_temp
-        self.num_flips = num_flips
+        self.initial_temp = float(initial_temp)
+        self.final_temp = float(final_temp)
+        self.alpha = float(alpha)
+        self.iterations_per_temp = int(iterations_per_temp)
+        self.num_flips = int(num_flips)
+        self.subset_fraction = float(subset_fraction)
+        self.evaluation_budget = None if evaluation_budget is None else int(evaluation_budget)
 
     def optimize(
         self,
@@ -94,118 +93,162 @@ class DiscreteSimulatedAnnealing(LocalOptMethod):
         fitness: np.ndarray,
         fitness_func: Callable,
         cardinality: np.ndarray,
+        rng: Optional[np.random.Generator] = None,
         **params: Any,
     ) -> Tuple[np.ndarray, np.ndarray]:
-        """
-        Apply Simulated Annealing to discrete population
-
-        Args:
-            population: Population to optimize (n_individuals, n_vars).
-                Each element should be an integer in [0, cardinality[i]-1].
-            fitness: Current fitness values (n_individuals,)
-            fitness_func: Fitness evaluation function that takes a 1D array
-                and returns a scalar fitness value
-            cardinality: Variable cardinalities (n_vars,).
-                cardinality[i] is the number of possible values for variable i.
-            **params: Additional parameters
-                initial_temp (float): Override default initial temperature
-                final_temp (float): Override default final temperature
-                alpha (float): Override default cooling rate
-                iterations_per_temp (int): Override iterations per temperature
-                num_flips (int): Override number of simultaneous flips
-
-        Returns:
-            Tuple of:
-                - Optimized population (n_individuals, n_vars)
-                - Optimized fitness values (n_individuals,)
-
-        Notes:
-            Each individual is optimized independently using SA.
-            The best solution found during the search is returned,
-            not necessarily the final solution.
-        """
+        """Apply Simulated Annealing to a discrete population."""
         n_individuals, n_vars = population.shape
+        if n_individuals == 0 or n_vars == 0:
+            return population.copy(), np.asarray(fitness).copy()
 
-        # Get parameters (allow override)
-        initial_temp = params.get('initial_temp', self.initial_temp)
-        final_temp = params.get('final_temp', self.final_temp)
-        alpha = params.get('alpha', self.alpha)
-        iterations_per_temp = params.get('iterations_per_temp', self.iterations_per_temp)
-        num_flips = params.get('num_flips', self.num_flips)
+        initial_temp = float(params.get('initial_temp', self.initial_temp))
+        final_temp = float(params.get('final_temp', self.final_temp))
+        alpha = float(params.get('alpha', self.alpha))
+        iterations_per_temp = int(params.get('iterations_per_temp', self.iterations_per_temp))
+        num_flips = int(params.get('num_flips', self.num_flips))
+        subset_fraction = float(params.get('subset_fraction', self.subset_fraction))
+        evaluation_budget = params.get('evaluation_budget', self.evaluation_budget)
+        if evaluation_budget is not None:
+            evaluation_budget = int(evaluation_budget)
 
-        # Ensure cardinality is 1D
-        if cardinality.ndim == 2:
-            # If continuous format (2, n_vars), convert
-            cardinality = cardinality[1, :] - cardinality[0, :]
+        rng = rng if rng is not None else np.random.default_rng()
+
+        card = np.asarray(cardinality)
+        if card.ndim == 2:
+            card = card[1, :] - card[0, :]
+        card = card.astype(int, copy=False)
 
         new_pop = population.copy()
-        new_fitness = fitness.copy()
+        fit_arr = np.asarray(fitness, dtype=float)
+        fit_1d = fit_arr.reshape(n_individuals, -1)[:, 0].copy()
 
-        # Optimize each individual independently
-        for i in range(n_individuals):
-            current_x = new_pop[i, :].copy().astype(int)
-            current_fitness = new_fitness[i]
+        indices = _select_indices(fit_1d, subset_fraction)
+        k_flips = min(max(1, num_flips), n_vars)
+        n_default_levels = max(1, int(math.ceil(math.log(final_temp / initial_temp) / math.log(alpha))))
+        default_evals_per_ind = n_default_levels * iterations_per_temp
+        total_evals = 0
 
-            # Track best solution found
+        for pos, i in enumerate(indices):
+            if evaluation_budget is not None and total_evals >= evaluation_budget:
+                break
+            per_ind_budget: Optional[int] = None
+            if evaluation_budget is not None:
+                rem = evaluation_budget - total_evals
+                rem_inds = len(indices) - pos
+                per_ind_budget = max(1, rem // rem_inds)
+
+            current_x = new_pop[i, :].astype(int, copy=True)
+            current_fitness = float(fit_1d[i])
             best_x = current_x.copy()
             best_fitness = current_fitness
 
-            # Initialize temperature
-            temp = initial_temp
-
-            # Main SA loop
-            while temp > final_temp:
-                for _ in range(iterations_per_temp):
-                    # Generate neighbor by flipping random variables
-                    neighbor_x = current_x.copy()
-
-                    # Select random variables to flip
-                    flip_indices = np.random.choice(
-                        n_vars,
-                        size=min(num_flips, n_vars),
-                        replace=False
-                    )
-
-                    # Flip selected variables to random values
-                    for idx in flip_indices:
-                        if cardinality[idx] > 1:
-                            # Generate random value (potentially different from current)
-                            neighbor_x[idx] = np.random.randint(0, int(cardinality[idx]))
-
-                    # Evaluate neighbor
-                    neighbor_fitness = fitness_func(neighbor_x)
-
-                    # Compute fitness difference (for maximization)
-                    delta_fitness = neighbor_fitness - current_fitness
-
-                    # Acceptance criterion
-                    if delta_fitness > 0:
-                        # Accept improvement
-                        accept = True
+            # When a tight evaluation_budget is active, stretch geometric cooling across
+            # the available per-individual steps instead of stalling at high temperature.
+            if per_ind_budget is not None and per_ind_budget < default_evals_per_ind:
+                n_steps = per_ind_budget
+                step_alpha = (final_temp / initial_temp) ** (1.0 / max(1, n_steps - 1))
+                temp = initial_temp
+                for _ in range(n_steps):
+                    if k_flips == 1:
+                        idx = int(rng.integers(0, n_vars))
+                        c_v = int(card[idx])
+                        old_v = int(current_x[idx])
+                        if c_v == 2:
+                            current_x[idx] = 1 - old_v
+                        elif c_v > 2:
+                            current_x[idx] = (old_v + 1 + int(rng.integers(0, c_v - 1))) % c_v
+                        neighbor_fitness = _scalar_fitness(fitness_func(current_x))
+                        total_evals += 1
+                        delta_fitness = neighbor_fitness - current_fitness
+                        if delta_fitness > 0.0 or (
+                            delta_fitness > -700.0 * temp and rng.random() < math.exp(delta_fitness / temp)
+                        ):
+                            current_fitness = neighbor_fitness
+                            if current_fitness > best_fitness:
+                                best_x = current_x.copy()
+                                best_fitness = current_fitness
+                        else:
+                            current_x[idx] = old_v
                     else:
-                        # Accept worse solution with probability exp(ΔE/T)
-                        # For maximization: ΔE = new - old (negative for worse)
-                        # Probability = exp(ΔE/T) decreases as T decreases
-                        acceptance_prob = np.exp(delta_fitness / temp)
-                        accept = np.random.rand() < acceptance_prob
+                        flip_indices = rng.choice(n_vars, size=k_flips, replace=False)
+                        old_vals = current_x[flip_indices].copy()
+                        for idx in flip_indices:
+                            c_v = int(card[idx])
+                            if c_v == 2:
+                                current_x[idx] = 1 - current_x[idx]
+                            elif c_v > 2:
+                                current_x[idx] = (int(current_x[idx]) + 1 + int(rng.integers(0, c_v - 1))) % c_v
+                        neighbor_fitness = _scalar_fitness(fitness_func(current_x))
+                        total_evals += 1
+                        delta_fitness = neighbor_fitness - current_fitness
+                        if delta_fitness > 0.0 or (
+                            delta_fitness > -700.0 * temp and rng.random() < math.exp(delta_fitness / temp)
+                        ):
+                            current_fitness = neighbor_fitness
+                            if current_fitness > best_fitness:
+                                best_x = current_x.copy()
+                                best_fitness = current_fitness
+                        else:
+                            current_x[flip_indices] = old_vals
+                    temp *= step_alpha
+            else:
+                temp = initial_temp
+                ind_evals = 0
+                while temp > final_temp:
+                    for _ in range(iterations_per_temp):
+                        if per_ind_budget is not None and ind_evals >= per_ind_budget:
+                            break
+                        if k_flips == 1:
+                            idx = int(rng.integers(0, n_vars))
+                            c_v = int(card[idx])
+                            old_v = int(current_x[idx])
+                            if c_v == 2:
+                                current_x[idx] = 1 - old_v
+                            elif c_v > 2:
+                                current_x[idx] = (old_v + 1 + int(rng.integers(0, c_v - 1))) % c_v
+                            neighbor_fitness = _scalar_fitness(fitness_func(current_x))
+                            ind_evals += 1
+                            total_evals += 1
+                            delta_fitness = neighbor_fitness - current_fitness
+                            if delta_fitness > 0.0 or (
+                                delta_fitness > -700.0 * temp and rng.random() < math.exp(delta_fitness / temp)
+                            ):
+                                current_fitness = neighbor_fitness
+                                if current_fitness > best_fitness:
+                                    best_x = current_x.copy()
+                                    best_fitness = current_fitness
+                            else:
+                                current_x[idx] = old_v
+                        else:
+                            flip_indices = rng.choice(n_vars, size=k_flips, replace=False)
+                            old_vals = current_x[flip_indices].copy()
+                            for idx in flip_indices:
+                                c_v = int(card[idx])
+                                if c_v == 2:
+                                    current_x[idx] = 1 - current_x[idx]
+                                elif c_v > 2:
+                                    current_x[idx] = (int(current_x[idx]) + 1 + int(rng.integers(0, c_v - 1))) % c_v
+                            neighbor_fitness = _scalar_fitness(fitness_func(current_x))
+                            ind_evals += 1
+                            total_evals += 1
+                            delta_fitness = neighbor_fitness - current_fitness
+                            if delta_fitness > 0.0 or (
+                                delta_fitness > -700.0 * temp and rng.random() < math.exp(delta_fitness / temp)
+                            ):
+                                current_fitness = neighbor_fitness
+                                if current_fitness > best_fitness:
+                                    best_x = current_x.copy()
+                                    best_fitness = current_fitness
+                            else:
+                                current_x[flip_indices] = old_vals
+                    if per_ind_budget is not None and ind_evals >= per_ind_budget:
+                        break
+                    temp *= alpha
 
-                    if accept:
-                        current_x = neighbor_x.copy()
-                        current_fitness = neighbor_fitness
-
-                        # Update best if improved
-                        if current_fitness > best_fitness:
-                            best_x = current_x.copy()
-                            best_fitness = current_fitness
-
-                # Cool down
-                temp *= alpha
-
-            # Store best solution found
             new_pop[i, :] = best_x
-            new_fitness[i] = best_fitness
+            fit_1d[i] = best_fitness
 
-        return new_pop, new_fitness
+        return new_pop, fit_1d.reshape(fit_arr.shape)
 
 
 class DiscreteSimulatedAnnealingLinear(LocalOptMethod):
@@ -214,24 +257,9 @@ class DiscreteSimulatedAnnealingLinear(LocalOptMethod):
 
     An alternative SA implementation using linear cooling: T(t) = T0 - t * (T0 - Tf) / max_iter
     This provides a simpler, more predictable cooling schedule.
-
-    Attributes:
-        initial_temp: Initial temperature T0 (default: 1.0)
-        final_temp: Final temperature Tf (default: 0.01)
-        max_iterations: Total number of iterations (default: 1000)
-        num_flips: Number of variables to flip simultaneously (default: 1)
-
-    Examples:
-        >>> # Optimize with linear cooling
-        >>> sa = DiscreteSimulatedAnnealingLinear(
-        ...     initial_temp=5.0,
-        ...     max_iterations=2000
-        ... )
-        >>> cardinality = np.array([5, 5, 5])
-        >>> pop = np.random.randint(0, 5, size=(10, 3))
-        >>> fitness = np.array([fitness_func(ind) for ind in pop])
-        >>> opt_pop, opt_fitness = sa.optimize(pop, fitness, fitness_func, cardinality)
     """
+
+    accepts_rng = True
 
     def __init__(
         self,
@@ -239,25 +267,24 @@ class DiscreteSimulatedAnnealingLinear(LocalOptMethod):
         final_temp: float = 0.01,
         max_iterations: int = 1000,
         num_flips: int = 1,
+        subset_fraction: float = 1.0,
+        evaluation_budget: Optional[int] = None,
     ):
-        """
-        Initialize the Simulated Annealing method with linear cooling
-
-        Args:
-            initial_temp: Initial temperature T0
-            final_temp: Final temperature Tf
-            max_iterations: Total number of iterations
-            num_flips: Number of variables to flip simultaneously
-        """
         if initial_temp <= final_temp:
             raise ValueError(
                 f"initial_temp ({initial_temp}) must be > final_temp ({final_temp})"
             )
+        if not 0.0 < float(subset_fraction) <= 1.0:
+            raise ValueError(f"subset_fraction must be in (0, 1], got {subset_fraction}")
+        if evaluation_budget is not None and int(evaluation_budget) < 1:
+            raise ValueError(f"evaluation_budget must be >= 1, got {evaluation_budget}")
 
-        self.initial_temp = initial_temp
-        self.final_temp = final_temp
-        self.max_iterations = max_iterations
-        self.num_flips = num_flips
+        self.initial_temp = float(initial_temp)
+        self.final_temp = float(final_temp)
+        self.max_iterations = int(max_iterations)
+        self.num_flips = int(num_flips)
+        self.subset_fraction = float(subset_fraction)
+        self.evaluation_budget = None if evaluation_budget is None else int(evaluation_budget)
 
     def optimize(
         self,
@@ -265,81 +292,98 @@ class DiscreteSimulatedAnnealingLinear(LocalOptMethod):
         fitness: np.ndarray,
         fitness_func: Callable,
         cardinality: np.ndarray,
+        rng: Optional[np.random.Generator] = None,
         **params: Any,
     ) -> Tuple[np.ndarray, np.ndarray]:
-        """
-        Apply Simulated Annealing with linear cooling to discrete population
-
-        Args:
-            population: Population to optimize (n_individuals, n_vars)
-            fitness: Current fitness values (n_individuals,)
-            fitness_func: Fitness evaluation function
-            cardinality: Variable cardinalities (n_vars,)
-            **params: Additional parameters
-                initial_temp (float): Override default initial temperature
-                final_temp (float): Override default final temperature
-                max_iterations (int): Override default max iterations
-                num_flips (int): Override number of simultaneous flips
-
-        Returns:
-            Tuple of (optimized_population, optimized_fitness)
-        """
+        """Apply Simulated Annealing with linear cooling to a discrete population."""
         n_individuals, n_vars = population.shape
+        if n_individuals == 0 or n_vars == 0:
+            return population.copy(), np.asarray(fitness).copy()
 
-        # Get parameters
-        initial_temp = params.get('initial_temp', self.initial_temp)
-        final_temp = params.get('final_temp', self.final_temp)
-        max_iterations = params.get('max_iterations', self.max_iterations)
-        num_flips = params.get('num_flips', self.num_flips)
+        initial_temp = float(params.get('initial_temp', self.initial_temp))
+        final_temp = float(params.get('final_temp', self.final_temp))
+        max_iterations = int(params.get('max_iterations', self.max_iterations))
+        num_flips = int(params.get('num_flips', self.num_flips))
+        subset_fraction = float(params.get('subset_fraction', self.subset_fraction))
+        evaluation_budget = params.get('evaluation_budget', self.evaluation_budget)
+        if evaluation_budget is not None:
+            evaluation_budget = int(evaluation_budget)
 
-        # Ensure cardinality is 1D
-        if cardinality.ndim == 2:
-            cardinality = cardinality[1, :] - cardinality[0, :]
+        rng = rng if rng is not None else np.random.default_rng()
+
+        card = np.asarray(cardinality)
+        if card.ndim == 2:
+            card = card[1, :] - card[0, :]
+        card = card.astype(int, copy=False)
 
         new_pop = population.copy()
-        new_fitness = fitness.copy()
+        fit_arr = np.asarray(fitness, dtype=float)
+        fit_1d = fit_arr.reshape(n_individuals, -1)[:, 0].copy()
 
-        # Optimize each individual
-        for i in range(n_individuals):
-            current_x = new_pop[i, :].copy().astype(int)
-            current_fitness = new_fitness[i]
+        indices = _select_indices(fit_1d, subset_fraction)
+        k_flips = min(max(1, num_flips), n_vars)
+        total_evals = 0
 
+        for pos, i in enumerate(indices):
+            if evaluation_budget is not None and total_evals >= evaluation_budget:
+                break
+            n_iters = max_iterations
+            if evaluation_budget is not None:
+                rem = evaluation_budget - total_evals
+                n_iters = min(max_iterations, max(1, rem // (len(indices) - pos)))
+
+            current_x = new_pop[i, :].astype(int, copy=True)
+            current_fitness = float(fit_1d[i])
             best_x = current_x.copy()
             best_fitness = current_fitness
 
-            # Linear cooling: T(t) = T0 - t * (T0 - Tf) / max_iter
-            temp_step = (initial_temp - final_temp) / max_iterations
+            temp_step = (initial_temp - final_temp) / max(1, n_iters)
 
-            for iteration in range(max_iterations):
-                # Update temperature linearly
-                temp = initial_temp - iteration * temp_step
-
-                # Generate neighbor
-                neighbor_x = current_x.copy()
-                flip_indices = np.random.choice(
-                    n_vars,
-                    size=min(num_flips, n_vars),
-                    replace=False
-                )
-
-                for idx in flip_indices:
-                    if cardinality[idx] > 1:
-                        neighbor_x[idx] = np.random.randint(0, int(cardinality[idx]))
-
-                # Evaluate
-                neighbor_fitness = fitness_func(neighbor_x)
-                delta_fitness = neighbor_fitness - current_fitness
-
-                # Accept or reject
-                if delta_fitness > 0 or np.random.rand() < np.exp(delta_fitness / max(temp, 1e-10)):
-                    current_x = neighbor_x.copy()
-                    current_fitness = neighbor_fitness
-
-                    if current_fitness > best_fitness:
-                        best_x = current_x.copy()
-                        best_fitness = current_fitness
+            for iteration in range(n_iters):
+                temp = max(initial_temp - iteration * temp_step, 1e-10)
+                if k_flips == 1:
+                    idx = int(rng.integers(0, n_vars))
+                    c_v = int(card[idx])
+                    old_v = int(current_x[idx])
+                    if c_v == 2:
+                        current_x[idx] = 1 - old_v
+                    elif c_v > 2:
+                        current_x[idx] = (old_v + 1 + int(rng.integers(0, c_v - 1))) % c_v
+                    neighbor_fitness = _scalar_fitness(fitness_func(current_x))
+                    total_evals += 1
+                    delta_fitness = neighbor_fitness - current_fitness
+                    if delta_fitness > 0.0 or (
+                        delta_fitness > -700.0 * temp and rng.random() < math.exp(delta_fitness / temp)
+                    ):
+                        current_fitness = neighbor_fitness
+                        if current_fitness > best_fitness:
+                            best_x = current_x.copy()
+                            best_fitness = current_fitness
+                    else:
+                        current_x[idx] = old_v
+                else:
+                    flip_indices = rng.choice(n_vars, size=k_flips, replace=False)
+                    old_vals = current_x[flip_indices].copy()
+                    for idx in flip_indices:
+                        c_v = int(card[idx])
+                        if c_v == 2:
+                            current_x[idx] = 1 - current_x[idx]
+                        elif c_v > 2:
+                            current_x[idx] = (int(current_x[idx]) + 1 + int(rng.integers(0, c_v - 1))) % c_v
+                    neighbor_fitness = _scalar_fitness(fitness_func(current_x))
+                    total_evals += 1
+                    delta_fitness = neighbor_fitness - current_fitness
+                    if delta_fitness > 0.0 or (
+                        delta_fitness > -700.0 * temp and rng.random() < math.exp(delta_fitness / temp)
+                    ):
+                        current_fitness = neighbor_fitness
+                        if current_fitness > best_fitness:
+                            best_x = current_x.copy()
+                            best_fitness = current_fitness
+                    else:
+                        current_x[flip_indices] = old_vals
 
             new_pop[i, :] = best_x
-            new_fitness[i] = best_fitness
+            fit_1d[i] = best_fitness
 
-        return new_pop, new_fitness
+        return new_pop, fit_1d.reshape(fit_arr.shape)

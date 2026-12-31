@@ -202,6 +202,7 @@ _PARAMS: Dict[str, Tuple[ParamSpec, ...]] = {
     "RTR": (_I("rtr_window", 2, 200, 20, "restricted-tournament window size", log=True),),
     "DHC": _LS_PARAMS, "FirstImpHC": _LS_PARAMS, "StochHC": _LS_PARAMS, "SA": _LS_PARAMS,
     "VNS": _LS_PARAMS, "RVNS": _LS_PARAMS, "Substructural": _LS_PARAMS,
+    "DiscreteSA": _LS_PARAMS,
     "DiscreteGreedy": (_I("ls_trials", 5, 500, 50, "greedy trials per individual", log=True),),
     "RandomReset": (_F("mutation_prob", 0.001, 0.5, 0.05, "per-variable mutation probability",
                        log=True),),
@@ -347,7 +348,7 @@ def _local_opts():
         "Substructural": (lambda c: SubstructuralLocalSearch(**B(c)), "SubstructuralLocalSearch"),
         "DiscreteGreedy": (lambda c: DiscreteGreedySearch(trials=c["theta"]["ls_trials"]),
                            "DiscreteGreedySearch"),
-        "DiscreteSA": (lambda c: DiscreteSimulatedAnnealing(), "DiscreteSimulatedAnnealing"),
+        "DiscreteSA": (lambda c: DiscreteSimulatedAnnealing(**B(c)), "DiscreteSimulatedAnnealing"),
     }
 
 

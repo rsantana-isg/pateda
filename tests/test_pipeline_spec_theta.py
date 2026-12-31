@@ -142,3 +142,21 @@ def test_from_dict_and_as_spec_validation_and_int_sampling_uniformity():
     draws = [p.sample(rng) for _ in range(3000)]
     counts = {v: draws.count(v) for v in (1, 2, 3)}
     assert all(850 < c < 1150 for c in counts.values())
+
+
+def test_discrete_sa_is_budgeted_fast_and_deterministic():
+    import time
+    sp = parse_derivation(
+        ["RandomInit", "Truncation", "LearnUMDA", "SampleFDA", "Generational",
+         "DiscreteSA", "MaxGenerations"],
+        {"ls_fraction": 0.2, "ls_budget": 200},
+    )
+    comps = build_components(sp, 40, 3)
+    assert comps.local_opt.subset_fraction == pytest.approx(0.2)
+    assert comps.local_opt.evaluation_budget == 200
+    t0 = time.perf_counter()
+    b1, _, _ = _run(sp, seed=7, pop=40, gens=3)
+    dt = time.perf_counter() - t0
+    b2, _, _ = _run(sp, seed=7, pop=40, gens=3)
+    assert dt < 2.0                                            # was ~40s before budgeting/optimisation
+    assert b1 == b2                                            # accepts_rng -> deterministic
