@@ -53,3 +53,15 @@ Thumbs.db
 # Generated figures (can be regenerated from scripts)
 figures/
 
+
+# LaTeX build intermediates (keep .tex, .bib and the final .pdf)
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.dvi
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.synctex.gz
