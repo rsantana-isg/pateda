@@ -18,7 +18,7 @@ All notable changes to `pateda` are documented here. The format follows
   releases.
 * Every warning message names the replacement.
 
-## [Unreleased] - Change requests G2/G3, M1-M3 (grammar + meta-search)
+## [0.6.0] - 2026-12-31 - Change requests G1-G4, M1-M7, R1-R6 (grammar + meta-search + RL)
 
 Implements the P1 items G2, G3, M1, M2 and M3 of `PATEDA_CHANGE_REQUESTS.md`. Every
 default reproduces the previous behaviour: an empty θ, `objectives="legacy"` and no budget give
@@ -94,7 +94,7 @@ the same pipelines, the same `quality` / `runtime` and the same random derivatio
 - `LearnTreeModelM`, `LearnMixtureTrees`, `LearnPBIL`, and `LearnMNFDA` now honour the run/env `rng`
   (`accepts_rng = True`), making `pateda.rl.factored_selftest` gate 7c deterministic across all models.
 
-## [Unreleased] - Phase 2 (v0.6.0) audit round
+## [0.6.0] - Phase 2 (v0.6.0) audit round
 
 ### Fixed (found by the Phase 2 audit)
 - **Models and learners**: `numpy` Clayton / Frank copulas rewritten for numerical stability (log-space Clayton,
@@ -138,7 +138,7 @@ the same pipelines, the same `quality` / `runtime` and the same random derivatio
   TestGaussianEDAIntegration::test_comparison_univariate_vs_full` (seeded, but failed once in a parallel run and passes
   alone) and `test_autoconfig.py::test_pipeline_configurator_end_to_end` (unseeded meta-search can sample NOTEARS).
 
-## [Unreleased] - Phase 2 (v0.6.0) round 2: benchmark problems, RL / autoconfig, restarts, constraints, knowledge extraction
+## [0.6.0] - Phase 2 (v0.6.0) round 2: benchmark problems, RL / autoconfig, restarts, constraints, knowledge extraction
 
 ### Added
 - **Continuous toy functions**: `sum_of_powers`, `dixon_price` (+ `dixon_price_optimum`) and
@@ -238,7 +238,7 @@ the same pipelines, the same `quality` / `runtime` and the same random derivatio
   spacecraft problems (§6.3.3, pending licence verification); supremacy-oriented components (§4.2, scheduled by
   `ROADMAP_FOR_Supremacy.md`).
 
-## [Unreleased] - Phase 2 (v0.6.0) round 1: lightweight models and learners
+## [0.6.0] - Phase 2 (v0.6.0) round 1: lightweight models and learners
 
 ### Added
 - **`StudentTEDA`** (`learning/student_t.py`, `sampling/student_t.py`): heavy-tailed multivariate
@@ -295,7 +295,7 @@ the same pipelines, the same `quality` / `runtime` and the same random derivatio
   MN-FDA; both overlapping and disjoint AP stay at the deceptive attractor 40/50 at pop 4000, the
   overlapping learner covering about twice as many true intra-block pairs).
 
-## [Unreleased] - Phase 1b, fused local search and sampler ports
+## [0.6.0] - Phase 1b, fused local search and sampler ports
 
 ### Added
 - **Fused local search** (`c_local_search.c_fused_descent`, used through
@@ -334,7 +334,7 @@ the same pipelines, the same `quality` / `runtime` and the same random derivatio
   learn+sample cycle (n = 100-1802), below the roadmap's 10% rule; `SampleBNWithMPC` glue was
   ~0.1% of a generation (previous round).
 
-## [Unreleased] - Phase 1b, POM extensions
+## [0.6.0] - Phase 1b, POM extensions
 
 All new sketches are registered POM algorithms (`pom-ALG.<name>`); no existing sketch changed
 behaviour (Q5's edge selection was refactored into an overridable `_select_edges`).
@@ -389,7 +389,7 @@ behaviour (Q5's edge selection was refactored into an overridable `_select_edges
 - M11 vs M3 (4 seeds, 40-60n): success equal on trap3, trap5, NK3 and Ising; Ising gap 0.957 vs
   0.924. **No measurable gain in success**; the MK family stays below Q5 on traps.
 
-## [Unreleased] - Phase 1b, Adaptive Beta v2
+## [0.6.0] - Phase 1b, Adaptive Beta v2
 
 ### Added
 - `selection/adaptive_beta.py`: `ess_sample_budget(n, k, c) = c * 2**k * n / k` and
@@ -432,7 +432,7 @@ behaviour (Q5's edge selection was refactored into an overridable `_select_edges
   S5 window (H3), and the "local" RTR controller still measures a success rate against a
   fitness threshold, not an RTR acceptance (H2, documented in the class docstring).
 
-## [Unreleased] - Phase 1b, Round B1 (P3EDA acceleration targets)
+## [0.6.0] - Phase 1b, Round B1 (P3EDA acceleration targets)
 
 ### Changed
 - **Partial / clique samplers are batched** (`sampling/_partial_vec.py`): `SampleDifferentCliquePartial`
