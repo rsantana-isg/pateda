@@ -87,40 +87,26 @@ class SampleMixtureTrees(SamplingMethod):
 
         # Initialize population
         new_pop = np.zeros((n_samples, n_vars), dtype=int)
+        if n_samples == 0:
+            return new_pop
 
-        # Sample each individual
-        for i in range(n_samples):
-            # Select component according to mixture weights
-            component_idx = rng.choice(n_components, p=weights)
-
-            # Create temporary FactorizedModel for this component
-            from pateda.core.models import FactorizedModel
-
-            # Get component structure and parameters
-            # Note: component_parameters[component_idx] contains the tables from BMDA
-            # We need to reconstruct the cliques structure
-
-            # For now, use a simplified approach: convert tree to factorized format
-            # The component was originally learned as a FactorizedModel (BMDA)
-            # We can reconstruct it or use the tree directly
-
-            # Sample from the component
-            # Since trees can be sampled using FDA (they're a special factorization)
-            # we convert back to FactorizedModel format
-
+        # Draw component assignments for all individuals at once, then batch-sample
+        # each active component in a single FDA call (rather than n_samples single-row calls).
+        component_ids = rng.choice(n_components, size=n_samples, p=weights)
+        for comp_idx in range(n_components):
+            rows = np.flatnonzero(component_ids == comp_idx)
+            if rows.size == 0:
+                continue
             component_model = self._tree_to_factorized(
-                component_structures[component_idx],
-                component_parameters[component_idx],
+                component_structures[comp_idx],
+                component_parameters[comp_idx],
                 n_vars,
-                cardinality
+                cardinality,
             )
-
-            # Sample one individual from this component
-            individual = self._fda_sampler.sample(
-                n_vars, component_model, cardinality, rng, n_samples=1
+            batch = self._fda_sampler.sample(
+                n_vars, component_model, cardinality, rng=rng, n_samples=int(rows.size)
             )
-
-            new_pop[i, :] = individual[0, :]
+            new_pop[rows] = batch
 
         return new_pop
 

@@ -266,12 +266,29 @@ class LearnMixtureTrees(LearningMethod):
         """
         return np.ones(n_components) / n_components
 
+    def _compute_likelihood_matrix(
+        self,
+        components: List[TreeModel],
+        population: np.ndarray,
+        cardinality: np.ndarray,
+    ) -> np.ndarray:
+        """Compute the ``(n_samples, n_components)`` exact likelihood matrix once."""
+        pop_int = np.ascontiguousarray(population, dtype=np.int64)
+        card_int = np.ascontiguousarray(cardinality, dtype=np.int64)
+        n_samples = pop_int.shape[0]
+        n_components = len(components)
+        lik_matrix = np.empty((n_samples, n_components), dtype=np.float64)
+        for j in range(n_components):
+            lik_matrix[:, j] = self.exact_likelihood(components[j], pop_int, card_int)
+        return lik_matrix
+
     def _learn_mixture_weights_em(
         self,
         components: List[TreeModel],
         population: np.ndarray,
         n_vars: int,
         cardinality: np.ndarray,
+        likelihood_matrix: Optional[np.ndarray] = None,
     ) -> np.ndarray:
         """
         Learn mixture weights using EM algorithm
@@ -281,6 +298,8 @@ class LearnMixtureTrees(LearningMethod):
             population: Population data
             n_vars: Number of variables
             cardinality: Variable cardinalities
+            likelihood_matrix: Optional precomputed ``(n_samples, n_components)``
+                component likelihood matrix (computed once if omitted).
 
         Returns:
             Learned mixture weights
@@ -289,27 +308,22 @@ class LearnMixtureTrees(LearningMethod):
         n_samples = len(population)
 
         # Initialize weights uniformly
-        weights = np.ones(n_components) / n_components
+        weights = np.ones(n_components, dtype=np.float64) / n_components
 
-        # EM iterations
-        for iteration in range(self.em_iterations):
-            # E-step: Calculate responsibilities
-            responsibilities = np.zeros((n_samples, n_components))
+        if n_samples == 0 or n_components == 0:
+            return weights
 
-            for j in range(n_components):
-                # Calculate likelihood of each sample under component j
-                # (Simplified: use approximation based on marginal likelihoods)
-                component_likelihood = self._approximate_likelihood(
-                    components[j], population, cardinality
-                )
-                responsibilities[:, j] = weights[j] * component_likelihood
+        # Component likelihoods do not depend on the mixture weights: compute once.
+        if likelihood_matrix is None:
+            likelihood_matrix = self._compute_likelihood_matrix(
+                components, population, cardinality
+            )
 
-            # Normalize responsibilities
-            resp_sum = responsibilities.sum(axis=1, keepdims=True)
-            resp_sum = np.maximum(resp_sum, 1e-10)  # Avoid division by zero
+        # Vectorised EM iterations
+        for _ in range(self.em_iterations):
+            responsibilities = likelihood_matrix * weights[None, :]
+            resp_sum = np.maximum(responsibilities.sum(axis=1, keepdims=True), 1e-10)
             responsibilities /= resp_sum
-
-            # M-step: Update weights
             weights = responsibilities.sum(axis=0) / n_samples
 
         return weights
@@ -368,89 +382,97 @@ class LearnMixtureTrees(LearningMethod):
         cardinality: np.ndarray,
     ) -> np.ndarray:
         """
-        Compute exact likelihood using FDA clique structure
+        Compute exact likelihood using FDA clique structure.
 
-        Args:
-            cliques: FDA clique structure
-            parameters: List of probability tables
-            population: Population data
-            cardinality: Variable cardinalities
-
-        Returns:
-            Array of likelihoods
+        Uses the compiled Cython kernel ``c_fda_log_likelihood`` when available
+        (respecting ``PATEDA_DISABLE_C_EXT=1``) and falls back to a fully
+        vectorised NumPy implementation otherwise.
         """
-        from pateda.learning.utils.conversions import find_acc_card, num_convert_card
+        pop_int = np.ascontiguousarray(population, dtype=np.int64)
+        card_int = np.ascontiguousarray(cardinality, dtype=np.int64)
+        cliques_f = np.ascontiguousarray(cliques, dtype=np.float64)
 
-        n_samples = len(population)
-        log_likelihoods = np.zeros(n_samples)
+        from pateda._accelerated import has_c_fda_sampling
+        if has_c_fda_sampling():
+            from pateda._accelerated import c_fda_sampling
+            c_fn = getattr(c_fda_sampling, "c_fda_log_likelihood", None)
+            if c_fn is not None:
+                return np.exp(c_fn(pop_int, cliques_f, list(parameters), card_int, 1e-10))
+
+        return self._exact_likelihood_fda_numpy(cliques_f, parameters, pop_int, card_int)
+
+    @staticmethod
+    def _exact_likelihood_fda_numpy(
+        cliques: np.ndarray,
+        parameters: List[np.ndarray],
+        pop_int: np.ndarray,
+        card_int: np.ndarray,
+    ) -> np.ndarray:
+        """Pure-NumPy vectorised exact FDA clique likelihood."""
+        n_samples = pop_int.shape[0]
+        log_likelihoods = np.zeros(n_samples, dtype=np.float64)
 
         for c in range(len(parameters)):
             n_overlap = int(cliques[c, 0])
             n_new = int(cliques[c, 1])
-            table = parameters[c]
+            if n_new <= 0:
+                continue
 
-            # Get variable indices
-            if n_overlap > 0:
-                overlap_vars = cliques[c, 2:2 + n_overlap].astype(int)
+            table = np.asarray(parameters[c], dtype=np.float64)
+            new_vars = cliques[c, 2 + n_overlap:2 + n_overlap + n_new].astype(np.intp)
+            if n_new == 1:
+                new_idx = pop_int[:, new_vars[0]]
             else:
-                overlap_vars = np.array([], dtype=int)
+                new_acc = np.ones(n_new, dtype=np.int64)
+                new_acc[1:] = np.cumprod(card_int[new_vars[:-1]])
+                new_idx = pop_int[:, new_vars] @ new_acc
 
-            new_vars = cliques[c, 2 + n_overlap:2 + n_overlap + n_new].astype(int)
-
-            # Calculate accumulated cardinalities
-            if n_new > 0:
-                new_card = cardinality[new_vars]
-                new_acc_card = find_acc_card(n_new, new_card)
-
-            for s in range(n_samples):
-                sample = population[s]
-
-                if n_overlap == 0:
-                    # Root clique: marginal probability
-                    if n_new > 0:
-                        new_vals = sample[new_vars]
-                        new_idx = num_convert_card(new_vals, n_new, new_acc_card)
-
-                        if len(table.shape) == 1:
-                            if new_idx < len(table):
-                                prob = table[new_idx]
-                            else:
-                                prob = 1e-10
-                        else:
-                            prob = np.mean(table)
+            if n_overlap == 0:
+                if table.ndim == 1:
+                    t_len = table.shape[0]
+                    if t_len > 0:
+                        valid = (new_idx >= 0) & (new_idx < t_len)
+                        probs = np.where(valid, table[np.clip(new_idx, 0, t_len - 1)], 1e-10)
                     else:
-                        prob = 1.0
+                        probs = np.full(n_samples, 1e-10, dtype=np.float64)
                 else:
-                    # Conditional probability P(new | overlap)
-                    overlap_card = cardinality[overlap_vars]
-                    overlap_acc_card = find_acc_card(n_overlap, overlap_card)
+                    probs = np.full(n_samples, float(np.mean(table)), dtype=np.float64)
+            else:
+                overlap_vars = cliques[c, 2:2 + n_overlap].astype(np.intp)
+                if n_overlap == 1:
+                    overlap_idx = pop_int[:, overlap_vars[0]]
+                else:
+                    ov_acc = np.ones(n_overlap, dtype=np.int64)
+                    ov_acc[1:] = np.cumprod(card_int[overlap_vars[:-1]])
+                    overlap_idx = pop_int[:, overlap_vars] @ ov_acc
 
-                    overlap_vals = sample[overlap_vars]
-                    overlap_idx = num_convert_card(overlap_vals, n_overlap, overlap_acc_card)
-
-                    if n_new > 0:
-                        new_vals = sample[new_vars]
-                        new_idx = num_convert_card(new_vals, n_new, new_acc_card)
-
-                        if len(table.shape) == 2:
-                            if overlap_idx < table.shape[0] and new_idx < table.shape[1]:
-                                prob = table[overlap_idx, new_idx]
-                            else:
-                                prob = 1e-10
-                        elif len(table.shape) == 1:
-                            # Flattened table
-                            n_new_configs = int(np.prod(new_card))
-                            idx = overlap_idx * n_new_configs + new_idx
-                            if idx < len(table):
-                                prob = table[idx]
-                            else:
-                                prob = 1e-10
-                        else:
-                            prob = 1e-10
+                if table.ndim == 2:
+                    r, cols = table.shape
+                    if r > 0 and cols > 0:
+                        valid = (
+                            (overlap_idx >= 0) & (overlap_idx < r)
+                            & (new_idx >= 0) & (new_idx < cols)
+                        )
+                        probs = np.where(
+                            valid,
+                            table[np.clip(overlap_idx, 0, r - 1), np.clip(new_idx, 0, cols - 1)],
+                            1e-10,
+                        )
                     else:
-                        prob = 1.0
+                        probs = np.full(n_samples, 1e-10, dtype=np.float64)
+                elif table.ndim == 1:
+                    n_new_configs = int(np.prod(card_int[new_vars]))
+                    idx = overlap_idx * n_new_configs + new_idx
+                    t_len = table.shape[0]
+                    if t_len > 0:
+                        valid = (idx >= 0) & (idx < t_len)
+                        probs = np.where(valid, table[np.clip(idx, 0, t_len - 1)], 1e-10)
+                    else:
+                        probs = np.full(n_samples, 1e-10, dtype=np.float64)
+                else:
+                    probs = np.full(n_samples, 1e-10, dtype=np.float64)
 
-                log_likelihoods[s] += np.log(max(prob, 1e-10))
+            log_likelihoods += np.log(np.maximum(probs, 1e-10))
 
         return np.exp(log_likelihoods)
 
@@ -462,51 +484,25 @@ class LearnMixtureTrees(LearningMethod):
         cardinality: np.ndarray,
     ) -> np.ndarray:
         """
-        Compute exact likelihood using tree edge structure
-
-        This is a fallback for when structure is in [n_parents, parent, child] format.
-        Uses a simpler computation based on available parameters.
-
-        Args:
-            structure: Tree structure (n_parents, parent, child per row)
-            parameters: List of probability tables
-            population: Population data
-            cardinality: Variable cardinalities
-
-        Returns:
-            Array of likelihoods
+        Compute exact likelihood using tree edge structure (vectorised fallback).
         """
-        n_samples = len(population)
-        n_params = len(parameters)
-        log_likelihoods = np.zeros(n_samples)
+        pop_int = np.asarray(population, dtype=np.int64)
+        n_samples, n_vars = pop_int.shape
+        log_likelihoods = np.zeros(n_samples, dtype=np.float64)
 
-        # Map each parameter to variables it covers
-        # We'll iterate through parameters directly
-        for p_idx in range(n_params):
-            table = parameters[p_idx]
-
-            for s in range(n_samples):
-                sample = population[s]
-
-                if len(table.shape) == 1:
-                    # Marginal probability - need to figure out which variable
-                    # Use heuristic: assume parameters are ordered by variable
-                    var_idx = min(p_idx, len(sample) - 1)
-                    var_val = int(sample[var_idx])
-
-                    if var_val < len(table):
-                        prob = table[var_val]
-                    else:
-                        prob = 1.0 / len(table)  # Uniform fallback
-
-                elif len(table.shape) == 2:
-                    # Conditional probability
-                    # Use heuristic based on table shape
-                    prob = np.mean(table)  # Simplified fallback
-                else:
-                    prob = 1e-10
-
-                log_likelihoods[s] += np.log(max(prob, 1e-10))
+        for p_idx, raw_table in enumerate(parameters):
+            table = np.asarray(raw_table, dtype=np.float64)
+            if table.ndim == 1:
+                var_idx = min(p_idx, n_vars - 1)
+                vals = pop_int[:, var_idx]
+                t_len = table.shape[0]
+                valid = (vals >= 0) & (vals < t_len)
+                probs = np.where(valid, table[np.clip(vals, 0, max(t_len - 1, 0))], 1.0 / max(t_len, 1))
+                log_likelihoods += np.log(np.maximum(probs, 1e-10))
+            elif table.ndim == 2:
+                log_likelihoods += np.log(max(float(np.mean(table)), 1e-10))
+            else:
+                log_likelihoods += np.log(1e-10)
 
         return np.exp(log_likelihoods)
 
@@ -538,6 +534,7 @@ class LearnMixtureTrees(LearningMethod):
         components: List[TreeModel],
         population: np.ndarray,
         cardinality: np.ndarray,
+        likelihood_matrix: Optional[np.ndarray] = None,
     ) -> Tuple[np.ndarray, float]:
         """
         Compute priors for mutation-like effect (Section 4 of RepMutMTFDA.pdf)
@@ -586,7 +583,8 @@ class LearnMixtureTrees(LearningMethod):
 
         # Compute P_bar(D): average probability of data points under mixture
         p_bar_d = self._compute_data_probability(
-            components, weights, population, cardinality
+            components, weights, population, cardinality,
+            likelihood_matrix=likelihood_matrix,
         )
 
         # P_bar(D^c) = 1 - P_bar(D)
@@ -614,38 +612,20 @@ class LearnMixtureTrees(LearningMethod):
         weights: np.ndarray,
         population: np.ndarray,
         cardinality: np.ndarray,
+        likelihood_matrix: Optional[np.ndarray] = None,
     ) -> float:
         """
         Compute average probability of data under the mixture model
 
         P_bar(D) = (1/N) * sum_i Q(x_i)
         where Q(x) = sum_k lambda_k * T^k(x)
-
-        Args:
-            components: List of tree components
-            weights: Mixture weights
-            population: Population data
-            cardinality: Variable cardinalities
-
-        Returns:
-            Average probability of data points
         """
-        n_samples = len(population)
-        n_components = len(components)
-
-        # Compute mixture probability for each sample
-        mixture_probs = np.zeros(n_samples)
-
-        for k in range(n_components):
-            component_likelihood = self.exact_likelihood(
-                components[k], population, cardinality
+        if likelihood_matrix is None:
+            likelihood_matrix = self._compute_likelihood_matrix(
+                components, population, cardinality
             )
-            mixture_probs += weights[k] * component_likelihood
-
-        # Average probability
-        p_bar_d = np.mean(mixture_probs)
-
-        return p_bar_d
+        mixture_probs = likelihood_matrix @ np.asarray(weights, dtype=np.float64)
+        return float(np.mean(mixture_probs))
 
     def _should_stop_adaptive(
         self,
@@ -682,39 +662,23 @@ class LearnMixtureTrees(LearningMethod):
         fitness: np.ndarray,
         n_vars: int,
         cardinality: np.ndarray,
+        likelihood_matrix: Optional[np.ndarray] = None,
     ) -> np.ndarray:
         """
         Learn mixture weights using fitness-proportional weighting
 
         Each component is weighted by the average fitness of samples
         that have high likelihood under that component.
-
-        Args:
-            components: List of tree components
-            population: Population data
-            fitness: Fitness values for each sample
-            n_vars: Number of variables
-            cardinality: Variable cardinalities
-
-        Returns:
-            Fitness-weighted mixture weights
         """
         n_components = len(components)
-        n_samples = len(population)
+        if likelihood_matrix is None:
+            likelihood_matrix = self._compute_likelihood_matrix(
+                components, population, cardinality
+            )
 
         # Compute responsibilities (soft assignment to components)
-        responsibilities = np.zeros((n_samples, n_components))
-        uniform_weights = np.ones(n_components) / n_components
-
-        for j in range(n_components):
-            component_likelihood = self.exact_likelihood(
-                components[j], population, cardinality
-            )
-            responsibilities[:, j] = uniform_weights[j] * component_likelihood
-
-        # Normalize responsibilities
-        resp_sum = responsibilities.sum(axis=1, keepdims=True)
-        resp_sum = np.maximum(resp_sum, 1e-10)
+        responsibilities = likelihood_matrix * (1.0 / n_components)
+        resp_sum = np.maximum(responsibilities.sum(axis=1, keepdims=True), 1e-10)
         responsibilities /= resp_sum
 
         # Compute fitness-weighted weights for each component
@@ -799,16 +763,31 @@ class LearnMixtureTrees(LearningMethod):
             component_structures.append(tree_component.structure)
             component_parameters.append(tree_component.parameters)
 
+        # Precompute the (n_samples, n_components) likelihood matrix once if any
+        # downstream step needs it (EM, fitness-proportional weights, adaptive check,
+        # or adaptive priors).
+        need_lik = (
+            self.weight_learning in ("em", "fitness_proportional")
+            or self.use_adaptive
+        )
+        lik_matrix = (
+            self._compute_likelihood_matrix(components, population, cardinality)
+            if need_lik
+            else None
+        )
+
         # Learn mixture weights
         if self.weight_learning == "uniform":
             weights = self._learn_mixture_weights_uniform(n_components)
         elif self.weight_learning == "em":
             weights = self._learn_mixture_weights_em(
-                components, population, n_vars, cardinality
+                components, population, n_vars, cardinality,
+                likelihood_matrix=lik_matrix,
             )
         elif self.weight_learning == "fitness_proportional":
             weights = self._learn_mixture_weights_fitness(
-                components, population, fitness, n_vars, cardinality
+                components, population, fitness, n_vars, cardinality,
+                likelihood_matrix=lik_matrix,
             )
         else:
             weights = self._learn_mixture_weights_uniform(n_components)
@@ -818,7 +797,8 @@ class LearnMixtureTrees(LearningMethod):
         p_bar_d = None
         if self.use_adaptive:
             p_bar_d = self._compute_data_probability(
-                components, weights, population, cardinality
+                components, weights, population, cardinality,
+                likelihood_matrix=lik_matrix,
             )
             adaptive_stopped = p_bar_d >= self.adaptive_mu
 
@@ -828,7 +808,8 @@ class LearnMixtureTrees(LearningMethod):
         if self.use_priors:
             component_priors, total_prior = self._compute_priors(
                 n_components, n_vars, len(population), weights,
-                components, population, cardinality
+                components, population, cardinality,
+                likelihood_matrix=lik_matrix,
             )
 
         # Create mixture model

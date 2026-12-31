@@ -5,6 +5,7 @@ Implements O(N) radix population bucketing and fast Stochastic Universal Samplin
 """
 from libc.stdlib cimport malloc, calloc, free
 from libc.stdint cimport int64_t, uint64_t
+from libc.math cimport log
 cimport numpy as cnp
 import numpy as np
 
@@ -303,3 +304,199 @@ def c_fda_sample(
     free(matching_samples)
 
     return new_pop
+
+
+def c_fda_log_likelihood(
+    cnp.ndarray[int64_t, ndim=2] population,
+    cnp.ndarray[cnp.float64_t, ndim=2] cliques,
+    list tables,
+    cnp.ndarray[int64_t, ndim=1] cardinality,
+    double min_prob = 1e-10,
+):
+    """
+    Compute exact per-sample log-likelihoods under an FDA clique factorization.
+
+    Matches :meth:`LearnMixtureTrees._exact_likelihood_fda` exactly (including
+    ``min_prob`` clamping and 1D/2D table indexing), while avoiding per-sample
+    Python loops and cardinality-conversion calls.
+
+    Parameters
+    ----------
+    population : int64 ndarray, shape (n_samples, n_vars), C-contiguous
+    cliques : float64 ndarray, shape (n_cliques, width), C-contiguous
+    tables : list of probability arrays (one per clique)
+    cardinality : int64 ndarray, shape (n_vars,), C-contiguous
+    min_prob : float
+        Floor applied to every factor probability before taking ``log``.
+
+    Returns
+    -------
+    log_likelihoods : float64 ndarray, shape (n_samples,)
+    """
+    cdef Py_ssize_t n_samples = population.shape[0]
+    cdef Py_ssize_t n_vars = population.shape[1]
+    cdef Py_ssize_t n_cliques = len(tables)
+    cdef cnp.ndarray[cnp.float64_t, ndim=1] log_lik = np.zeros(n_samples, dtype=np.float64)
+    if n_samples == 0 or n_cliques == 0:
+        return log_lik
+
+    cdef const int64_t[:, :] pop_view = population
+    cdef const double[:, :] cliques_view = cliques
+    cdef const int64_t[:] card_view = cardinality
+    cdef double[:] ll_view = log_lik
+    cdef double log_min_prob = log(min_prob)
+
+    cdef Py_ssize_t c, s, v, t_rows, t_cols, t_len
+    cdef int n_overlap, n_new
+    cdef int64_t ov_var, nw_var, ov_idx, nw_idx, n_new_configs, flat_idx
+    cdef double prob, mean_val
+    cdef cnp.ndarray t_arr
+    cdef const double* t_ptr
+
+    cdef int64_t* ov_vars = NULL
+    cdef int64_t* ov_acc = NULL
+    cdef int64_t* nw_vars = NULL
+    cdef int64_t* nw_acc = NULL
+
+    for c in range(n_cliques):
+        n_overlap = <int>cliques_view[c, 0]
+        n_new = <int>cliques_view[c, 1]
+        if n_new <= 0:
+            continue
+
+        t_arr = np.ascontiguousarray(tables[c], dtype=np.float64)
+        t_ptr = <const double*>cnp.PyArray_DATA(t_arr)
+
+        # Fast path for tree / chain cliques (n_overlap <= 1, n_new == 1)
+        if n_overlap == 0 and n_new == 1:
+            nw_var = <int64_t>cliques_view[c, 2]
+            if t_arr.ndim == 1:
+                t_len = t_arr.shape[0]
+                with nogil:
+                    for s in range(n_samples):
+                        nw_idx = pop_view[s, nw_var]
+                        if 0 <= nw_idx < t_len:
+                            prob = t_ptr[nw_idx]
+                            ll_view[s] += log(prob) if prob > min_prob else log_min_prob
+                        else:
+                            ll_view[s] += log_min_prob
+            else:
+                mean_val = float(np.mean(t_arr))
+                prob = log(mean_val) if mean_val > min_prob else log_min_prob
+                with nogil:
+                    for s in range(n_samples):
+                        ll_view[s] += prob
+            continue
+
+        if n_overlap == 1 and n_new == 1:
+            ov_var = <int64_t>cliques_view[c, 2]
+            nw_var = <int64_t>cliques_view[c, 3]
+            if t_arr.ndim == 2:
+                t_rows = t_arr.shape[0]
+                t_cols = t_arr.shape[1]
+                with nogil:
+                    for s in range(n_samples):
+                        ov_idx = pop_view[s, ov_var]
+                        nw_idx = pop_view[s, nw_var]
+                        if 0 <= ov_idx < t_rows and 0 <= nw_idx < t_cols:
+                            prob = t_ptr[ov_idx * t_cols + nw_idx]
+                            ll_view[s] += log(prob) if prob > min_prob else log_min_prob
+                        else:
+                            ll_view[s] += log_min_prob
+            elif t_arr.ndim == 1:
+                t_len = t_arr.shape[0]
+                n_new_configs = card_view[nw_var]
+                with nogil:
+                    for s in range(n_samples):
+                        ov_idx = pop_view[s, ov_var]
+                        nw_idx = pop_view[s, nw_var]
+                        flat_idx = ov_idx * n_new_configs + nw_idx
+                        if 0 <= flat_idx < t_len:
+                            prob = t_ptr[flat_idx]
+                            ll_view[s] += log(prob) if prob > min_prob else log_min_prob
+                        else:
+                            ll_view[s] += log_min_prob
+            else:
+                with nogil:
+                    for s in range(n_samples):
+                        ll_view[s] += log_min_prob
+            continue
+
+        # General multi-variable clique path
+        nw_vars = <int64_t*>malloc(n_new * sizeof(int64_t))
+        nw_acc = <int64_t*>malloc(n_new * sizeof(int64_t))
+        if n_overlap > 0:
+            ov_vars = <int64_t*>malloc(n_overlap * sizeof(int64_t))
+            ov_acc = <int64_t*>malloc(n_overlap * sizeof(int64_t))
+
+        try:
+            n_new_configs = 1
+            for v in range(n_new):
+                nw_vars[v] = <int64_t>cliques_view[c, 2 + n_overlap + v]
+                nw_acc[v] = n_new_configs
+                n_new_configs *= card_view[nw_vars[v]]
+
+            if n_overlap == 0:
+                if t_arr.ndim == 1:
+                    t_len = t_arr.shape[0]
+                    with nogil:
+                        for s in range(n_samples):
+                            nw_idx = _c_convert_index(&pop_view[s, 0], nw_vars, nw_acc, n_new)
+                            if 0 <= nw_idx < t_len:
+                                prob = t_ptr[nw_idx]
+                                ll_view[s] += log(prob) if prob > min_prob else log_min_prob
+                            else:
+                                ll_view[s] += log_min_prob
+                else:
+                    mean_val = float(np.mean(t_arr))
+                    prob = log(mean_val) if mean_val > min_prob else log_min_prob
+                    with nogil:
+                        for s in range(n_samples):
+                            ll_view[s] += prob
+            else:
+                ov_idx = 1
+                for v in range(n_overlap):
+                    ov_vars[v] = <int64_t>cliques_view[c, 2 + v]
+                    ov_acc[v] = ov_idx
+                    ov_idx *= card_view[ov_vars[v]]
+
+                if t_arr.ndim == 2:
+                    t_rows = t_arr.shape[0]
+                    t_cols = t_arr.shape[1]
+                    with nogil:
+                        for s in range(n_samples):
+                            ov_idx = _c_convert_index(&pop_view[s, 0], ov_vars, ov_acc, n_overlap)
+                            nw_idx = _c_convert_index(&pop_view[s, 0], nw_vars, nw_acc, n_new)
+                            if 0 <= ov_idx < t_rows and 0 <= nw_idx < t_cols:
+                                prob = t_ptr[ov_idx * t_cols + nw_idx]
+                                ll_view[s] += log(prob) if prob > min_prob else log_min_prob
+                            else:
+                                ll_view[s] += log_min_prob
+                elif t_arr.ndim == 1:
+                    t_len = t_arr.shape[0]
+                    with nogil:
+                        for s in range(n_samples):
+                            ov_idx = _c_convert_index(&pop_view[s, 0], ov_vars, ov_acc, n_overlap)
+                            nw_idx = _c_convert_index(&pop_view[s, 0], nw_vars, nw_acc, n_new)
+                            flat_idx = ov_idx * n_new_configs + nw_idx
+                            if 0 <= flat_idx < t_len:
+                                prob = t_ptr[flat_idx]
+                                ll_view[s] += log(prob) if prob > min_prob else log_min_prob
+                            else:
+                                ll_view[s] += log_min_prob
+                else:
+                    with nogil:
+                        for s in range(n_samples):
+                            ll_view[s] += log_min_prob
+        finally:
+            free(nw_vars)
+            free(nw_acc)
+            nw_vars = NULL
+            nw_acc = NULL
+            if ov_vars != NULL:
+                free(ov_vars)
+                free(ov_acc)
+                ov_vars = NULL
+                ov_acc = NULL
+
+    return log_lik
