@@ -40,7 +40,7 @@
 
 \title{%
   \textbf{pateda:  Solving optimization problems with Estimation of Distribution Algorithms implemented in Python}\\[0.5em]
-  \large User Guide --- Version 5.0 
+  \large User Guide --- Version 5.1 (pateda 0.6)
 }
 \author{
   Roberto Santana\\
@@ -121,9 +121,20 @@ information.
 pip3 install pateda
 \end{lstlisting}
 
-\noindent Required dependencies: \texttt{numpy}, \texttt{scipy},
-\texttt{scikit-learn}, \texttt{networkx}, \texttt{matplotlib},  \texttt{bayes\_nets}.
-Optional: \texttt{pyvinecopulib} (vine-copula models),  \texttt{seaborn} (visualization).
+\noindent Required: Python $\ge 3.10$, \texttt{numpy}, \texttt{scipy}, \texttt{pandas},
+\texttt{scikit-learn}, \texttt{networkx}, \texttt{matplotlib}, \texttt{seaborn} and
+\texttt{bayes\_nets} ($\ge 0.2.2$; the decision-tree Markov-network learner of
+Section~\ref{sec:dtsl} needs that version). Optional extras:
+\begin{itemize}
+  \item \texttt{pip install "pateda[accelerated]"} --- the Cython / OpenMP kernels (the
+    compiled wheels already contain them; the pure-Python code is used as a fallback
+    and can be forced with the environment variable \texttt{PATEDA\_DISABLE\_C\_EXT=1});
+  \item \texttt{pip install "pateda[copula]"} --- \texttt{pyvinecopulib}. Without it the vine-copula EDAs run on a pure-NumPy C-vine
+    (Section~\ref{sec:gaussian}); \texttt{PATEDA\_VINE\_BACKEND=numpy} forces it;
+  \item \texttt{pip install "pateda[rl]"} --- \texttt{torch}, \texttt{gymnasium} and \texttt{ioh} for the
+    reinforcement-learning operator controller \texttt{pateda.rl} (Section~\ref{sec:rl}).
+    Importing \texttt{pateda} never loads these packages.
+\end{itemize}
 
 \subsection{Package Structure}
 
@@ -513,8 +524,12 @@ Table~\ref{tab:discrete_algs} summarizes the discrete algorithm classes. While s
 \texttt{JTSEDA} & JTS & Junction-tree-structured EDA built by \texttt{build\_jts} from a \texttt{JTSConfig} (scaffold, clique sampler, MPC bridge) \\
 \texttt{ModelLessEDA} & ModelLess-EDA & No probabilistic model: selection, random mutation and local search \\
 \texttt{POMOptimizer} & POM & Probe-Optimize-Model: probes the landscape and fits a model to the probe results (\texttt{pateda.pom}) \\
-\texttt{CUMDA} & CUMDA & Unitation-constrained UMDA \citep{Santana_and_Ochoa:1999b} \\
-\texttt{CFDA} & CFDA & Unitation-constrained FDA \citep{Santana_et_al:2001c} \\
+\texttt{CUMDA} & CUMDA & Unitation-constrained UMDA \citep{Santana_and_Ochoa:1999b}; multi-valued variables supported (Section~\ref{sec:constrained}) \\
+\texttt{CFDA} & CFDA & Unitation-constrained FDA \citep{Santana_et_al:2001c}; multi-valued variables supported \\
+\texttt{CGA} & cGA & Compact genetic algorithm (probability vector, virtual population) \citep{Harik_et_al:1999} \\
+\texttt{RBMEDA} & RBM-EDA & Restricted Boltzmann machine trained by contrastive divergence, pure NumPy (no PyTorch) \citep{Hinton:2002} \\
+\texttt{DTSLEDA} & DTSL-EDA & Markov network learned with decision trees (Section~\ref{sec:dtsl}) \citep{Lowd_and_Davis:2014} \\
+\texttt{AffEDAOverlapping} & AffEDA-Ov. & Overlapping affinity-propagation clusters linked into a junction forest (Section~\ref{sec:dtsl}) \\
 \bottomrule
 \end{tabular}
 \caption{Discrete plug-and-play algorithm classes in pateda.}
@@ -537,6 +552,9 @@ Table~\ref{tab:continuous_algs} summarizes the continuous algorithm classes.
 \texttt{GaussianFull}  & G-Full & Full multivariate Gaussian \citep{Larranhaga_et_al:2000,Bosman_and_Thierens:2000} \\
 \texttt{GaussianNetworkEDA} & G-Net & Gaussian network (GMRF) EDA; alias \texttt{GMRFEDA} \\
 \texttt{MixtureGaussianEDA} & MGaussian & Mixture of Gaussians \citep{Bosman_and_Thierens:2002} \\
+\texttt{StudentTEDA} & Student-t & Multivariate Student-$t$ fitted by EM (heavy tails, fixed or estimated degrees of freedom) \citep{Lange_et_al:1989} \\
+\texttt{VineEDA}, \texttt{CVineEDA}, \texttt{RVineEDA} & Vine & Vine-copula EDAs (\texttt{pyvinecopulib} or the NumPy C-vine fallback) \\
+\texttt{CMAES} & CMA-ES & Pure-NumPy $(\mu/\mu_w,\lambda)$-CMA-ES, provided as a baseline with the same \texttt{run()} interface \citep{Hansen_and_Ostermeier:2001} \\
 \bottomrule
 \end{tabular}
 \caption{Continuous plug-and-play algorithm classes in pateda.}
@@ -809,6 +827,31 @@ scalability and by excelling on particular problem classes.
     Sampling: \texttt{SampleBayesianNetwork}.
 \end{description}
 
+\subsection{Scaling the Bayesian-Network Learners}
+\label{sec:bn_scaling}
+
+Structure search dominates the cost of BN-EDAs, and it grows quickly with the number of variables $n$.
+The learners \texttt{LearnEBNA}, \texttt{LearnBOA}, \texttt{LearnLFDA}, \texttt{LearnSARTRE} and \texttt{LearnBINOTEARS} accept two guards, and
+\texttt{LearnHBOA} a warm start (the plug-and-play wrappers do not forward them; build the components explicitly):
+
+\begin{description}
+  \item[\texttt{mi\_top\_k}] restricts the candidate parents of every variable to the $k$ variables with the highest mutual information with it
+    (computed once per generation), turning the candidate loop from $O(n)$ into $O(k)$. At $n=100$ it made learning 7--33 times faster
+    (EBNA 33$\times$, LFDA 12$\times$, BOA 7$\times$) with essentially the same number of arcs.
+  \item[\texttt{max\_treewidth}] guarantees a bounded moral-graph treewidth $\le k$ (certified by a min-fill bound), which keeps exact
+    inference and most-probable-configuration sampling tractable. It is a \emph{post-hoc repair}: the arcs of the widest bag are removed
+    (lowest mutual information first) and the conditional tables are refitted, so it can remove arcs the search chose.
+  \item[\texttt{LearnLFDA(score="bic\_bits")}] is the exact bit-form of the LFDA score,
+    $-M\,H(B,D)-\tfrac12\,\mathrm{PA}\,\log_2 M$ with $\mathrm{PA}=(r_i-1)\prod_{j\in\mathrm{Pa}(i)}r_j$ the number of free parameters of the
+    conditional table \citep{Muhlenbein_and_Mahnig:1999}.
+  \item[\texttt{LearnHBOA(incremental\_dg=True)}] runs the full search at generation 0 and afterwards warm-starts a hill climber from the previous
+    generation's DAG, scored with the same context-specific (decision-tree / decision-graph) scorers \citep{Boutilier_et_al:1996}. Only the \emph{skeleton} is
+    reused; the decision graphs are re-fitted each generation.
+\end{description}
+
+For decision-tree and decision-graph CPDs the cached-statistics scorers of \texttt{bayes\_nets} \citep{Su_and_Zhang:2006} give the same structures as the plain
+scorers but at a moderate gain; they are selected by \texttt{fast\_local\_scoring=True} (\texttt{HBOA\_Light\_A3}).
+
 \subsection{Most Probable Configurations}
 \label{sec:mpe}
 
@@ -959,6 +1002,31 @@ MN-\emph{EDA} method (MN-EDAg) samples the Markov network directly with
 \emph{Gibbs sampling}. MN-FDA-sparse is the scalability-oriented member: the same
 PLS pipeline as MN-FDA on a multiple-testing-corrected, degree-bounded graph.
 
+\subsection{Decision-Tree Markov Networks, Overlapping Factorizations and Exact Kikuchi Sampling}
+\label{sec:dtsl}
+
+\begin{description}
+  \item[DTSL-EDA] (\texttt{DTSLEDA}, \texttt{LearnDTSL}). The Markov-network structure is learned with the decision-tree method
+    \citep{Lowd_and_Davis:2014} (implemented in \texttt{bayes\_nets.learn\_markov\_structure(method="dtsl")}, which needs \texttt{bayes\_nets} $\ge 0.2.2$): one
+    probabilistic decision tree is grown per variable, the variables tested in its splits form the neighbourhood, and the symmetrized graph is turned into the
+    same running-intersection forest of cliques used by MN-FDA (so every MN-FDA parameter such as \texttt{max\_clique\_size} applies). The learner returns a
+    \texttt{FactorizedModel} (default) or a \texttt{MarkovNetworkModel}.
+  \item[AffEDA-Overlapping] (\texttt{AffEDAOverlapping}, \texttt{LearnAffinityOverlapping}). The overlapping clusters of an affinity-propagation
+    factorization are linked by a maximum-weight spanning forest of the cluster-intersection graph and trimmed until the \emph{running-intersection property}
+    (\texttt{has\_running\_intersection}) holds, so the result can be sampled by probabilistic logic sampling without conversion.
+\end{description}
+
+\noindent\textbf{Exact sampling for chordal Kikuchi models.} \texttt{SampleKikuchi(exact\_if\_chordal=True)} (and \texttt{MNEDA(exact\_if\_chordal=True)}) tests
+whether the region graph is chordal and its maximal cliques coincide with the maximal regions
+(\texttt{is\_chordal\_decomposition}); if so, it samples exactly from the junction-tree factorization (an upward sum-product calibration followed by ancestral
+sampling) instead of running Gibbs sweeps, and falls back to Gibbs otherwise. On a 12-variable chain, drawing 5000 samples took about 7\,ms against 2.3\,s for Gibbs sampling (over 300 times faster), and the samples reproduced the enumerated
+distribution (total variation distance below 0.05). The default (\texttt{False}) is unchanged.
+
+\noindent\textbf{Sparse high-cardinality MK-EDA.} \texttt{LearnMarkovChain(sparse=True)} (or \texttt{"auto"}, which switches on when a conditional table would exceed 4096 cells;
+\texttt{MKEDA(sparse=...)}) stores only the parent configurations observed in the selected set and backs off to the smoothed marginal for unseen ones, so
+variables with hundreds or thousands of values remain tractable (peak memory 3.6\,MB for $k=10$, 1802 values per variable, 250 selected solutions). The first $k$
+variables use lower-order conditionals, and the most probable configuration of a sparse chain is not supported.
+
 \subsection{Markov Chain Models}
 \label{sec:markov_chain}
 
@@ -983,12 +1051,19 @@ PLS pipeline as MN-FDA on a multiple-testing-corrected, degree-bounded graph.
     Unitation-constrained UMDA.  Every solution must contain exactly \texttt{n\_ones} ones.  The seeding method
     (\texttt{SeedingUnitationConstraint}) generates feasible initial solutions, and the sampling method (\texttt{SampleCUMDA}) uses
     Stochastic Universal Sampling to maintain the constraint.
-    Learning: \texttt{LearnCUMDA}.
+    Learning: \texttt{LearnCUMDA}. The variables are drawn \emph{without replacement}; \texttt{method="sus"} (default) draws them in the fixed variable order, which
+    can collapse diversity on large sparse problems, whereas \texttt{"permuted\_sus"} and \texttt{"choice"} are order independent.
 
   \item[CFDA] \citep{Santana_et_al:2001c}.
-    Unitation-constrained FDA.  Uses a tree-structured factorized model while enforcing the same fixed-unitation constraint as CUMDA.
-    Learning: \texttt{LearnCFDA}. Sampling: \texttt{SampleCFDA}.
+    Unitation-constrained FDA.  Samples a factorized model (univariate by default, a tree with \texttt{structure="tree"}, or an explicit clique matrix) and repairs every
+    solution to satisfy the same constraint as CUMDA. Learning: \texttt{LearnCFDA}. Sampling: \texttt{SampleCFDA}. The repair draws from the EDA's generator, so seeded
+    runs are reproducible.
 \end{description}
+
+\noindent\textbf{Multi-valued variables.} When some cardinality exceeds two, value $0$ is read as ``inactive'' and the constraint fixes the number of
+\emph{non-zero entries}. CUMDA learns the full marginal of every variable and draws the non-zero value of an active variable from that marginal conditioned on being
+non-zero; CFDA repairs an infeasible sample by activating random inactive entries (uniform non-zero value) or deactivating random active ones
+(\texttt{unitation\_repairing(..., cardinality=...)}); \texttt{SeedingUnitationConstraint} generates feasible multi-valued populations. Binary behaviour is unchanged.
 
 \subsection{Continuous Gaussian Models}
 \label{sec:gaussian}
@@ -1014,6 +1089,22 @@ While \texttt{pateda} includes several continuous-based EDAs, these methods have
   \item[\textbf{MixtureGaussianEDA}] \citep{Bosman_and_Thierens:2002}.
     Mixture of Gaussian distributions.  The population is first clustered  (k-means or similar), then a separate Gaussian (univariate or full) is fit to each cluster.  Suitable for multimodal search landscapes.
     Learning: \texttt{LearnMixtureGaussian}. Sampling: \texttt{SampleMixtureGaussian}.
+\end{description}
+
+\noindent\textbf{Additional continuous models.}
+\begin{description}
+  \item[\textbf{StudentTEDA}] (\texttt{LearnStudentT}, \texttt{SampleStudentT}). A multivariate Student-$t$ with location, scatter matrix and degrees of freedom, fitted by the
+    EM algorithm \citep{Lange_et_al:1989}; \texttt{dof} is fixed or, with \texttt{dof="auto"}, chosen from a grid by maximum likelihood. Heavy tails make it less prone
+    to premature convergence than a Gaussian.
+  \item[\textbf{GMRF-EDA options}] \texttt{weights\_method="graphical\_lasso\_cv"} derives the dependency weights from the partial correlations of a cross-validated graphical
+    lasso \citep{Friedman_et_al:2008} instead of regularized regressions, and \texttt{cov\_estimator="ledoit\_wolf"} replaces the empirical covariance of every cluster by the
+    Ledoit--Wolf shrinkage estimator \citep{Ledoit_and_Wolf:2004}. \emph{Behaviour change:} the affinity-propagation step used to treat \emph{strong} dependencies as
+    \emph{dissimilar}, which mixed independent blocks; it now clusters strongly dependent variables together (\texttt{strong\_is\_similar=True}; pass \texttt{False} to
+    reproduce older results).
+  \item[\textbf{Vine EDAs without \texttt{pyvinecopulib}}] \texttt{VineEDA}, \texttt{CVineEDA} and \texttt{RVineEDA} fall back to a built-in NumPy C-vine whose pair copulas
+    are Gaussian, Clayton, Gumbel (rotations 0 and 180), Frank or independent, fitted by inversion of Kendall's $\tau$ and selected by log-likelihood. The R-vine and D-vine
+    structure search, and the Joe, BB and TLL families, need \texttt{pyvinecopulib}; a warning is issued when the fallback is used.
+  \item[\textbf{CMA-ES}] a self-contained $(\mu/\mu_w,\lambda)$-CMA-ES \citep{Hansen_and_Ostermeier:2001} to compare the EDAs against; it is not built from the EDA components.
 \end{description}
 
 \subsection{Learning from Weighted Solutions}
@@ -1211,6 +1302,46 @@ convergence avoids wasting evaluations.
     stagnation or convergence test.
 \end{description}
 
+\subsection{Restart Strategies}
+\label{sec:restarts}
+
+A restart discards the model and population, regenerates a diverse population and continues the run; unlike a stopping condition it does not end the search. A strategy
+is plugged into \texttt{EDAComponents.restart}; \texttt{EDA.run} checks it after every generation, regenerates the population (applying the repairing component, if any),
+evaluates it, and records the generation in \texttt{statistics.custom["restart\_generations"]}.
+
+\begin{description}
+  \item[Triggers] \texttt{StagnationRestart(patience, epsilon)}, \texttt{ConvergenceRestart}, \texttt{ScheduledRestart} (fixed, doubling or Luby schedules) and
+    \texttt{CompositeRestart}. Regeneration is \texttt{"full"} or \texttt{"partial"} (a fraction \texttt{keep\_fraction} of the incumbent's loci is kept), and
+    \texttt{keep\_best} injects the incumbent as one individual. For continuous problems the new population is drawn uniformly in the bounds.
+    \texttt{StagnationRestart(reset\_best\_on\_restart=True)} judges every restarted run on its own progress instead of against the best of the whole run.
+  \item[IPOP / BIPOP] \texttt{IPOPRestart} multiplies the population size by \texttt{factor} (default 2) at every restart \citep{Auger_and_Hansen:2005}; \texttt{BIPOPRestart}
+    alternates a large regime (population doubling) with a small one (a random size between the default and half the last large size), always running the regime that has
+    spent fewer evaluations \citep{Hansen:2009}. Both wrap a trigger, default to \texttt{keep\_best=False} (the restarted runs are independent; the best solution of the whole run is
+    still returned by the statistics) and cap the population at \texttt{max\_pop\_size} (65536 by default: doubling is exponential, so an uncapped run that keeps stagnating
+    would exhaust memory).
+  \item[Basin repulsion] \texttt{BasinRepulsionRestart} archives the best individual of every converged population and draws the new population away from the archived
+    basins (a minimum Hamming distance, or Euclidean distance in the unit-scaled box, of \texttt{radius}), filling with the farthest candidates when too few qualify.
+\end{description}
+
+The configuration changes of IPOP and BIPOP travel through the hook \texttt{RestartStrategy.config\_delta()}: the new population size (the EDA also updates the sampler's
+\texttt{n\_samples}; a sampler that ignores it raises an explicit error) and optional attribute overwrites such as \texttt{\{"selection": \{"ratio": 0.3\}\}}, a callable
+value \texttt{value(n\_restarts, current)} being allowed. All changes are undone at the start of the next \texttt{run()}.
+
+\begin{lstlisting}
+from pateda import UMDA
+from pateda.restart import IPOPRestart, StagnationRestart
+
+alg = UMDA(n_vars=100, cardinality=2, fitness_func=lambda x: float(x.sum()),
+           pop_size=8, n_gen=200, alpha=0.0, random_seed=0)
+alg._eda.components.restart = IPOPRestart(
+    StagnationRestart(patience=5, reset_best_on_restart=True), factor=2.0, max_pop_size=512)
+stats, _ = alg.run()
+print(stats.best_fitness_overall, alg._eda.components.restart.pop_size_history)
+\end{lstlisting}
+
+In our tests, UMDA without smoothing and with 8 individuals converges prematurely on OneMax with 100 variables, while the same run with IPOP reaches the optimum, and IPOP with Gaussian UMDA reaches
+the optimum of Rastrigin in 5 variables in most runs, where a fixed population stagnates in local optima. IPOP is not budget matched: it spends more evaluations by design.
+
 \subsection{Local Optimization}
 
 Local optimization turns an EDA into a \emph{memetic} algorithm: sampled
@@ -1375,8 +1506,8 @@ from its location:
 \texttt{discrete\_binary/problems/} & Binary combinatorial problems: Ising, UBQP, SAT, HP protein folding, max-clique and other graph problems. \\
 \texttt{discrete\_non\_binary/toy\_functions/} & Integer / categorical benchmark functions (multi-valued deceptive, etc.). \\
 \texttt{discrete\_non\_binary/problems/} & Non-binary combinatorial problems (e.g. graph colouring, Braid, and the quantum circuit-design family of Section~\ref{sec:quantum}). \\
-\texttt{continuous/toy\_functions/} & Real-valued benchmarks: Sphere, Rastrigin, Rosenbrock, Ackley, Griewank. \\
-\texttt{continuous/problems/} & Continuous problems: AB off-lattice protein model, GNBG instances. \\
+\texttt{continuous/toy\_functions/} & Real-valued benchmarks: Sphere, Rastrigin, Rosenbrock, Ackley, Griewank, Schwefel, Levy, Michalewicz, Zakharov, sum of powers, Dixon--Price, Styblinski--Tang. \\
+\texttt{continuous/problems/} & Continuous problems: AB off-lattice protein model (GNBG instances are \emph{not} shipped; see Section~\ref{sec:external_data}). \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1474,6 +1605,11 @@ implemented in the core (NumPy only, no \texttt{qiskit} dependency):
     (partial-specification / don't-care) objective variant for A and F.
 \end{description}
 
+The catalog of named targets (\texttt{named\_target}) also contains the Berkeley B gate \citep{Zhang_et_al:2004}, \texttt{CCZ}, the Peres gate and
+the multi-controlled gates \texttt{MCX<n>} / \texttt{MCZ<n>}, and state-preparation targets \texttt{named\_state("W<n>")}, \texttt{"Dicke<n>\_<k>"} and
+\texttt{"VBS<n>"} (W states, Dicke states, dimerized valence-bond singlets), turned into synthesis problems by \texttt{make\_state\_preparation\_problem} (only the first column of
+the unitary is a care entry).
+
 Because these developments are specific and require room to be motivated and
 described --- covering the taxonomy and suitability ranking of the full problem
 family, per-problem context and encodings, the care-restricted objective, and a
@@ -1488,19 +1624,67 @@ complementary analysis is maintained alongside the code in
 \subsection{Continuous Functions}
 
 \begin{description}
-  \item[\textbf{Standard benchmarks}] (\texttt{functions/continuous/benchmarks.py}):
-    Sphere, Rastrigin, Rosenbrock, Ackley, Griewank.
+  \item[\textbf{Standard benchmarks}] (\texttt{functions/continuous/toy\_functions/benchmarks.py}):
+    Sphere, Rastrigin, Rosenbrock, Ackley, Griewank, Schwefel, Levy, Michalewicz, Zakharov and, with known optima checked to $10^{-12}$, the sum of different powers
+    $\sum_i|x_i|^{i+1}$, the Dixon--Price function (minimiser from \texttt{dixon\_price\_optimum(n)}) and the Styblinski--Tang function ($f^*=-39.16616570377142\,n$ at
+    $x_i=-2.903534027771178$). All accept a single vector or a population matrix and are registered in \texttt{CONTINUOUS\_FUNCTIONS}.
 
   \item[\textbf{AB off-lattice protein model}] \citep{Larranhaga_et_al:1999}.
     Off-lattice protein model with Lennard-Jones interactions.
     Variables are bond angles in $[0, 2\pi]$.
 
   \item[\textbf{GNBG instances}] \citep{Yazdani_et_al:2023}
-    Generalized numerical benchmark generator instances
-    (\texttt{GNBG\_Instances.Python-main/}).
+    The generalized numerical benchmark generator instances are distributed by their authors under their own licence and are therefore \emph{not} included in
+    \texttt{pateda}; Section~\ref{sec:external_data} shows how to use them.
 \end{description}
 
 \texttt{pateda} includes examples on how to test EDA implementations on discrete benchmarks such as the PBO suite \cite{Doerr_et_al:2019} through linking with different Python libraries of the Iterative Optimization Heuristics ecosystem \cite{Vermetten_et_al:2024}. Examples on how to link to the   Generalized Numerical Benchmark Generator (GNBG) of continuous functions\citep{Yazdani_et_al:2023} are also included.
+
+\subsection{Qubit Routing (Layout Synthesis)}
+\label{sec:routing}
+
+\texttt{QubitRoutingProblem} (\texttt{discrete\_non\_binary/problems/qubit\_routing.py}) is purely combinatorial and needs no quantum simulator: given a circuit of two-qubit gates and
+the coupling graph of a device, find an initial placement of the logical qubits and a sequence of SWAPs along coupling edges so that every gate acts on adjacent physical qubits
+\citep{Li_et_al:2019,Zulehner_et_al:2019}. A solution is $[\text{layout}_1,\dots,\text{layout}_L,\text{slot}_1,\dots,\text{slot}_S]$ with
+$\text{layout}_q\in\{0..P-1\}$ the proposed physical qubit of logical qubit $q$ (a taken proposal is repaired to the next free qubit, so every vector is a valid placement) and
+$\text{slot}_s\in\{0..E\}$ either no operation or a SWAP on a coupling edge. The decoding executes the circuit greedily in dependency order: a gate is run whenever its qubits are adjacent, then each
+SWAP is applied followed by another greedy flush, and slots after the last gate are ignored. Every executed gate is therefore legal by construction, and \texttt{validate\_route}
+re-checks a decoded route independently (injective layout, edges, qubit identities, program order, no repeated gate). The fitness is
+$-(\text{cost}+\text{penalty}\cdot\#\text{unexecuted gates})$ with the cost the number of extra CNOTs ($3$ per SWAP) or the schedule depth (\texttt{metric="depth"}); the penalty exceeds any feasible
+cost.
+
+\begin{lstlisting}
+from pateda import TreeEDA
+from pateda.functions.discrete_non_binary.problems import (
+    QubitRoutingProblem, coupling_graph, random_cx_circuit,
+    create_qubit_routing_objective_function, validate_route)
+
+prob = QubitRoutingProblem(random_cx_circuit(6, 14, seed=3), coupling_graph("line", 6))
+f = create_qubit_routing_objective_function(prob)
+stats, _ = TreeEDA(n_vars=prob.n_vars, cardinality=prob.cardinality, fitness_func=f,
+                   pop_size=300, n_gen=40, random_seed=0).run()
+route = prob.decode(stats.best_individual)
+print(route.n_swaps, route.extra_cnots, validate_route(prob, route))
+\end{lstlisting}
+
+\noindent Coupling graphs are provided by \texttt{coupling\_graph(name, ...)}: \texttt{line}, \texttt{ring}, \texttt{grid}, \texttt{heavy\_hex} and the fixed devices
+\texttt{bowtie5}/\texttt{ibmqx2}/\texttt{ibmqx4}, \texttt{ibmqx5}, \texttt{ibmq20\_tokyo}, \texttt{line8} and \texttt{ring8}. The edge lists of the fixed devices are the undirected maps commonly
+published in the layout-synthesis literature and should be checked against the vendor documentation before being used in a publication.
+
+\subsection{Contact-Graph MRF and Problems with External Data}
+\label{sec:external_data}
+
+\texttt{ContactGraphMRFProblem} implements the data-free pairwise energy
+$E(\mathbf{x})=\sum_i h_i(x_i)+\sum_{(i,j)\in G}J_{ij}(x_i,x_j)$ with user-supplied unary tables $h_i$ and pairwise tables $J_{ij}$ (shapes $r_i$ and $r_i\times r_j$, so the cardinalities may differ).
+It is the common form of residue-contact protein energies and of side-chain placement (rotamer) energies. Its \texttt{evaluate} returns $-E$ (pateda maximises), \texttt{interaction\_matrix} is
+the symmetric $0/1$ matrix with unit diagonal expected by \texttt{TreeEDAR}, \texttt{MNFDAR}, \texttt{MNFDAGR} and \texttt{IntFDA}, and \texttt{exhaustive\_minimum()} gives the exact ground state of small instances.
+\texttt{from\_contact\_potentials(contacts, potential, residues)} builds an instance from a contact map and a residue-type potential (e.g. a $20\times 20$ Miyazawa--Jernigan matrix
+\citep{Miyazawa_and_Jernigan:1996}); \texttt{random\_instance} and \texttt{lattice\_instance} generate synthetic ones.
+
+\texttt{pateda} deliberately does \emph{not} bundle third-party benchmark data (contact potentials, rotamer libraries, GNBG instances). The scripts in
+\texttt{examples/10\_benchmark\_problems/external\_data/} show how to load them from their original sources:
+\texttt{contact\_graph\_mrf\_external\_example.py} (potential matrix and contact map from files) and \texttt{gnbg\_external\_example.py} (reads the upstream \texttt{.mat} files
+\citep{Yazdani_et_al:2023}, evaluates the GNBG objective and checks that it reproduces the stored optimum before optimising).
 
 %% ============================================================
 \section{Multi-Objective Optimization}
@@ -1770,6 +1954,30 @@ generation). The model starts nearly empty and progressively concentrates edges
 inside the deceptive blocks.}
 \label{fig:structevo}
 \end{figure}
+
+\subsection{Weighted Networks, Communities, Tail Dependence and Structure Evolution}
+\label{sec:ke_ext}
+
+The module \texttt{knowledge\_extraction.network\_extensions} adds the following analyses.
+
+\begin{description}
+  \item[Weighted interaction networks] \texttt{edge\_weight\_matrix(population, method)} with \texttt{"mi"} (pairwise mutual information in bits), \texttt{"kendall"}
+    ($|\tau|$, continuous data) or \texttt{"cpd"} (the strength of every arc $p\to c$ of a given DAG, measured as the conditional mutual information
+    $I(c;p\mid\mathrm{Pa}(c)\setminus\{p\})$, which, unlike the marginal MI, detects XOR-like interactions).
+  \item[Directed communities] \texttt{directed\_modularity} computes $Q=\frac1m\sum_{ij}\bigl[A_{ij}-k_i^{out}k_j^{in}/m\bigr]\delta(c_i,c_j)$ and
+    \texttt{newman\_spectral\_communities} the recursive spectral bisection \citep{Leicht_and_Newman:2008}, followed by a greedy vertex-moving refinement
+    (\texttt{refine=True}) that the bisection alone does not guarantee.
+  \item[Overlapping communities] \texttt{clique\_percolation\_communities(adjacency, k)} \citep{Palla_et_al:2005}: unions of $k$-cliques sharing $k-1$ nodes; a variable can belong to several communities.
+  \item[Copula tail dependence] \texttt{tail\_dependence\_matrix(population, q)} estimates the lower and upper coefficients $\lambda_L(q)=P(U\le q,V\le q)/q$ and
+    $\lambda_U(q)=P(U>1-q,V>1-q)/q$ from ranks; \texttt{vine\_tail\_dependence(model, tree)} gives the parametric values of the pair copulas of one tree of a NumPy C-vine
+    (Clayton lower, Gumbel upper, swapped by the 180$^\circ$ rotation; Gaussian and Frank are tail independent). Tree 0 couples the root with the other variables
+    unconditionally, so its coefficients are the interpretable pairwise ones.
+  \item[Structure evolution (ViewPCStruct)] \texttt{select\_edges\_to\_show}, \texttt{extract\_substructures}, \texttt{view\_pc\_struct} and \texttt{plot\_pc\_struct} reproduce the
+    MATEDA \texttt{ViewPCStruct} view: the edges that appear in at least \texttt{min\_count} of the structures learned over all runs and generations are shown as the horizontal axis of a
+    parallel-coordinates plot whose vertical axis is the generation at which each edge was learned, and a line joins the edges of the same structure; edges can be ordered by
+    hierarchical clustering of their appearance pattern (\texttt{ordering="cluster"}). The script \texttt{examples/07\_knowledge\_extraction\_and\_visualization/bn\_structure\_filtering.py}
+    uses it to filter the networks learned by EBNA over several runs and compares the retained edges with the true interaction graph of an NK landscape.
+\end{description}
 
 \subsection{Continuous Variable Analysis}
 
@@ -2088,6 +2296,74 @@ The grammar's generality is measured by the fraction of pateda's discrete-EDA co
 
 \texttt{PipelineMetaOptimizer} searches the space of pipelines defined by the grammar with a grammar-guided genetic algorithm.  Each candidate is a whole pipeline, evaluated by building it and running it on a target problem at a \emph{fixed inner budget} (population size and number of generations); this yields two conflicting objectives --- the best objective value reached (to maximize) and the wall-clock time spent (to minimize).  Because these objectives trade off, the search uses NSGA-II selection \citep{Deb_et_al:2002} and returns the \emph{Pareto set} of pipelines, from the cheap-but-weaker to the strong-but-slower, rather than a single winner.  The genetic operators respect the grammar: crossover swaps whole slots between parents --- selection, replacement, local search, mutation, and the model block (learner $+$ model operators $+$ sampler) as a unit --- and mutation re-derives one slot, so every offspring stays type-consistent.  On a difficult, fully deceptive problem (a concatenated trap-5, where univariate models are fast but stall and linkage-learning models are slower but succeed) the meta-optimizer recovers the whole quality/time trade-off automatically, letting a practitioner pick the pipeline at the knee of the front for their time budget.
 
+\subsection{Automatic Configuration}
+\label{sec:autoconfig}
+
+\texttt{pateda.autoconfig} puts the automatic-configuration methods behind one interface, \texttt{AutoConfigurator} (\texttt{configure} / \texttt{step} / \texttt{report}), and a registry
+(\texttt{list\_configurators()}, \texttt{create\_configurator(name, ...)}). A \emph{static} configurator searches offline and returns one configuration; a \emph{dynamic} one returns an action for the
+current search state at every generation.
+
+\begin{center}
+\begin{tabular}{llp{8.2cm}}
+\toprule
+\textbf{Name} & \textbf{Kind} & \textbf{Method} \\
+\midrule
+\texttt{pipeline} & static & Grammar-guided NSGA-II over EDA pipelines (Section~\ref{sec:pipelines}). \\
+\texttt{bayesian} & static & Gaussian-process Bayesian optimisation with expected improvement \citep{Snoek_et_al:2012} over float, log-scale, integer and categorical hyper-parameters. \\
+\texttt{bandit} & dynamic & Disjoint LinUCB contextual bandit \citep{Li_et_al:2010} over the search-state descriptors; torch free. \\
+\texttt{rl} & dynamic & PPO policy choosing the operator recipe per generation (\texttt{pateda.rl}, Section~\ref{sec:rl}); needs \texttt{pateda[rl]}. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{lstlisting}
+from pateda import UMDA
+from pateda.autoconfig import create_configurator
+
+def objective(cfg):                       # quality minus a cost for large populations
+    st, _ = UMDA(n_vars=30, cardinality=2, fitness_func=lambda x: float(x.sum()), pop_size=cfg["pop"],
+                 n_gen=12, selection_ratio=cfg["sel"], random_seed=0).run()
+    return float(st.best_fitness_overall) - 0.005 * cfg["pop"]
+
+bo = create_configurator("bayesian", space={"pop": ("int", 20, 200), "sel": ("float", 0.1, 0.9)},
+                         objective=objective, seed=0).configure(n_init=4, n_iter=6)
+print(bo.report()["best_configuration"])
+
+bandit = create_configurator("bandit", arms=["UMDA", "TreeEDA", "MNFDA"], context_dim=4).configure()
+arm = bandit.step(context_vector)         # per generation; then bandit.observe_reward(r)
+\end{lstlisting}
+
+\subsection{Reinforcement-Learning Operator Control}
+\label{sec:rl}
+
+\texttt{pateda.rl} (optional extra \texttt{pateda[rl]}: \texttt{torch}, \texttt{gymnasium}, \texttt{ioh}; the core package never imports them) trains an agent that controls the EDA operators one generation at
+a time. The environments run one self-contained generation per step (select, learn, sample, evaluate, replace) with a scale-free reward, and observe a vector of intensive, optimum-free
+descriptors of the search state (population and selected-set diversity, selection differential, response to selection, pairwise epistasis, improvement and stagnation, clone rate; 14 values).
+Three action spaces are available:
+
+\begin{description}
+  \item[Menu] \texttt{EDAEnv}: an index into a curated menu of ten operator recipes (UMDA, Tree-EDA, MN-FDA, bounded-treewidth BNs, with or without most probable configurations; Boltzmann, fitness-proportional or restricted-tournament selection).
+  \item[Factored] \texttt{FactoredEDAEnv}: ten categorical heads (model, BN learner, complexity, MPC, selection type and ratio and strength, weighting, elitism, smoothing), validity-masked like the grammar's typing.
+  \item[Hybrid] \texttt{HybridFactoredEDAEnv}: nine categorical heads including an explicit \textbf{restart} head (\texttt{off}, \texttt{soft}, \texttt{full}; coupled to the regeneration of Section~\ref{sec:restarts})
+    and a Box of four \textbf{continuous parameters}: selection ratio $\in[0.1,0.9]$, smoothing $\alpha\in[0.01,3]$ (at most 1 for PBIL), weighting inverse temperature $\beta\in[0,5]$ (active for Boltzmann weighting) and the MN-FDA test threshold
+    $\in[0.001,0.2]$ (active for MN-FDA). Heads that do not influence a generation are ignored and listed in \texttt{info["inactive"]}. A restart costs one population of evaluations and the episode ends when the
+    nominal budget $(T+1)\,N$ is spent, so restarts are not free. The observation can be extended (\texttt{extended=True}, 19 values) with the evaluation budget left, generations since the last restart, number of restarts,
+    a moving average of the improvement and the age of the best solution. \texttt{HybridPPO} trains it (categorical heads plus a Gaussian head).
+\end{description}
+
+A component that fails at run time skips the generation and is penalised instead of aborting the episode. \texttt{python -m pateda.rl.selftest}, \texttt{factored\_selftest} and \texttt{hybrid\_selftest} check the environments.
+PPO \citep{Schulman_et_al:2017} is implemented in the package (no external RL library is required). \emph{Caveat:} the performance of policies trained in the hybrid and grammar spaces has not been
+benchmarked, and the episodes of \texttt{TreeEDAM} and mixture-of-trees recipes are not reproducible because their learners use NumPy's global generator.
+
+\paragraph{Alignment with the pipeline grammar.}
+\texttt{pateda.rl.grammar\_align} keeps the RL spaces consistent with the grammar of Section~\ref{sec:pipelines}.
+\texttt{is\_derivable} checks a terminal list against the grammar's productions;
+\texttt{action\_to\_terminals} and \texttt{terminals\_to\_action} translate between the factored space and the grammar (the only RL model without a grammar terminal is the mixture of trees);
+\texttt{compatible\_samplers} and \texttt{compatible\_modops} are derived from the productions; and \texttt{rl\_only\_extensions()} lists what the grammar cannot express (complexity level, MPC, learning weighting,
+selection ratio and strength, smoothing, best-elite replacement). \texttt{GrammarActionSpace} goes one step further: its heads are the non-terminals of the grammar (selection, model block, learner, BN conversion, FacModMod operator, sampler,
+replacement), every raw action is sanitised into the context of the chosen block, and the pipeline is assembled with the grammar's own builders (\texttt{GrammarEDAEnv}), so
+every action is a feasible pipeline by construction. Two grammar learners (\texttt{LearnBINOTEARS}, \texttt{LearnHBINOTEARS}) need over 25\,s per generation at 16 variables and are impractical for training.
+
 %% ============================================================
 \section{Conclusions}
 %% ============================================================
@@ -2123,7 +2399,16 @@ introduces a set of developments that go beyond it:
   \item three derived libraries --- \texttt{perm\_pateda}, \texttt{nn\_pateda} and
     \texttt{latent\_search} (Section~\ref{sec:extensions}) --- that extend the
     framework to permutation problems, neural-network models, and search in
-    learned latent spaces.
+    learned latent spaces;
+  \item new models and learners: decision-tree Markov networks, overlapping factorizations with the running-intersection property,
+    Student-$t$, restricted Boltzmann machines and a pure-NumPy vine, scaling guards for the Bayesian-network learners, sparse high-cardinality Markov chains and exact
+    sampling for chordal Kikuchi models (Sections~\ref{sec:bn_scaling}, \ref{sec:dtsl} and~\ref{sec:gaussian});
+  \item restart strategies with population-size control (IPOP, BIPOP) and basin repulsion (Section~\ref{sec:restarts}) and constrained EDAs for multi-valued variables
+    (Section~\ref{sec:constrained});
+  \item new benchmark problems that carry no third-party data: qubit routing, contact-graph MRFs and further continuous functions (Sections~\ref{sec:routing} and~\ref{sec:external_data});
+  \item additional knowledge-extraction analyses (Section~\ref{sec:ke_ext}); and
+  \item automatic configuration with a Bayesian-optimisation and a bandit configurator, and a reinforcement-learning operator controller with restart and continuous
+    heads, aligned with the pipeline grammar (Sections~\ref{sec:autoconfig} and~\ref{sec:rl}).
 \end{itemize}
 
 The developments collected in \texttt{ROADMAP\_New\_Functs.md} have been
