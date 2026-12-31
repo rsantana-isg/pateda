@@ -87,10 +87,12 @@ the same pipelines, the same `quality` / `runtime` and the same random derivatio
   not the clique-based partial sampling of the junction-tree samplers (use `SampleJTPartial` there).
 - A soft evaluation cap: an episode with `eval_budget` finishes the generation in progress; the AOCC reward
   truncates the curve at the budget.
-- `DiscreteSA` (existing terminal) is slow (~40 s for n=16, 3 generations); a `Substructural` local search
-  cannot read a mixture-of-trees model (the pipeline is infeasible, as for any incompatible pair).
-- `pateda.rl.factored_selftest` gate 7c (determinism) is flaky on the unmodified code as well: some
-  learners (`TreeEDAM`, `MoT`) still draw from NumPy's global RNG.
+- A `Substructural` local search cannot read a mixture-of-trees model (the pipeline is infeasible, as for
+  any incompatible pair).
+- `DiscreteSimulatedAnnealing` (`DiscreteSA` terminal) now supports `subset_fraction`, `evaluation_budget`,
+  `accepts_rng`, and in-place O(1) neighbor generation (~0.03 s on `n=16`, 3 generations vs ~40 s previously).
+- `LearnTreeModelM`, `LearnMixtureTrees`, `LearnPBIL`, and `LearnMNFDA` now honour the run/env `rng`
+  (`accepts_rng = True`), making `pateda.rl.factored_selftest` gate 7c deterministic across all models.
 
 ## [Unreleased] - Phase 2 (v0.6.0) audit round
 
