@@ -39,6 +39,8 @@ from pateda.algorithms.modelless import (
 from pateda.autoconfig import (
     AutoConfigurator,
     PipelineAutoConfigurator,
+    BanditAutoConfigurator,
+    BayesianAutoConfigurator,
     list_configurators,
     create_configurator,
     get_configurator_info,
@@ -50,6 +52,9 @@ from pateda.restart import (
     ConvergenceRestart,
     ScheduledRestart,
     CompositeRestart,
+    IPOPRestart,
+    BIPOPRestart,
+    BasinRepulsionRestart,
 )
 
 # Plug-and-play algorithm wrappers
@@ -136,6 +141,10 @@ from pateda.algorithms.discrete import (
     MNFDAArchiveStruct,
     CUMDA,
     CFDA,
+    DTSLEDA,
+    AffEDAOverlapping,
+    RBMEDA,
+    CGA,
     FDA,
 )
 
@@ -145,6 +154,8 @@ from pateda.algorithms.continuous import (
     GaussianFull,
     MixtureGaussianEDA,
     GMRFEDA,
+    StudentTEDA,
+    CMAES,
     GaussianNetworkEDA,
     VineEDA,
     CVineEDA,
@@ -177,6 +188,8 @@ __all__ = [
     "get_binary_local_optimizer",
     "AutoConfigurator",
     "PipelineAutoConfigurator",
+    "BanditAutoConfigurator",
+    "BayesianAutoConfigurator",
     "list_configurators",
     "create_configurator",
     "get_configurator_info",
@@ -186,6 +199,9 @@ __all__ = [
     "ConvergenceRestart",
     "ScheduledRestart",
     "CompositeRestart",
+    "IPOPRestart",
+    "BIPOPRestart",
+    "BasinRepulsionRestart",
     # Discrete algorithms
     "UMDA",
     "BMDA",
@@ -249,6 +265,10 @@ __all__ = [
     "MNFDAArchiveStruct",
     "CUMDA",
     "CFDA",
+    "DTSLEDA",
+    "AffEDAOverlapping",
+    "RBMEDA",
+    "CGA",
     "FDA",
     # Continuous algorithms
     "GaussianUMDA",
@@ -256,6 +276,8 @@ __all__ = [
     "GaussianFull",
     "MixtureGaussianEDA",
     "GMRFEDA",
+    "StudentTEDA",
+    "CMAES",
     "GaussianNetworkEDA",
     "VineEDA",
     "CVineEDA",

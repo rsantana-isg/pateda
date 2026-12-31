@@ -18,6 +18,207 @@ All notable changes to `pateda` are documented here. The format follows
   releases.
 * Every warning message names the replacement.
 
+## [Unreleased] - Phase 2 (v0.6.0) audit round
+
+### Fixed (found by the Phase 2 audit)
+- **Models and learners**: `numpy` Clayton / Frank copulas rewritten for numerical stability (log-space Clayton,
+  `|theta| <= 30` Frank, non-finite log-likelihoods filtered) and `select_families=False` honoured by `dvine`;
+  `LFDABICScoringMethod` penalised the number of parents instead of the number of CPD parameters
+  (`(r - 1) * prod(parent cards)`) and overflowed for large parent cardinalities; `LearnHBOA(incremental_dg=True)`
+  warm-started with a dense tabular BIC instead of the CSI decision-tree / graph scorers; sparse MK-EDA double-counted
+  the first variable and `SampleMarkovChainForward` ignored sparse models; the chordal Kikuchi sampler now does an exact
+  upward sum-product pass (matches `k(x)/Z` for both priors) and `is_chordal_decomposition` requires full variable
+  coverage; `import warnings` was inside a docstring in `algorithms/continuous.py`; input validation in DTSL, GMRF
+  (constant columns, singular covariances), Student-t, RBM, overlapping AP, CMA-ES and CGA.
+- **Restarts and constraints**: restart strategies now implement `reset_all()` (no state leaking between runs),
+  `BIPOPRestart` cannot overflow `factor ** n_large`, `EDA.run` applies the repairing component to restarted
+  populations, evaluates the regenerated population before replacing the old one (a `BudgetExhausted` discards the
+  unapplied config delta) and supports callable attribute steppers; non-binary CUMDA / CFDA edge cases (`n_ones`
+  range, weighted bias clipping, scalar cardinality, `multivalued` metadata).
+- **RL and autoconfig**: `beta` is active only for Boltzmann weighting, PBIL's continuous alpha is capped at 1, TreeEDA
+  honours `alpha < 1`, `best_improve` no longer double-counts, `best_age` is distinct from `stagnation`,
+  `EDAEnv.reset(seed=...)` reseeds the instance sampler, `RLAutoConfigurator.configure(train=True)` calls
+  `train_agent` correctly, `GrammarActionSpace.from_terminals` validates its input, `LinUCBPolicy` rejects non-finite
+  rewards, and importing `pateda.rl.eval_policies` / `eval_bench` has no side effects.
+- **Benchmarks and knowledge extraction**: `dixon_price_optimum` overflow for n >= 1024, an infinite loop in
+  `greedy_shortest_path_cost` on disconnected coupling graphs, stricter `validate_route`, transposed potentials in
+  `from_contact_potentials`, `vine_tail_dependence` reading the right model slot and honouring truncation, the Newman
+  spectral generalised-modularity diagonal and vertex-move gain, canonical undirected edges in `extract_substructures`.
+- New public exports: `IPOPRestart`, `BIPOPRestart`, `BasinRepulsionRestart`, `BanditAutoConfigurator`,
+  `BayesianAutoConfigurator`; circuit helpers (`berkeley_b_gate`, `named_state`, ...) from `discrete_non_binary.problems`.
+
+### Known gaps (not fixed; decide before tagging 0.6.0)
+- The treewidth guard (`max_treewidth`) is a post-hoc repair, not the inline running-elimination guard of roadmap §3.3,
+  and the plug-and-play wrappers (`EBNA`, `BOA`, `LFDA`, `HBOA`, `SARTRE_EDA`) do not forward `mi_top_k` /
+  `max_treewidth` / `score` / `incremental_dg` (only the `Learn*` classes accept them).
+- `pateda.rl` ships its research training / evaluation scripts and a stale `README.md` in the wheel;
+  `GrammarEDAEnv` has no trainer; `HybridPPO` / `FactoredPPO` have `save()` but no `load()`.
+- `inference.model_logprob` does not handle `StudentTEDA` models; multi-valued CFDA repairs activate entries uniformly
+  (`value_probs` is not passed from the learned marginals); `LearnDTSL`, `LearnAffinityOverlapping`, `LearnStudentT`,
+  `LearnRBM` and their samplers are not re-exported from `pateda.learning` / `pateda.sampling`; DTSL and AffEDA-
+  Overlapping acceptance tests run at smaller scales than the roadmap's.
+- `pyproject.toml` still lists `**/*.mat` in package data although no `.mat` file is shipped.
+- Two tests are timing / RNG sensitive and can fail or stall occasionally: `test_gaussian_eda.py::
+  TestGaussianEDAIntegration::test_comparison_univariate_vs_full` (seeded, but failed once in a parallel run and passes
+  alone) and `test_autoconfig.py::test_pipeline_configurator_end_to_end` (unseeded meta-search can sample NOTEARS).
+
+## [Unreleased] - Phase 2 (v0.6.0) round 2: benchmark problems, RL / autoconfig, restarts, constraints, knowledge extraction
+
+### Added
+- **Continuous toy functions**: `sum_of_powers`, `dixon_price` (+ `dixon_price_optimum`) and
+  `styblinski_tang` (known optima to 1e-12; registered in `CONTINUOUS_FUNCTIONS`). `levy` and
+  `zakharov` already existed.
+- **`ContactGraphMRFProblem`** (`discrete_non_binary/problems/contact_graph_mrf.py`): data-free
+  `E(x) = sum h_i(x_i) + sum J_ij(x_i, x_j)` on a contact graph with per-variable cardinalities,
+  vectorised evaluation, `interaction_matrix` (for `TreeEDAR` / `MNFDAR` / `MNFDAGR` / `IntFDA`),
+  exact enumeration for small instances and synthetic random / lattice generators. No Miyazawa-Jernigan
+  or rotamer data is bundled; see `examples/10_benchmark_problems/external_data/`.
+- **Qubit routing (Problem E)** (`qubit_routing.py`): layout + SWAP-sequence encoding with greedy
+  front-layer decoding, CNOT-count or depth metrics, `validate_route`, coupling graphs (line, ring,
+  grid, heavy-hex, bowtie/QX2/QX4, QX5, Q20 Tokyo; the fixed device edge lists are as commonly published
+  in the layout-synthesis literature and should be verified against vendor documentation before use in
+  a publication). No simulator dependency.
+- **Circuit target catalog**: Berkeley B gate (`B`), `CCZ`, `Peres`, `MCX<n>` / `MCZ<n>`, and
+  state-preparation targets `W<n>`, `Dicke<n>_<k>`, `VBS<n>` through `named_state` /
+  `make_state_preparation_problem`.
+- **`pateda.rl`** (optional extra `pip install "pateda[rl]"`: torch, gymnasium, ioh): the RL operator
+  controller moved from `source_code_pateda/rl_eda` (all `rl_eda.*` imports became `pateda.rl.*`; the
+  research scripts it used to import are replaced by the self-contained `pateda.rl._recipes`;
+  `ioh` is imported lazily). `import pateda`, `pateda.autoconfig` and `pateda.rl` never import torch,
+  gymnasium or ioh.
+- **Auto-configurators**: `BanditAutoConfigurator` (disjoint LinUCB over search-state descriptors, dynamic,
+  torch-free) and `BayesianAutoConfigurator` (Gaussian-process Bayesian optimisation with expected
+  improvement over float / log / int / choice spaces, static, torch-free). `list_configurators()` is now
+  `['bandit', 'bayesian', 'pipeline', 'rl']`; the `"rl"` entry points to
+  `pateda.rl.autoconfig_adapter:RLAutoConfigurator` and reports `pip install 'pateda[rl]'` when missing.
+- **Restarts**: `IPOPRestart`, `BIPOPRestart` (Hansen 2009 budget-balanced large/small regimes) and
+  `BasinRepulsionRestart` (archive of converged optima, fresh samples drawn away from visited basins);
+  `RestartStrategy.config_delta()` hook applied by `EDA.run` (new `pop_size`, component attribute
+  overwrites; the changes are undone at the next `run()`); `StagnationRestart(reset_best_on_restart=...)`;
+  restart regeneration now supports continuous problems (`(2, n)` bounds).
+- **Multi-valued CUMDA / CFDA**: with cardinalities > 2, value 0 means "inactive" and the constraint fixes the
+  number of non-zero entries; `LearnCUMDA`, `SampleCUMDA(Range)`, `LearnCFDA`, `SampleCFDA(Range|Weighted)`,
+  `unitation_repairing(cardinality=, value_probs=)`, `SeedingUnitationConstraint` and the `CUMDA` / `CFDA`
+  wrappers accept them. Binary behaviour is unchanged.
+- **Knowledge extraction** (`network_extensions.py`): `edge_weight_matrix` (MI, Kendall |tau|, CPD strength
+  as conditional MI), `directed_modularity` and `newman_spectral_communities` (Leicht-Newman spectral
+  bisection + vertex-moving refinement), `clique_percolation_communities`, `tail_dependence_matrix`
+  (empirical) and `vine_tail_dependence` (parametric, NumPy C-vine), and the MATEDA `ViewPCStruct`
+  parallel-coordinate view (`select_edges_to_show`, `extract_substructures`, `view_pc_struct`,
+  `plot_pc_struct`).
+- **Examples**: `external_data/gnbg_external_example.py` (reads upstream GNBG `.mat` files, self-checks the
+  stored optimum on all 24 instances), `external_data/contact_graph_mrf_external_example.py`,
+  `quantum_routing/eda_qubit_routing.py`, `06_inference_and_sampling/ebna_pls_mpc_nk.py`,
+  `ebna_multiobj_sat.py`, `07_knowledge_extraction_and_visualization/bn_structure_filtering.py`.
+
+### Added (RL: roadmap §5.3 and §5.4)
+- **Hybrid action space** (`pateda.rl.hybrid`, `hybrid_agent`): `HybridFactoredEDAEnv` with nine discrete heads
+  (model, bn_learner, K, mpc, sel_type, sel_strength, weighting, elitism, **restart `off|soft|full`**) and a
+  Box of four **continuous parameter heads** (selection ratio, smoothing alpha, weighting beta, MN-FDA
+  threshold) decoded to physical ranges; inactive heads are ignored and reported (`info["inactive"]`).
+  The restart head uses `pateda.restart` regeneration (`soft` keeps half of the incumbent's loci, `full`
+  none; both keep the incumbent) and costs `pop_size` evaluations: the episode also ends when the nominal
+  budget `(budget + 1) * pop_size` is spent, so restarts are not free. Components failing at run time skip
+  the generation and are penalised (`-0.5`) instead of raising. `HybridPPO` trains it (categorical heads +
+  Gaussian head; continuous dimensions that do not influence the generation get no policy gradient).
+- **Budget- and history-aware descriptors**: `compute_descriptors(..., extended=True)` appends
+  `evals_left`, `gens_since_restart`, `restarts`, `improve_ema`, `best_age` (19 features,
+  `N_DESCRIPTORS_EXT`); the 14 base descriptors and `N_DESCRIPTORS` are unchanged, so trained policies keep
+  their observation size.
+- **Grammar alignment** (`pateda.rl.grammar_align`, `grammar_env`): `is_derivable` (checks a terminal list
+  against `pateda.pipelines.grammar.RULES`), `action_to_terminals` / `terminals_to_action` (factored space <->
+  grammar), `compatible_samplers` / `compatible_modops` derived from the productions,
+  `rl_only_extensions()` (what the grammar cannot express: K, mpc, weighting, ratio/strength, smoothing, `best`
+  elitism, mixtures of trees) and `GrammarActionSpace`, a `MultiDiscrete` space whose heads are the grammar's
+  non-terminals; every action is sanitised into a derivable pipeline and assembled with the grammar's own
+  builders (`GrammarEDAEnv`). `python -m pateda.rl.hybrid_selftest` checks the new pieces.
+- **Fix (also affects the existing factored / menu environments)**: `EDAEnv` now passes its generator to
+  learners that declare `accepts_rng` (the Tree family), as `EDA.run` does; before, `TreeEDA` episodes were not
+  reproducible under a seed. `TreeEDAM` and `MoT` (mixture of trees) still draw from NumPy's global generator
+  inside their learners, so episodes using them remain non-reproducible.
+- Caveat: in `GrammarActionSpace` every grammar learner runs on binary problems, but `LearnBINOTEARS` and
+  `LearnHBINOTEARS` need more than 25 s for one generation at n=16 / pop 40, which makes them impractical for
+  RL training (a per-step time penalty, `time_limit` / `time_coef` of `EDAEnv`, discourages them).
+- NOT validated: the performance of policies trained in the hybrid / grammar spaces (only short smoke
+  trainings were run); the earlier trained factored policies are unaffected (nothing in the old spaces
+  changed).
+
+### Changed / caveats
+- **CFDA sampling is now reproducible** under `random_seed`: the unitation repair previously drew from an
+  unseeded generator; the EDA's generator is now passed through. Seeded CFDA runs of earlier releases cannot
+  be reproduced bit-for-bit.
+- `LearnCUMDA` / `LearnCFDA` / the samplers no longer raise for non-binary cardinalities (they raise only for
+  a variable with fewer than 2 values).
+- `SampleKikuchi` exact-chordal plans cache only the structure (keyed on regions and cardinalities); table
+  values are re-read at each call. `SparseConditionalTable.sample` coerces `parent_rows` to int32; the sparse
+  Markov learner and the Student-t / NumPy-vine learners validate their inputs (range, finiteness, size).
+- IPOP / BIPOP default to `keep_best=False` and a per-run stagnation trigger (independent restarts) and cap the
+  population at 65536 (`max_pop_size=None` removes the cap; doubling is exponential). The EDA raises a clear
+  error if the sampler does not honour `n_samples` after a population-size change.
+- IPOP is not budget-matched: it spends more evaluations than a fixed-population run by design.
+- `pateda.rl` and its self-tests run from a plain install (`python -m pateda.rl.selftest`), but the research
+  training scripts (`train`, `train_factored`, `eval_*`) write to `results/rl_eda` in the current directory.
+- NOT done in this round (deferred): `stable-baselines3` is not in the `rl` extra because `pateda.rl` has its own PPO; offline 3D HP and ESA SAGA
+  spacecraft problems (§6.3.3, pending licence verification); supremacy-oriented components (§4.2, scheduled by
+  `ROADMAP_FOR_Supremacy.md`).
+
+## [Unreleased] - Phase 2 (v0.6.0) round 1: lightweight models and learners
+
+### Added
+- **`StudentTEDA`** (`learning/student_t.py`, `sampling/student_t.py`): heavy-tailed multivariate
+  Student-t EDA fitted by EM (`dof` fixed or `"auto"` from a grid by maximum likelihood).
+- **`CMAES`** (`algorithms/continuous.py`): pure-NumPy (mu/mu_w, lambda)-CMA-ES baseline with the
+  same `run()` interface (maximisation, bounds clipped).
+- **`CGA`** (compact genetic algorithm) and **`RBMEDA`** (pure-NumPy binary RBM, CD-k, warm-started
+  weights, block-Gibbs sampling; no PyTorch) in `algorithms/discrete.py`.
+- **GMRF-EDA options**: `weights_method="graphical_lasso_cv"` (|partial correlations| of a
+  `GraphicalLassoCV` precision matrix) and `cov_estimator="ledoit_wolf"` (shrinkage covariance per
+  clique), on `learn_gmrf_eda` and `GMRFEDA`.
+- **Pure-NumPy C-vine fallback** (`learning/numpy_vine.py`): Gaussian / Clayton / Gumbel (rotations
+  0, 180) / Frank / independence pair copulas (Kendall-tau inversion, log-likelihood family
+  selection, greedy root ordering, truncation). `VineEDA` / `CVineEDA` / `RVineEDA` now run without
+  `pyvinecopulib` (a warning explains the limits: no R-/D-vine search, no Joe / BB* / TLL families);
+  `PATEDA_VINE_BACKEND=numpy` forces it. D-vine / auto requests fall back to the greedy C-vine.
+- **`DTSLEDA` / `LearnDTSL`** (decision-tree Markov structure learning, Lowd & Davis 2014) on top of
+  `bayes_nets.learn_markov_structure`; informative `RuntimeError` when `bayes_nets<0.2.2`
+  (`pyproject.toml` now requires `bayes_nets>=0.2.2`). Output is a running-intersection forest
+  (`FactorizedModel`) or a `MarkovNetworkModel`.
+- **`AffEDAOverlapping` / `LearnAffinityOverlapping`** and
+  `overlapping_ap.clusters_to_junction_forest` / `has_running_intersection`: overlapping-AP clusters
+  are linked by a maximum-weight spanning forest with the running-intersection property enforced
+  (validated on 400 random cluster sets).
+- **BN-EDA scaling guards** (`learning/utils/bn_guards.py`): `mi_top_k` (top-K MI candidate parents)
+  and `max_treewidth` (moral-graph treewidth <= k, certified by a min-fill bound; arcs of the
+  widest bag are removed lowest-MI first and the CPDs re-fitted) on `LearnEBNA`, `LearnBOA`,
+  `LearnLFDA`, `LearnSARTRE`, `LearnBINOTEARS`; `LearnLFDA(score="bic_bits")` is the exact
+  bit-form LFDA score `-M*H(B,D) - alpha*PA*log2(M)`; `LearnHBOA(incremental_dg=True)` warm-starts
+  a `stable_hc` search from the previous generation's DAG after generation 0.
+- **Sparse high-cardinality `MK-EDA`**: `LearnMarkovChain(sparse=True|"auto")` /
+  `MKEDA(sparse=...)` store only observed parent contexts (`SparseConditionalTable`) and back off
+  to the smoothed marginal for unseen contexts; peak memory 3.6 MB for k=10, r=1802, N=250.
+- **Kikuchi chordal fast path**: `is_chordal_decomposition` (maximum-cardinality-search test, checked
+  against networkx) and `SampleKikuchi(exact_if_chordal=True)` / `MNEDA(exact_if_chordal=True)`:
+  exact junction-tree ancestral sampling when the regions are chordal, Gibbs otherwise.
+
+### Changed / caveats
+- Sparse `MK-EDA` uses lower-order conditionals for the first k variables (no joint table over the
+  first k+1) and its back-off prior mass is `alpha * r` spread by the marginal; `MKEDA(sparse=False)`
+  (default) is unchanged. MPC of a sparse chain raises `NotImplementedError`.
+- The treewidth guard is a **post-hoc repair** of the learned DAG (not an inline check inside the
+  greedy search), so it guarantees the bound but may remove arcs the search chose.
+- `incremental_dg` warm-starts the *skeleton* (the decision graphs are re-fitted each generation);
+  it does not update decision graphs in place.
+- **GMRF-EDA similarity sign fixed** (behaviour change): the affinity-propagation step used
+  `similarity = -(|w| + |w^T|)` for the regression weights, i.e. strongly dependent variables were
+  treated as the *least* similar and clusters mixed independent blocks. It now uses `+(|w| + |w^T|)`
+  in both weight modes (`strong_is_similar=True`, default). Pass `params['strong_is_similar']=False`
+  to `learn_gmrf_eda` (or call `_cluster_variables_affinity_propagation(..., strong_is_similar=False)`)
+  to reproduce results of releases <= 0.5.
+- Not met: `DTSLEDA` and `AffEDAOverlapping` do not solve Trap-5 (n=50) / overlapping Trap-5 (n=41)
+  with the sample sizes tried (DTSL: 47-49 of 50 at pop 3000, selection 0.3, versus 40 for
+  MN-FDA; both overlapping and disjoint AP stay at the deceptive attractor 40/50 at pop 4000, the
+  overlapping learner covering about twice as many true intra-block pairs).
+
 ## [Unreleased] - Phase 1b, fused local search and sampler ports
 
 ### Added
