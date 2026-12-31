@@ -58,6 +58,18 @@ from pateda.knowledge_extraction.transfer import (
     TransferredStructure,
     warm_start_population,
 )
+from pateda.knowledge_extraction.network_extensions import (
+    edge_weight_matrix,
+    directed_modularity,
+    newman_spectral_communities,
+    clique_percolation_communities,
+    tail_dependence_matrix,
+    vine_tail_dependence,
+    select_edges_to_show,
+    extract_substructures,
+    view_pc_struct,
+    plot_pc_struct,
+)
 from pateda.knowledge_extraction.network_measures import (
     model_to_adjacency,
     cliques_to_adjacency,
@@ -212,4 +224,16 @@ __all__ = [
     'plot_family_composition',
     'plot_tau_by_tree',
     'plot_vine_evolution',
+
+    # Network extensions (Phase 2)
+    'edge_weight_matrix',
+    'directed_modularity',
+    'newman_spectral_communities',
+    'clique_percolation_communities',
+    'tail_dependence_matrix',
+    'vine_tail_dependence',
+    'select_edges_to_show',
+    'extract_substructures',
+    'view_pc_struct',
+    'plot_pc_struct',
 ]
