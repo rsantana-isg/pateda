@@ -93,11 +93,19 @@ def main():
             py = os.path.join(venv, "bin", "python")
             subprocess.run([py, "-m", "pip", "install", "-q", "build", "twine"], check=True)
             dist = os.path.join(out, "dist")
+            # Build from the COMMITTED tree only (git archive HEAD), like CI does from a clean
+            # checkout: local dev builds (*.so in src/, build/) are never packed into the
+            # wheel, and the tracked Cython-generated .c files in the working tree are not
+            # rewritten by the build.
+            src = os.path.join(out, "src")
+            os.makedirs(src)
+            tar = subprocess.run(["git", "archive", "HEAD"], check=True, capture_output=True).stdout
+            subprocess.run(["tar", "-x", "-C", src], input=tar, check=True)
             subprocess.run([py, "-m", "build", "--sdist", "--outdir", dist], check=True,
-                           capture_output=True)
+                           capture_output=True, cwd=src)
             env = dict(os.environ, **{env_var: "1"})
             subprocess.run([py, "-m", "build", "--wheel", "--outdir", dist], check=True,
-                           capture_output=True, env=env)
+                           capture_output=True, env=env, cwd=src)
             subprocess.run([py, "-m", "twine", "check"] + glob.glob(dist + "/*"),
                            check=True, capture_output=True)
             ok("twine check passed")
