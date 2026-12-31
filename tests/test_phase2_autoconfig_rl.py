@@ -49,6 +49,10 @@ def test_rl_missing_dependency_gives_install_hint(monkeypatch):
 
 
 def test_rl_configurator_works_without_torch_for_baselines():
+    # the registry gates "rl" on torch + gymnasium being importable (pateda[rl]); without the extra
+    # create_configurator raises the install hint (see test_rl_missing_dependency_gives_install_hint)
+    pytest.importorskip("torch")
+    pytest.importorskip("gymnasium")
     cfg = create_configurator("rl")
     cfg.configure(kind="ucb1")
     a = cfg.step(np.zeros(12))
