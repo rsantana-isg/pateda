@@ -110,6 +110,9 @@ class Cache:
     selected_populations: List[np.ndarray] = field(default_factory=list)
 
 
+_ABSENT = object()      # sentinel: attribute / parameter that did not exist
+
+
 def _expected_generations(stop_condition, pop_size: int) -> Optional[int]:
     """Best-effort estimate of how many generations a run will last, for the
     cache memory pre-estimate. Reads a generation cap from MaxGenerations-style
@@ -380,6 +383,10 @@ class EDA:
         elif isinstance(cache_config, list):
             cache_config = CacheConfig.from_list(cache_config)
 
+        # Restore any configuration deltas from a previous run's restarts BEFORE
+        # CacheConfig.prepare() estimates memory using self.pop_size.
+        self._restore_restart_config()
+
         # Memory safeguard (Problem P12): if the user set a memory limit, estimate
         # the array-cache size up front and warn / degrade before running. No-op
         # (returns the same config) when memory_limit_mb is None -> default behaviour.
@@ -529,6 +536,13 @@ class EDA:
                         self.components.sampling_params),
                 )
 
+                if getattr(self, "_pop_size_changed", False) and new_pop.shape[0] != self.pop_size:
+                    raise RuntimeError(
+                        f"{type(self.components.sampling).__name__} returned {new_pop.shape[0]} "
+                        f"individuals but the restart changed the population size to "
+                        f"{self.pop_size}: this sampler does not honour 'n_samples', so "
+                        "population-size restarts (IPOP/BIPOP) are not supported with it")
+
                 # Repair if needed
                 if self.components.repairing is not None:
                     new_pop = self.components.repairing.repair(
@@ -633,12 +647,24 @@ class EDA:
                         self.n_vars, self.pop_size, self.cardinality,
                         statistics.best_individual, statistics.best_fitness_overall,
                         rng=self.rng, model=self.model, **rparams)
+                    if self.components.repairing is not None:
+                        new_pop = self.components.repairing.repair(
+                            new_pop,
+                            self.cardinality,
+                            rng=self.rng,
+                            **self.components.repairing_params,
+                        )
                     try:
-                        self.population = new_pop
-                        self.fitness = self.evaluate_fitness(new_pop)
+                        new_fit = self.evaluate_fitness(new_pop)
                     except BudgetExhausted:
+                        # Discard unapplied delta if budget ran out mid-restart
+                        if hasattr(self.components.restart, "config_delta"):
+                            self.components.restart.config_delta()
                         break
+                    self.population = new_pop
+                    self.fitness = new_fit
                     self.model = None
+                    self._apply_restart_delta(new_pop)
                     statistics.custom.setdefault("restart_generations", []).append(
                         self.generation)
                     if hasattr(self.components.restart, "notify_restart"):
@@ -782,6 +808,66 @@ class EDA:
             print(f"  at generation {statistics.generation_found}")
 
         return statistics, cache
+
+    def _apply_restart_delta(self, new_pop: np.ndarray) -> None:
+        """Apply the optional configuration change a restart strategy requests
+        (:meth:`RestartStrategy.config_delta`): a new population size (IPOP / BIPOP) and/or
+        attribute overwrites on the selection / learning / sampling / replacement components."""
+        restart = self.components.restart
+        delta = restart.config_delta() if hasattr(restart, "config_delta") else None
+        if new_pop is not None and new_pop.shape[0] != self.pop_size:
+            delta = dict(delta or {})
+            delta.setdefault("pop_size", int(new_pop.shape[0]))
+        if not delta:
+            return
+        saved = self.__dict__.setdefault("_restart_saved", {})   # originals, restored at the next run()
+        new_size = delta.get("pop_size")
+        if new_size is not None and int(new_size) != self.pop_size:
+            sampler = self.components.sampling
+            saved.setdefault("pop_size", self.pop_size)
+            saved.setdefault("n_samples_attr", getattr(sampler, "n_samples", _ABSENT))
+            saved.setdefault("n_samples_param",
+                             self.components.sampling_params.get("n_samples", _ABSENT))
+            self.pop_size = int(new_size)
+            if hasattr(sampler, "n_samples"):
+                sampler.n_samples = self.pop_size
+            self.components.sampling_params["n_samples"] = self.pop_size
+            self._pop_size_changed = True
+        for comp_name, attrs in (delta.get("attributes") or {}).items():
+            if comp_name not in ("selection", "learning", "sampling", "replacement"):
+                raise ValueError(f"unknown component {comp_name!r} in restart config delta")
+            comp = getattr(self.components, comp_name)
+            for attr, value in attrs.items():
+                if not hasattr(comp, attr):
+                    raise AttributeError(
+                        f"restart config delta: {type(comp).__name__} has no attribute {attr!r}")
+                saved.setdefault(("attr", comp_name, attr), getattr(comp, attr))
+                if callable(value):
+                    n_r = getattr(restart, "n_restarts", 0) + 1
+                    value = value(n_r, getattr(comp, attr))
+                setattr(comp, attr, value)
+
+    def _restore_restart_config(self) -> None:
+        """Undo the configuration changes of a previous run's restarts (population size,
+        sampler ``n_samples`` and component attributes) so that ``run()`` is repeatable."""
+        saved = self.__dict__.pop("_restart_saved", None)
+        if not saved:
+            return
+        for key, old in saved.items():
+            if key == "pop_size":
+                self.pop_size = old
+            elif key == "n_samples_attr":
+                if old is not _ABSENT:
+                    self.components.sampling.n_samples = old
+            elif key == "n_samples_param":
+                if old is _ABSENT:
+                    self.components.sampling_params.pop("n_samples", None)
+                else:
+                    self.components.sampling_params["n_samples"] = old
+            else:
+                _, comp_name, attr = key
+                setattr(getattr(self.components, comp_name), attr, old)
+        self._pop_size_changed = False
 
     @property
     def n_evaluations(self) -> int:

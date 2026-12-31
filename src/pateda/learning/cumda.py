@@ -96,7 +96,9 @@ class LearnCUMDA(LearningMethod):
         Args:
             generation: Current generation number
             n_vars: Number of variables
-            cardinality: Variable cardinalities (should be all 2 for binary)
+            cardinality: Variable cardinalities.  All 2: classic binary CUMDA (constraint on the
+                number of ones).  Some > 2: multi-valued CUMDA, where value 0 means
+                "inactive" and the constraint fixes the number of non-zero entries
             population: Selected population to learn from (pop_size, n_vars)
             fitness: Fitness values (not used for CUMDA learning)
             **params: Additional parameters
@@ -116,9 +118,12 @@ class LearnCUMDA(LearningMethod):
         # Customized selection: count-scale weights (N * p) or None for uniform.
         weights = count_weights_from_p(params.get("p"), pop_size)
 
-        # Verify binary variables
-        if not np.all(cardinality == 2):
-            raise ValueError("CUMDA only works with binary variables (cardinality=2)")
+        cardinality = np.asarray(cardinality, dtype=int)
+        if cardinality.ndim == 0:
+            cardinality = np.full(n_vars, int(cardinality), dtype=int)
+        if np.any(cardinality < 2):
+            raise ValueError("CUMDA needs every variable to have at least 2 values")
+        multivalued = bool(np.any(cardinality > 2))
 
         # Create univariate structure (each variable is independent in structure)
         # Format: [n_overlap, n_new, overlap_indices..., new_indices...]
@@ -132,6 +137,15 @@ class LearnCUMDA(LearningMethod):
         # For CUMDA, we need P(x_i = 1) to use in sampling
         tables = []
         for var_idx in range(n_vars):
+            if multivalued:
+                # multi-valued: full marginal over r_i values; value 0 means "inactive"
+                r = int(cardinality[var_idx])
+                counts = weighted_univariate_counts(population[:, var_idx], r, weights).astype(float)
+                if alpha > 0:
+                    counts = counts + alpha
+                total = counts.sum()
+                tables.append(counts / total if total > 0 else np.full(r, 1.0 / r))
+                continue
             # (Weighted) count of each value (0 and 1)
             counts = weighted_univariate_counts(population[:, var_idx], 2, weights)
             count_0 = counts[0]
@@ -160,6 +174,7 @@ class LearnCUMDA(LearningMethod):
                 "model_type": "CUMDA",
                 "alpha": alpha,
                 "constraint_type": "unitation",
+                "multivalued": multivalued,
             },
         )
 

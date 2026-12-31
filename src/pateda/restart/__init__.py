@@ -18,6 +18,11 @@ from pateda.restart.triggers import (
     CompositeRestart,
     luby,
 )
+from pateda.restart.population_restarts import (
+    IPOPRestart,
+    BIPOPRestart,
+    BasinRepulsionRestart,
+)
 
 __all__ = [
     "RestartMethod",
@@ -27,4 +32,7 @@ __all__ = [
     "ScheduledRestart",
     "CompositeRestart",
     "luby",
+    "IPOPRestart",
+    "BIPOPRestart",
+    "BasinRepulsionRestart",
 ]

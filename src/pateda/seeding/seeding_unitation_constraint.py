@@ -41,7 +41,8 @@ class SeedingUnitationConstraint(SeedingMethod):
             cardinality: Vector with the cardinality of all variables (should be 2 for binary)
             rng: Random number generator (None = create new generator)
             **params: Additional parameters
-                num_ones (int): Number of ones in each binary solution (must be in [1, n_vars-1])
+                num_ones (int): Number of ones in each binary solution (must be in [1, n_vars-1]);
+                    with multi-valued variables, the number of non-zero entries
 
         Returns:
             Population as (pop_size, n_vars) array where each row has exactly num_ones ones
@@ -58,19 +59,36 @@ class SeedingUnitationConstraint(SeedingMethod):
         num_ones = params['num_ones']
 
         # Validate num_ones
-        if not (1 <= num_ones < n_vars):
+        if not (0 <= num_ones <= n_vars):
             raise ValueError(
-                f"num_ones must be in [1, {n_vars-1}], got {num_ones}"
+                f"num_ones must be in [0, {n_vars}], got {num_ones}"
             )
 
         # Initialize population with zeros
         new_pop = np.zeros((pop_size, n_vars), dtype=int)
+        if num_ones == 0:
+            return new_pop
 
-        # For each individual, randomly place num_ones ones
+        card = np.asarray(cardinality, dtype=int)
+        if card.ndim == 0:
+            card = np.full(n_vars, int(card), dtype=int)
+        elif card.shape != (n_vars,):
+            card = np.broadcast_to(card, (n_vars,)).astype(int)
+        multivalued = bool(np.any(card > 2))
+        if int(np.sum(card >= 2)) < num_ones:
+            raise ValueError("fewer variables with a non-zero value than num_ones")
+        # For each individual, randomly place num_ones non-zero entries
         for i in range(pop_size):
             # Generate random permutation of variable indices
             perm = rng.permutation(n_vars)
-            # Set the first num_ones positions to 1
-            new_pop[i, perm[:num_ones]] = 1
+            pos = perm[:num_ones]
+            if np.any(card[pos] < 2):
+                pos = perm[card[perm] >= 2][:num_ones]
+            if not multivalued:
+                # Set the selected positions to 1
+                new_pop[i, pos] = 1
+            else:
+                # multi-valued: num_ones non-zero entries, each with a uniform non-zero value
+                new_pop[i, pos] = 1 + (rng.random(pos.size) * (card[pos] - 1)).astype(int)
 
         return new_pop

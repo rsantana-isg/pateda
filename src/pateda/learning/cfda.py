@@ -124,7 +124,8 @@ class LearnCFDA(LearningMethod):
         Args:
             generation: Current generation number
             n_vars: Number of variables
-            cardinality: Variable cardinalities (should be all 2 for binary)
+            cardinality: Variable cardinalities (all 2 = binary constraint on the number of
+                ones; some > 2 = multi-valued, the constraint counts non-zero entries)
             population: Selected population to learn from (pop_size, n_vars)
             fitness: Fitness values (not used for CFDA learning)
             **params: Additional parameters
@@ -134,11 +135,10 @@ class LearnCFDA(LearningMethod):
             Learned FactorizedModel with factorized structure
 
         Raises:
-            ValueError: If cardinalities are not binary
+            ValueError: If some variable has fewer than 2 values
         """
-        # Verify binary variables
-        if not np.all(cardinality == 2):
-            raise ValueError("CFDA only works with binary variables (cardinality=2)")
+        if np.any(np.asarray(cardinality) < 2):
+            raise ValueError("CFDA needs every variable to have at least 2 values")
 
         # Get or create clique structure
         cliques = params.get("cliques", self.cliques)
@@ -170,6 +170,7 @@ class LearnCFDA(LearningMethod):
                 "model_type": "CFDA",
                 "constraint_type": "unitation",
                 "n_cliques": cliques.shape[0],
+                "multivalued": bool(np.any(np.asarray(cardinality) > 2)),
             },
         )
 

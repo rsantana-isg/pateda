@@ -20,6 +20,12 @@ import numpy as np
 from pateda.core.components import RestartMethod
 
 
+def _is_continuous(cardinality) -> bool:
+    """Continuous problems pass their bounds as a ``(2, n_vars)`` float array."""
+    c = np.asarray(cardinality)
+    return c.ndim == 2 and c.shape[0] == 2
+
+
 def _as_cardinality(cardinality, n_vars: int) -> np.ndarray:
     c = np.asarray(cardinality)
     if c.ndim == 0:
@@ -68,25 +74,49 @@ class RestartStrategy(RestartMethod):
         ``keep_best`` and an incumbent is available."""
         if rng is None:
             rng = np.random.default_rng()
-        card = _as_cardinality(cardinality, n_vars)
 
-        # Fully random population (per-variable uniform over its domain).
-        new_pop = np.empty((pop_size, n_vars), dtype=int)
-        for j in range(n_vars):
-            new_pop[:, j] = rng.integers(0, int(card[j]), size=pop_size)
+        new_pop = self._random_population(n_vars, pop_size, cardinality, rng)
 
         # Partial (soft) restart: keep a fraction of the incumbent's loci fixed.
         if (self.regeneration == "partial" and self.keep_fraction > 0.0
                 and incumbent is not None):
-            incumbent = np.asarray(incumbent, dtype=int)
+            incumbent = np.asarray(incumbent, dtype=new_pop.dtype)
             keep_mask = rng.random((pop_size, n_vars)) < self.keep_fraction
             new_pop = np.where(keep_mask, incumbent[None, :], new_pop)
 
         # k=1 elitism: inject the incumbent as one individual.
         if self.keep_best and incumbent is not None:
-            new_pop[0] = np.asarray(incumbent, dtype=int)
+            new_pop[0] = np.asarray(incumbent, dtype=new_pop.dtype)
 
         return new_pop
+
+    @staticmethod
+    def _random_population(n_vars: int, pop_size: int, cardinality, rng) -> np.ndarray:
+        """Uniform random population: integers per variable, or uniform in the bounds
+        for continuous problems (``cardinality`` of shape ``(2, n_vars)``)."""
+        if _is_continuous(cardinality):
+            b = np.asarray(cardinality, dtype=float)
+            return b[0][None, :] + rng.random((pop_size, n_vars)) * (b[1] - b[0])[None, :]
+        card = _as_cardinality(cardinality, n_vars)
+        new_pop = np.empty((pop_size, n_vars), dtype=int)
+        for j in range(n_vars):
+            new_pop[:, j] = rng.integers(0, int(card[j]), size=pop_size)
+        return new_pop
+
+    def config_delta(self) -> Optional[dict]:
+        """Optional configuration change to apply right after the last :meth:`regenerate`.
+
+        Returns ``None`` (default: nothing to change) or a dict with any of
+
+        * ``"pop_size"``: new population size (the EDA also updates the sampler's ``n_samples``),
+        * ``"attributes"``: ``{"selection" | "learning" | "sampling" | "replacement":
+          {attr: value}}`` -- existing attributes of those components to overwrite
+          (e.g. ``{"selection": {"ratio": 0.3}, "learning": {"alpha": 0.5}}``).
+
+        ``EDA.run`` calls this hook once per restart; strategies that never change the
+        configuration need not override it.
+        """
+        return None
 
     def reset(self) -> None:
         """Reset per-restart detector state. Subclasses override and should call

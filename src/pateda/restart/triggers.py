@@ -31,13 +31,22 @@ class StagnationRestart(RestartStrategy):
         Consecutive stagnating generations tolerated before a restart fires.
     epsilon : float
         Minimum best-fitness increase that counts as an improvement.
+    reset_best_on_restart : bool
+        ``False`` (default): improvement is measured against the best fitness seen in the whole
+        run, so after a restart the new population must beat the incumbent to count as
+        progress (a restart then fires again after ``patience`` generations without a new
+        global best).  ``True``: improvement is measured per restart run -- the reference is
+        cleared at every restart, so each restarted run is judged on its own progress.  This is
+        what population-sizing schemes (IPOP / BIPOP) need.
     keep_best, regeneration, keep_fraction : see :class:`RestartStrategy`.
     """
 
-    def __init__(self, patience: int = 10, epsilon: float = 1e-6, **kwargs):
+    def __init__(self, patience: int = 10, epsilon: float = 1e-6,
+                 reset_best_on_restart: bool = False, **kwargs):
         super().__init__(**kwargs)
         self.patience = int(patience)
         self.epsilon = float(epsilon)
+        self.reset_best_on_restart = bool(reset_best_on_restart)
         self._best: Optional[float] = None
         self._stall = 0
 
@@ -53,8 +62,15 @@ class StagnationRestart(RestartStrategy):
     def reset(self) -> None:
         # Keep the incumbent-best reference so a post-restart random population
         # (which is typically worse) does not immediately re-trigger; only the
-        # stall counter is cleared.
+        # stall counter is cleared -- unless per-run measurement was requested.
         self._stall = 0
+        if self.reset_best_on_restart:
+            self._best = None
+
+    def reset_all(self) -> None:
+        super().reset_all()
+        self._stall = 0
+        self._best = None
 
 
 class ConvergenceRestart(RestartStrategy):
@@ -171,3 +187,11 @@ class CompositeRestart(RestartStrategy):
     def reset(self) -> None:
         for s in self.strategies:
             s.reset()
+
+    def reset_all(self) -> None:
+        super().reset_all()
+        for s in self.strategies:
+            if hasattr(s, "reset_all"):
+                s.reset_all()
+            else:
+                s.reset()

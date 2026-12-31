@@ -32,6 +32,36 @@ from pateda.core.models import Model, FactorizedModel
 from pateda.sampling.utils import stochastic_universal_sampling
 
 
+def _nonzero_value_tables(model: FactorizedModel, n_vars: int):
+    """Per-variable probability of being non-zero and the distribution of its non-zero value.
+
+    Binary models store ``[p(0), p(1)]`` (``p_nz = p(1)``, the only non-zero value is 1);
+    multi-valued models store the full marginal over ``r_i`` values (``p_nz = sum(p[1:])``).
+    """
+    tables = [np.asarray(t, dtype=float) for t in model.parameters]
+    p_nz = np.array([t[1:].sum() for t in tables])
+    values = [t[1:] for t in tables]
+    return p_nz, values
+
+
+def _assign_nonzero_values(pop: np.ndarray, values, cardinality, rng) -> None:
+    """Replace the 1s marking active entries with values drawn from each variable's
+    conditional distribution over its non-zero values (in place; binary => no-op)."""
+    card_arr = np.asarray(cardinality, dtype=int)
+    if card_arr.ndim == 0:
+        card_arr = np.full(pop.shape[1], int(card_arr), dtype=int)
+    for v in range(pop.shape[1]):
+        r = int(card_arr[v])
+        if r <= 2:
+            continue
+        rows = np.flatnonzero(pop[:, v] != 0)
+        if rows.size == 0:
+            continue
+        w = np.asarray(values[v], dtype=float)
+        w = w / w.sum() if w.sum() > 0 else np.full(r - 1, 1.0 / (r - 1))
+        pop[rows, v] = 1 + rng.choice(r - 1, size=rows.size, p=w)
+
+
 class SampleCUMDA(SamplingMethod):
     """
     Sample population from a CUMDA model with unitation constraint
@@ -132,7 +162,8 @@ class SampleCUMDA(SamplingMethod):
         Args:
             n_vars: Number of variables
             model: FactorizedModel learned by CUMDA
-            cardinality: Variable cardinalities (should be all 2)
+            cardinality: Variable cardinalities (all 2 = binary; some > 2 = the constraint
+                counts non-zero entries and active entries take values from the model)
             aux_pop: Auxiliary population (not used)
             aux_fitness: Auxiliary fitness (not used)
             rng: Random number generator (optional)
@@ -153,9 +184,9 @@ class SampleCUMDA(SamplingMethod):
         if not isinstance(model, FactorizedModel):
             raise TypeError(f"Expected FactorizedModel, got {type(model)}")
 
-        # Verify binary variables
-        if not np.all(cardinality == 2):
-            raise ValueError("CUMDA only works with binary variables (cardinality=2)")
+        cardinality = np.asarray(cardinality)
+        if np.any(cardinality < 2):
+            raise ValueError("CUMDA needs every variable to have at least 2 values")
 
         # Get parameters
         n_samples = params.get("n_samples", self.n_samples)
@@ -166,8 +197,7 @@ class SampleCUMDA(SamplingMethod):
             raise ValueError(f"n_ones ({n_ones}) must be between 0 and {n_vars}")
 
         # Extract marginal probabilities p(x_i = 1) from the model
-        tables = model.parameters
-        p_ones = np.array([table[1] for table in tables])  # p(x_i=1) for each variable
+        p_ones, values = _nonzero_value_tables(model, n_vars)   # p(x_i != 0) for each variable
 
         # Normalize to get selection probabilities
         # q_i = p^s_i(x_i=1,t) / S where S = sum of all p^s_j(x_j=1,t)
@@ -185,6 +215,8 @@ class SampleCUMDA(SamplingMethod):
         # Sample each individual (exactly n_ones distinct variables set to 1)
         for i in range(n_samples):
             new_pop[i, self._draw(q_probs, n_ones, rng)] = 1
+        if np.any(cardinality > 2):
+            _assign_nonzero_values(new_pop, values, cardinality, rng)
 
         return new_pop
 
@@ -242,7 +274,8 @@ class SampleCUMDARange(SamplingMethod):
         Args:
             n_vars: Number of variables
             model: FactorizedModel learned by CUMDA
-            cardinality: Variable cardinalities (should be all 2)
+            cardinality: Variable cardinalities (all 2 = binary; some > 2 = the constraint
+                counts non-zero entries and active entries take values from the model)
             aux_pop: Auxiliary population (not used)
             aux_fitness: Auxiliary fitness (not used)
             rng: Random number generator (optional)
@@ -264,9 +297,9 @@ class SampleCUMDARange(SamplingMethod):
         if not isinstance(model, FactorizedModel):
             raise TypeError(f"Expected FactorizedModel, got {type(model)}")
 
-        # Verify binary variables
-        if not np.all(cardinality == 2):
-            raise ValueError("CUMDA only works with binary variables (cardinality=2)")
+        cardinality = np.asarray(cardinality)
+        if np.any(cardinality < 2):
+            raise ValueError("CUMDA needs every variable to have at least 2 values")
 
         # Get parameters
         n_samples = params.get("n_samples", self.n_samples)
@@ -282,8 +315,7 @@ class SampleCUMDARange(SamplingMethod):
             raise ValueError(f"min_ones ({min_ones}) must be <= max_ones ({max_ones})")
 
         # Extract marginal probabilities p(x_i = 1) from the model
-        tables = model.parameters
-        p_ones = np.array([table[1] for table in tables])
+        p_ones, values = _nonzero_value_tables(model, n_vars)
 
         # Normalize to get selection probabilities
         S = np.sum(p_ones)
@@ -302,5 +334,7 @@ class SampleCUMDARange(SamplingMethod):
             if n_ones_this > 0:
                 selected_indices = drawer._draw(q_probs, n_ones_this, rng)
                 new_pop[i, selected_indices] = 1
+        if np.any(cardinality > 2):
+            _assign_nonzero_values(new_pop, values, cardinality, rng)
 
         return new_pop

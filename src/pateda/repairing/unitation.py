@@ -9,7 +9,7 @@ Ported to Python: 2025
 """
 
 import numpy as np
-from typing import Tuple, Optional
+from typing import Optional, Sequence, Tuple
 
 
 def unitation_repairing(
@@ -17,6 +17,8 @@ def unitation_repairing(
     range_values: Tuple[int, int],
     repairing_params: Optional[dict] = None,
     rng: Optional[np.random.Generator] = None,
+    cardinality: Optional[np.ndarray] = None,
+    value_probs: Optional[Sequence[np.ndarray]] = None,
 ) -> np.ndarray:
     """
     Repair binary solutions to ensure the number of ones is within specified bounds.
@@ -39,6 +41,16 @@ def unitation_repairing(
     rng : Optional[np.random.Generator], default=None
         Random generator used to pick the flipped variables.  Pass one for
         reproducible repairs; ``None`` uses a fresh unseeded generator.
+    cardinality : Optional[np.ndarray], default=None
+        Variable cardinalities.  ``None`` or all ``<= 2``: the binary behaviour described
+        above.  If some variable has more than two values the constraint is generalised to
+        the **number of non-zero entries** (value ``0`` = inactive): too few non-zero entries
+        -> random zero entries receive a non-zero value; too many -> random non-zero entries
+        are set to ``0``.
+    value_probs : Optional[Sequence[np.ndarray]], default=None
+        Multi-valued case only: ``value_probs[i]`` are the probabilities of the non-zero values
+        ``1..r_i-1`` of variable ``i`` used when an entry must be activated (renormalised;
+        default uniform).
 
     Returns
     -------
@@ -65,6 +77,12 @@ def unitation_repairing(
         rng = np.random.default_rng()
     n_individuals, n_variables = pop.shape
     new_pop = pop.copy()
+    if cardinality is not None:
+        card_arr = np.asarray(cardinality, dtype=int)
+        if card_arr.ndim == 0:
+            card_arr = np.full(n_variables, int(card_arr), dtype=int)
+        if np.any(card_arr > 2):
+            return _nonzero_repairing(new_pop, range_values, rng, card_arr, value_probs)
 
     for i in range(n_individuals):
         n_ones = np.sum(pop[i, :])
@@ -89,3 +107,32 @@ def unitation_repairing(
             new_pop[i, selected_ones] = 0
 
     return new_pop
+
+
+def _nonzero_repairing(pop, range_values, rng, cardinality, value_probs):
+    """Multi-valued generalisation: keep the number of non-zero entries within the range."""
+    n_individuals, n_variables = pop.shape
+    can_activate = cardinality >= 2
+    if range_values[0] > int(can_activate.sum()):
+        raise ValueError(
+            f"cannot have {range_values[0]} non-zero entries: only {int(can_activate.sum())} "
+            "variables have a non-zero value")
+    for i in range(n_individuals):
+        row = pop[i]
+        nonzero = np.flatnonzero(row != 0)
+        n_nz = nonzero.size
+        if n_nz < range_values[0]:
+            cand = np.flatnonzero((row == 0) & can_activate)
+            chosen = rng.choice(cand, size=range_values[0] - n_nz, replace=False)
+            for v in chosen:
+                r = int(cardinality[v])
+                if value_probs is not None and value_probs[v] is not None:
+                    w = np.asarray(value_probs[v], dtype=float)[: r - 1]
+                    w = w / w.sum() if w.sum() > 0 else np.full(r - 1, 1.0 / (r - 1))
+                    row[v] = 1 + int(rng.choice(r - 1, p=w))
+                else:
+                    row[v] = 1 + int(rng.integers(0, r - 1))
+        elif n_nz > range_values[1]:
+            chosen = rng.choice(nonzero, size=n_nz - range_values[1], replace=False)
+            row[chosen] = 0
+    return pop

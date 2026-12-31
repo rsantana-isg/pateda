@@ -110,9 +110,9 @@ class SampleCFDA(SamplingMethod):
         if not isinstance(model, FactorizedModel):
             raise TypeError(f"Expected FactorizedModel, got {type(model)}")
 
-        # Verify binary variables
-        if not np.all(cardinality == 2):
-            raise ValueError("CFDA only works with binary variables (cardinality=2)")
+        cardinality = np.asarray(cardinality)
+        if np.any(cardinality < 2):
+            raise ValueError("CFDA needs every variable to have at least 2 values")
 
         # Get parameters
         n_samples = params.get("n_samples", self.n_samples)
@@ -133,7 +133,8 @@ class SampleCFDA(SamplingMethod):
 
         # Step 2: Repair to satisfy unitation constraint
         range_values = (n_ones, n_ones)  # Exact constraint
-        constrained_pop = unitation_repairing(unconstrained_pop, range_values)
+        constrained_pop = unitation_repairing(unconstrained_pop, range_values, rng=rng,
+                                              cardinality=cardinality)
 
         return constrained_pop
 
@@ -203,9 +204,9 @@ class SampleCFDARange(SamplingMethod):
         if not isinstance(model, FactorizedModel):
             raise TypeError(f"Expected FactorizedModel, got {type(model)}")
 
-        # Verify binary variables
-        if not np.all(cardinality == 2):
-            raise ValueError("CFDA only works with binary variables (cardinality=2)")
+        cardinality = np.asarray(cardinality)
+        if np.any(cardinality < 2):
+            raise ValueError("CFDA needs every variable to have at least 2 values")
 
         # Get parameters
         n_samples = params.get("n_samples", self.n_samples)
@@ -231,7 +232,8 @@ class SampleCFDARange(SamplingMethod):
 
         # Step 2: Repair to satisfy unitation range constraint
         range_values = (min_ones, max_ones)
-        constrained_pop = unitation_repairing(unconstrained_pop, range_values)
+        constrained_pop = unitation_repairing(unconstrained_pop, range_values, rng=rng,
+                                              cardinality=cardinality)
 
         return constrained_pop
 
@@ -306,12 +308,16 @@ class SampleCFDAWeighted(SamplingMethod):
         if not isinstance(model, FactorizedModel):
             raise TypeError(f"Expected FactorizedModel, got {type(model)}")
 
-        if not np.all(cardinality == 2):
-            raise ValueError("CFDA only works with binary variables")
+        cardinality = np.asarray(cardinality)
+        if np.any(cardinality < 2):
+            raise ValueError("CFDA needs every variable to have at least 2 values")
 
         n_samples = params.get("n_samples", self.n_samples)
         n_ones = params.get("n_ones", self.n_ones)
         alpha = params.get("alpha", self.alpha)
+
+        if n_ones < 0 or n_ones > n_vars:
+            raise ValueError(f"n_ones ({n_ones}) must be between 0 and n_vars ({n_vars})")
 
         # Create biased model
         target_prob = n_ones / n_vars  # Uniform probability to get n_ones
@@ -328,7 +334,8 @@ class SampleCFDAWeighted(SamplingMethod):
 
         # Repair to ensure exact constraint
         range_values = (n_ones, n_ones)
-        constrained_pop = unitation_repairing(unconstrained_pop, range_values)
+        constrained_pop = unitation_repairing(unconstrained_pop, range_values, rng=rng,
+                                              cardinality=cardinality)
 
         return constrained_pop
 
@@ -352,15 +359,19 @@ class SampleCFDAWeighted(SamplingMethod):
         # For full factorizations, this is an approximation
 
         biased_tables = []
-        for table in model.parameters:
-            # Assume binary for now
-            if len(table) == 2:
-                # Univariate marginal: [p(x=0), p(x=1)]
-                p_one = table[1]
-                # Blend with target
-                biased_p_one = alpha * p_one + (1 - alpha) * target_prob
-                biased_p_zero = 1 - biased_p_one
-                biased_table = np.array([biased_p_zero, biased_p_one])
+        for k, table in enumerate(model.parameters):
+            row = model.structure[k]
+            univariate = int(row[0]) == 0 and int(row[1]) == 1
+            if univariate and len(table) >= 2:
+                # Univariate marginal [p(x=0), p(x=1), ...]: blend the mass of the non-zero
+                # values (binary: p(x=1)) with the target, keeping their relative proportions
+                p_nz = float(np.sum(table[1:]))
+                biased_nz = float(np.clip(alpha * p_nz + (1 - alpha) * target_prob, 0.0, 1.0))
+                if len(table) == 2:
+                    biased_table = np.array([1 - biased_nz, biased_nz])
+                else:
+                    rel = (table[1:] / p_nz) if p_nz > 0 else np.full(len(table) - 1, 1.0 / (len(table) - 1))
+                    biased_table = np.concatenate([[1 - biased_nz], biased_nz * rel])
                 biased_tables.append(biased_table)
             else:
                 # Multi-variable factor: bias all configurations proportionally

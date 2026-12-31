@@ -65,7 +65,9 @@ class UnitationRepairing(RepairingMethod):
 
         Args:
             population: Population to repair (pop_size, n_vars)
-            cardinality: Variable cardinalities (not used for binary)
+            cardinality: Variable cardinalities.  Binary problems repair the number of ones;
+                if some variable has more than two values the constraint counts the
+                non-zero entries (see :func:`unitation_repairing`)
             rng: Random generator (the EDA passes its own, making runs
                 reproducible for a fixed ``random_seed``)
             **params: Additional parameters
@@ -83,7 +85,8 @@ class UnitationRepairing(RepairingMethod):
         range_values = (min_ones, max_ones)
 
         # Apply unitation repairing
-        repaired_pop = unitation_repairing(population, range_values, rng=rng)
+        repaired_pop = unitation_repairing(population, range_values, rng=rng,
+                                           cardinality=cardinality)
 
         return repaired_pop
 

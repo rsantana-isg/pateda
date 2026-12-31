@@ -62,16 +62,18 @@ class TestCUMDALearning:
         p_ones = np.array([table[1] for table in model.parameters])
         assert np.mean(p_ones[-5:]) > np.mean(p_ones[:5])
 
-    def test_cumda_requires_binary(self):
-        """Test that CUMDA raises error for non-binary variables"""
+    def test_cumda_accepts_multivalued_and_rejects_single_valued(self):
+        """Phase 2: ternary variables are supported (non-zero-count constraint); a variable
+        with fewer than two values is still rejected."""
         learner = LearnCUMDA()
         n_vars = 10
-        cardinality = np.full(n_vars, 3)  # Ternary, not binary
         population = np.zeros((10, n_vars), dtype=int)
         fitness = np.ones(10)
 
-        with pytest.raises(ValueError, match="binary"):
-            learner.learn(0, n_vars, cardinality, population, fitness)
+        model = learner.learn(0, n_vars, np.full(n_vars, 3), population, fitness)
+        assert model.metadata["multivalued"] and all(len(t) == 3 for t in model.parameters)
+        with pytest.raises(ValueError, match="at least 2 values"):
+            learner.learn(0, n_vars, np.full(n_vars, 1), population, fitness)
 
     def test_cumda_with_laplace_smoothing(self):
         """Test CUMDA with Laplace smoothing"""
@@ -218,15 +220,17 @@ class TestCFDALearning:
         # Should have n_vars/block_size cliques
         assert model.structure.shape[0] == n_vars // block_size
 
-    def test_cfda_requires_binary(self):
-        """Test that CFDA requires binary variables"""
+    def test_cfda_accepts_multivalued_and_rejects_single_valued(self):
+        """Phase 2: ternary variables are supported (non-zero-count constraint); a variable
+        with fewer than two values is still rejected."""
         learner = LearnCFDA()
         n_vars = 10
-        cardinality = np.full(n_vars, 3)  # Ternary
         population = np.zeros((10, n_vars), dtype=int)
 
-        with pytest.raises(ValueError, match="binary"):
-            learner.learn(0, n_vars, cardinality, population, np.ones(10))
+        model = learner.learn(0, n_vars, np.full(n_vars, 3), population, np.ones(10))
+        assert model.parameters[0].size == 3
+        with pytest.raises(ValueError, match="at least 2 values"):
+            learner.learn(0, n_vars, np.full(n_vars, 1), population, np.ones(10))
 
     def test_create_overlapping_windows(self):
         """Test overlapping windows clique creation"""
