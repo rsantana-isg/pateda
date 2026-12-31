@@ -18,6 +18,80 @@ All notable changes to `pateda` are documented here. The format follows
   releases.
 * Every warning message names the replacement.
 
+## [Unreleased] - Change requests G2/G3, M1-M3 (grammar + meta-search)
+
+Implements the P1 items G2, G3, M1, M2 and M3 of `PATEDA_CHANGE_REQUESTS.md`. Every
+default reproduces the previous behaviour: an empty θ, `objectives="legacy"` and no budget give
+the same pipelines, the same `quality` / `runtime` and the same random derivations as before.
+
+### Added
+- **G2 – parameterised terminals** (`pateda.pipelines.grammar`): `ParamSpec` (name, type, range, log
+  scale, default) and `Terminal.params`; `PipelineSpec.theta` carries the values (population size,
+  selection ratio, tournament size, Boltzmann beta, learner `max_parents` / `k` / smoothing, RTR
+  window, local-search fraction and budget, mutation probability, prune `K`, ...). Factories read the
+  resolved θ from `ctx["theta"]`; `theta["pop_size"]` / `theta["n_gen"]` override the arguments of
+  `build_pipeline`. θ is normalised (coerced, clipped, defaults and inactive keys dropped; unknown
+  names raise). `PipelineSpec.param_schema()` / `resolved_theta()` expose the schema for later
+  continuous refinement.
+- **G3 – serialisation**: `PipelineSpec.to_dict` / `from_dict` / `to_string` / `from_string`
+  (canonical, round-trippable), `build_pipeline` / `build_components` accept a spec, its dict, its
+  string or a derivation, `terminals_to_candidate()` (leaderboard record). `MaxEvaluations` is now a
+  terminal (not a production of the `Stop` rule, so random derivations are unchanged).
+- **M3 – unique-evaluation accounting**: `EDA(..., cache_evaluations=True)` memoises repeated solutions
+  inside a run; they are not re-evaluated and do not consume a `MaxEvaluations` budget. New
+  `Statistics.n_evaluations`, `n_unique_evals`, `n_calls`, `duplicate_fraction`,
+  `evaluations_at_best`. Standalone `pateda.stop_conditions.EvaluationCache` objective wrapper (batch
+  hook kept, only unseen distinct rows reach the objective).
+- **M1/M2 – meta-optimizer** (`PipelineMetaOptimizer`): `problem` may be a list of `MetaProblem`
+  (cells x instances) with per-problem `budget` / `weight` / `success_tol`; `budget=` caps inner runs
+  with `MaxEvaluations` counted in unique evaluations (`inner_gen` becomes a safety cap, runs stop at
+  the optimum); `objectives=` selects the metric set (`"legacy"`, `"success"`, `"evals_given_success"`,
+  `"success_evals"` or any tuple of `quality`, `success`, `evals`, `time`); NSGA-II dominance and
+  crowding work for any number of objectives. `PipelineIndividual.metrics` and
+  `MetaResult.best_by()` expose all metrics.
+
+### Changed
+- `PipelineIndividual.signature()` includes θ, so pipelines that differ only in θ are cached
+  separately. `PipelineSpec.terminals` no longer takes part in equality. The internal
+  `_evaluate_spec_worker` takes a new payload and returns `(quality, runtime, feasible, metrics)`.
+
+### Added (second tranche: G1, G4, M4-M7, R1-R6)
+- **G1/G4 vocabulary** (`pateda.pipelines.vocabulary`, registered on import; not productions of the base
+  `RULES`, so default derivations are unchanged; `extended_rules()` / `PipelineMetaOptimizer(vocabulary=
+  "extended")` widen the search space): `ParentOffspring` and `Crowding` replacement, junction-tree
+  scaffold learners `LearnJT_{direct,LT,FLT,NMI_GTest,Screened}` with `SampleJTPartial` / `SampleJTMPC` /
+  `SampleJTPartialMPC`, `LearnMixtureTrees`/`SampleMixtureTrees`, `LearnHBOALight_A1..A5`, `ArchiveInit`,
+  `GuidedHC`, `NoveltyMutation` and the `ArchiveLearning` wrapper, all with θ parameters.
+- New components: `pateda.local_optimization.GuidedHC`, `pateda.mutation.NoveltyMutation`,
+  `pateda.learning.ArchiveLearning`. The EDA driver hands components that declare `needs_archive` the
+  run's evaluation archive (`_EvaluationTracker.X/F/seen`) and `accepts_rng` local searches the run's RNG.
+- **M4**: `racing=True` (successive halving across seeds, `racing_eta`), `log_path` JSON-lines log of every
+  evaluated pipeline (θ, all objectives, wall time, worker id, config hash) and `resume=True` (the persisted
+  signature cache). **M5**: arbitrary objective tuples (NSGA-II ranking and crowding for any number of
+  objectives) and `staged=True` (stage 1 maximises success, stage 2 the final objectives among near-best
+  pipelines). **M6**: `pateda.pipelines.analysis` (`terminal_enrichment`, `terminal_cooccurrence`,
+  `parameter_importance`, `leave_one_out_ablation`). **M7**: `PipelineAutoConfigurator` exposes the options
+  and `refine()`; `BayesianAutoConfigurator.from_pipeline_spec` builds its search space from the θ schema.
+- **R1** `pateda.rl.hybrid_ops.OperatorHybridEnv` (guided HC, de-duplication, partial-sampling heads and
+  fractions, masking kept) and `HybridPPO(spec=...)` (`HybridSpec`; `HybridPPO.load`). **R2** `EDAEnv(eval_budget=,
+  unique_evals=)`, reward `"aocc_evals"` (`aocc_from_fitness_log`), `dup_rate` descriptor
+  (`HybridFactoredEDAEnv(eval_descriptors=True)`). **R3** `pateda.rl.suite` (Trap5, StepTrap7, HIFF, Ising, NK,
+  QUBO, POD with domain randomisation and held-out sizes / instances; re-exported from `rl.problems`).
+  **R4** `rl.preference` (`with_preference`, `lambda_sweep`, `pareto_front`). **R5** `rl.action_log`
+  (`ActionLogEnv`, `action_frequencies`, `operator_usage`). **R6** `GrammarEDAEnv(theta_head=True)` shares the
+  θ schema of the grammar (`decode_theta`, `THETA_HEAD_NAMES`).
+
+### Known limitations
+- `GuidedHC`, `NoveltyMutation` and `ArchiveLearning` assume binary, single-objective problems.
+- `OperatorHybridEnv`'s partial sampling is model-agnostic (random positions of the parent are resampled),
+  not the clique-based partial sampling of the junction-tree samplers (use `SampleJTPartial` there).
+- A soft evaluation cap: an episode with `eval_budget` finishes the generation in progress; the AOCC reward
+  truncates the curve at the budget.
+- `DiscreteSA` (existing terminal) is slow (~40 s for n=16, 3 generations); a `Substructural` local search
+  cannot read a mixture-of-trees model (the pipeline is infeasible, as for any incompatible pair).
+- `pateda.rl.factored_selftest` gate 7c (determinism) is flaky on the unmodified code as well: some
+  learners (`TreeEDAM`, `MoT`) still draw from NumPy's global RNG.
+
 ## [Unreleased] - Phase 2 (v0.6.0) audit round
 
 ### Fixed (found by the Phase 2 audit)
