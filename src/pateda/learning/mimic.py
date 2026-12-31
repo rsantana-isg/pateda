@@ -167,49 +167,135 @@ class LearnMIMIC(LearningMethod):
             n_vars: Number of variables
             population: Population data
             cardinality: Variable cardinalities
+            weights: Optional count-scale weights
 
         Returns:
             List of (variable, parent) tuples representing the chain structure.
             The root has parent -1.
         """
-        linked = [False] * n_vars
+        pop_int = np.asarray(population, dtype=np.int64)
+        n_samples = pop_int.shape[0]
+        pop_size = float(n_samples)
+        card_int = np.asarray(cardinality, dtype=int)
+        alpha = self.alpha
+        eps = self.epsilon
+
+        # Fast vectorised path for binary variables (all cardinalities == 2)
+        if n_vars > 0 and np.all(card_int == 2):
+            w_vec = np.ones(n_samples, dtype=np.float64) if weights is None else np.asarray(weights, dtype=np.float64)
+            pop_f = pop_int.astype(np.float64)
+            w_pop = pop_f * w_vec[:, None]
+            w_tot = float(w_vec.sum())
+
+            c1 = w_pop.sum(axis=0)
+            c0 = w_tot - c1
+            denom_u = pop_size + 2.0 * alpha
+            p0 = (c0 + alpha) / denom_u
+            p1 = (c1 + alpha) / denom_u
+            with np.errstate(divide="ignore", invalid="ignore"):
+                ent = -(
+                    np.where(p0 > eps, p0 * np.log2(p0), 0.0)
+                    + np.where(p1 > eps, p1 * np.log2(p1), 0.0)
+                )
+            root_var = int(np.argmin(ent))
+            linked = np.zeros(n_vars, dtype=bool)
+            linked[root_var] = True
+            chain = [(root_var, -1)]
+            head = root_var
+
+            with np.errstate(divide="ignore", invalid="ignore"):
+                for _ in range(n_vars - 1):
+                    m1 = pop_int[:, head] == 1
+                    m0 = ~m1
+                    n1 = float(w_vec[m1].sum())
+                    n0 = w_tot - n1
+                    cond_ent = np.zeros(n_vars, dtype=np.float64)
+                    if n0 > 0.0:
+                        c01 = w_pop[m0].sum(axis=0)
+                        c00 = n0 - c01
+                        d0 = n0 + 2.0 * alpha
+                        q00 = (c00 + alpha) / d0
+                        q01 = (c01 + alpha) / d0
+                        h0 = -(
+                            np.where(q00 > eps, q00 * np.log2(q00), 0.0)
+                            + np.where(q01 > eps, q01 * np.log2(q01), 0.0)
+                        )
+                        cond_ent += (n0 / pop_size) * h0
+                    if n1 > 0.0:
+                        c11 = w_pop[m1].sum(axis=0)
+                        c10 = n1 - c11
+                        d1 = n1 + 2.0 * alpha
+                        q10 = (c10 + alpha) / d1
+                        q11 = (c11 + alpha) / d1
+                        h1 = -(
+                            np.where(q10 > eps, q10 * np.log2(q10), 0.0)
+                            + np.where(q11 > eps, q11 * np.log2(q11), 0.0)
+                        )
+                        cond_ent += (n1 / pop_size) * h1
+                    cond_ent[linked] = np.inf
+                    best_var = int(np.argmin(cond_ent))
+                    linked[best_var] = True
+                    chain.append((best_var, head))
+                    head = best_var
+            return chain
+
+        # General multi-valued path: compute all marginals once and reuse (single errstate)
+        univ_prob, biv_prob = find_marginal_prob(
+            pop_int, n_vars, card_int, alpha=0.0, weights=weights
+        )
+        linked_list = [False] * n_vars
         chain = []
 
-        # Find variable with minimum entropy (most predictable)
         min_entropy = float("inf")
         root_var = 0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            for i in range(n_vars):
+                k = int(card_int[i])
+                counts = univ_prob[i] * pop_size
+                probs = (counts + alpha) / (pop_size + k * alpha)
+                nz = probs > eps
+                entropy_i = float(-np.sum(probs[nz] * np.log2(probs[nz])))
+                if entropy_i < min_entropy:
+                    min_entropy = entropy_i
+                    root_var = i
 
-        for i in range(n_vars):
-            entropy_i = self._compute_entropy(i, population, cardinality, weights)
-            if entropy_i < min_entropy:
-                min_entropy = entropy_i
-                root_var = i
+            linked_list[root_var] = True
+            chain.append((root_var, -1))
+            current_head = root_var
 
-        # Root has no parent
-        linked[root_var] = True
-        chain.append((root_var, -1))
-        current_head = root_var
+            for _ in range(n_vars - 1):
+                min_cond_entropy = float("inf")
+                best_var = -1
+                k_parent = int(card_int[current_head])
 
-        # Build chain by iteratively adding variables with minimum conditional entropy
-        for _ in range(n_vars - 1):
-            min_cond_entropy = float("inf")
-            best_var = -1
+                for j in range(n_vars):
+                    if linked_list[j]:
+                        continue
+                    k_var = int(card_int[j])
+                    if current_head < j:
+                        joint_counts = biv_prob[current_head][j].reshape(k_parent, k_var) * pop_size
+                    else:
+                        joint_counts = biv_prob[j][current_head].reshape(k_var, k_parent).T * pop_size
 
-            # Find unlinked variable with minimum conditional entropy given current head
-            for j in range(n_vars):
-                if not linked[j]:
-                    cond_entropy = self._compute_conditional_entropy(
-                        j, current_head, population, cardinality, weights
-                    )
+                    parent_counts = joint_counts.sum(axis=1)
+                    active = parent_counts > 0.0
+                    if np.any(active):
+                        pc = parent_counts[active]
+                        jc = joint_counts[active]
+                        p_parent = pc / pop_size
+                        cond_probs = (jc + alpha) / (pc[:, None] + k_var * alpha)
+                        contrib = np.where(cond_probs > eps, cond_probs * np.log2(cond_probs), 0.0)
+                        cond_entropy = float(-np.sum(p_parent * contrib.sum(axis=1)))
+                    else:
+                        cond_entropy = 0.0
 
                     if cond_entropy < min_cond_entropy:
                         min_cond_entropy = cond_entropy
                         best_var = j
 
-            # Add best variable to chain
-            linked[best_var] = True
-            chain.append((best_var, current_head))
-            current_head = best_var
+                linked_list[best_var] = True
+                chain.append((best_var, current_head))
+                current_head = best_var
 
         return chain
 
@@ -238,79 +324,56 @@ class LearnMIMIC(LearningMethod):
             Learned FactorizedModel with chain structure
         """
         alpha = params.get("alpha", self.alpha)
+        pop_int = np.asarray(population, dtype=np.int64)
+        card_int = np.asarray(cardinality, dtype=int)
+        n_samples = pop_int.shape[0]
 
         # Customized selection: count-scale weights (N * p) or None for uniform.
-        weights = count_weights_from_p(params.get("p"), population.shape[0])
+        weights = count_weights_from_p(params.get("p"), n_samples)
 
         # Build chain structure (entropies optionally weighted by p)
-        chain = self._build_chain(n_vars, population, cardinality, weights)
+        chain = self._build_chain(n_vars, pop_int, card_int, weights)
 
-        # Get marginal probabilities (weighted) — used to build the CPTs
-        univ_prob, biv_prob = find_marginal_prob(
-            population, n_vars, cardinality, weights=weights
-        )
-
-        # Build cliques and tables from chain
+        # Build cliques and tables directly for the n-1 chain edges (O(n * N) instead of O(n^2 * N))
         cliques = []
         tables = []
 
         for var_idx, parent_idx in chain:
-            k_var = int(cardinality[var_idx])
+            k_var = int(card_int[var_idx])
 
             if parent_idx == -1:
-                # Root node - univariate marginal
                 clique = np.zeros(3)
-                clique[0] = 0  # No overlapping variables
-                clique[1] = 1  # One new variable
+                clique[0] = 0
+                clique[1] = 1
                 clique[2] = var_idx
 
-                # Get univariate probability with smoothing
-                prob = univ_prob[var_idx].copy()
+                counts = weighted_univariate_counts(pop_int[:, var_idx], k_var, weights)
                 if alpha > 0:
-                    counts = prob * population.shape[0]
-                    counts += alpha
-                    prob = counts / np.sum(counts)
+                    counts = counts + alpha
+                tot = float(counts.sum())
+                prob = counts / tot if tot > 0 else np.full(k_var, 1.0 / k_var)
 
                 cliques.append(clique)
                 tables.append(prob)
             else:
-                # Non-root node - conditional on parent
-                k_parent = int(cardinality[parent_idx])
-
+                k_parent = int(card_int[parent_idx])
                 clique = np.zeros(4)
-                clique[0] = 1  # One overlapping variable (parent)
-                clique[1] = 1  # One new variable (current)
-                clique[2] = parent_idx  # Parent index
-                clique[3] = var_idx  # Current variable index
+                clique[0] = 1
+                clique[1] = 1
+                clique[2] = parent_idx
+                clique[3] = var_idx
 
-                # Build conditional probability table P(var | parent)
-                # Get bivariate probabilities
-                if parent_idx < var_idx:
-                    biv_probs = biv_prob[parent_idx][var_idx]
-                    # biv_prob[i][j] is stored row-major with i as the row variable.
-                    # Here i=parent_idx, so reshape directly to (parent, child).
-                    aux_biv_prob = biv_probs.reshape(k_parent, k_var)
-                else:
-                    biv_probs = biv_prob[var_idx][parent_idx]
-                    # biv_prob[var][parent] has var as row variable; transpose
-                    # to obtain (parent, child).
-                    aux_biv_prob = biv_probs.reshape(k_var, k_parent).T
-
-                # Compute conditional probability P(child | parent)
-                parent_probs = np.tile(
-                    univ_prob[parent_idx].reshape(-1, 1), (1, k_var)
+                joint_counts = weighted_bivariate_counts(
+                    pop_int[:, parent_idx], pop_int[:, var_idx], k_parent, k_var, weights
                 )
-
-                # Avoid division by zero
+                row_sums = joint_counts.sum(axis=1)
                 cond_table = np.zeros((k_parent, k_var))
                 for p_val in range(k_parent):
-                    if parent_probs[p_val, 0] > self.epsilon:
-                        cond_table[p_val, :] = aux_biv_prob[p_val, :] / parent_probs[p_val, 0]
+                    if row_sums[p_val] > self.epsilon * n_samples:
+                        cond_table[p_val, :] = joint_counts[p_val, :] / row_sums[p_val]
                     else:
-                        cond_table[p_val, :] = 1.0 / k_var  # Uniform
-
-                    # Normalize to ensure valid probability distribution
-                    total = np.sum(cond_table[p_val, :])
+                        cond_table[p_val, :] = 1.0 / k_var
+                    total = float(cond_table[p_val, :].sum())
                     if total > self.epsilon:
                         cond_table[p_val, :] /= total
 

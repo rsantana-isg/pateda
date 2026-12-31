@@ -889,7 +889,8 @@ class HBOA_Light_A1(_BaseEDA):
                  random_seed=None):
         eda = _make_hboa_light(n_vars, cardinality, fitness_func, pop_size, n_gen,
                                selection_ratio, window_size, max_parents, alpha,
-                               random_seed, method="dt", local_structure="dt")
+                               random_seed, method="dt", local_structure="dt",
+                               fast_local_scoring=True)
         super().__init__(eda)
 
 

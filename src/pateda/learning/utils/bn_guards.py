@@ -124,22 +124,29 @@ class LFDABICScoringMethod(BICScoringMethod):
     def local_score(self, var: int, parents: List[int], data: np.ndarray,
                     cardinality: np.ndarray) -> float:
         M = data.shape[0]
+        pa_card = 1
+        for p in parents:
+            pa_card *= int(cardinality[p])
+        n_params = (int(cardinality[var]) - 1) * pa_card
+
+        # Fast path: use bayes_nets native tabular_ll_score (in nats, alpha=0)
+        # divided by ln(2) to obtain exact -M * H(X_var | Pa_var) in bits.
+        if pa_card < (1 << 20):
+            from bayes_nets import _native
+            data_T, card_i64, w_f64 = self._get_native_arrays(data, cardinality)
+            pa_arr = np.asarray(parents, dtype=np.int64)
+            ll_nats = float(_native.tabular_ll_score(data_T, card_i64, int(var), pa_arr, w_f64, 0.0))
+            return float(ll_nats / np.log(2.0) - self.weight * n_params * np.log2(M))
+
         w = np.ones(M) if self._sw is None else self._sw * M
         x = data[:, var].astype(np.int64)
-        pa_card = 1
-        if parents:
-            # Check for int64 overflow before mixed-radix packing
-            for p in parents:
-                pa_card *= int(cardinality[p])
-            if pa_card < (1 << 60):
-                pa = np.zeros(M, dtype=np.int64)
-                for p in parents:
-                    pa = pa * int(cardinality[p]) + data[:, p].astype(np.int64)
-                _, pa = np.unique(pa, return_inverse=True)
-            else:
-                _, pa = np.unique(data[:, parents], axis=0, return_inverse=True)
-        else:
+        if pa_card < (1 << 60):
             pa = np.zeros(M, dtype=np.int64)
+            for p in parents:
+                pa = pa * int(cardinality[p]) + data[:, p].astype(np.int64)
+            _, pa = np.unique(pa, return_inverse=True)
+        else:
+            _, pa = np.unique(data[:, parents], axis=0, return_inverse=True)
         _, xi = np.unique(x, return_inverse=True)
         n_x = int(xi.max()) + 1
         joint = np.bincount(pa * n_x + xi, weights=w, minlength=(int(pa.max()) + 1) * n_x)
@@ -147,7 +154,6 @@ class LFDABICScoringMethod(BICScoringMethod):
         marg = joint.sum(axis=1, keepdims=True)
         nz = joint > 0
         ent = -np.sum(joint[nz] * np.log2(joint[nz] / np.broadcast_to(marg, joint.shape)[nz]))
-        n_params = (int(cardinality[var]) - 1) * pa_card
         return float(-ent - self.weight * n_params * np.log2(M))
 
 

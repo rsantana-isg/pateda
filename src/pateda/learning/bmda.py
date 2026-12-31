@@ -14,6 +14,48 @@ from pateda.learning.utils.weights import (
     count_weights_from_p,
     weighted_bivariate_counts,
 )
+from pateda.learning.utils.mnfda_fast import compute_mi_matrix_fast
+
+
+def _prim_mst(mi_matrix: np.ndarray) -> np.ndarray:
+    """O(n^2) Prim's maximum spanning tree matching LearnBMDA's deterministic tie-breaking."""
+    n_vars = mi_matrix.shape[0]
+    adjacency = np.zeros((n_vars, n_vars), dtype=int)
+    if n_vars <= 1:
+        return adjacency
+    visited = np.zeros(n_vars, dtype=bool)
+    visited[0] = True
+    best_w = mi_matrix[0].copy()
+    best_i = np.zeros(n_vars, dtype=int)
+    best_w[0] = -np.inf
+
+    for _ in range(n_vars - 1):
+        # Pick unvisited j maximizing (best_w[j], -best_i[j], -j)
+        unvis = np.flatnonzero(~visited)
+        vals = best_w[unvis]
+        max_v = float(vals.max())
+        tied = unvis[vals == max_v]
+        if tied.size == 1:
+            j = int(tied[0])
+        else:
+            # Break ties by smallest best_i, then smallest j
+            order = np.lexsort((tied, best_i[tied]))
+            j = int(tied[order[0]])
+        i = int(best_i[j])
+        adjacency[i, j] = 1
+        adjacency[j, i] = 1
+        visited[j] = True
+        best_w[j] = -np.inf
+
+        # Update best incoming edge for remaining unvisited nodes
+        row = mi_matrix[j]
+        rem = ~visited
+        better = rem & ((row > best_w) | ((row == best_w) & (j < best_i)))
+        if np.any(better):
+            best_w[better] = row[better]
+            best_i[better] = j
+
+    return adjacency
 
 
 class LearnBMDA(LearningMethod):
@@ -94,51 +136,11 @@ class LearnBMDA(LearningMethod):
     ) -> np.ndarray:
         """
         Learn tree structure using maximum spanning tree on mutual information
-
-        Args:
-            population: Population data
-            n_vars: Number of variables
-            cardinality: Variable cardinalities
-
-        Returns:
-            Adjacency matrix representing tree structure
         """
-        # Calculate mutual information between all pairs
-        mi_matrix = np.zeros((n_vars, n_vars))
-
-        for i in range(n_vars):
-            for j in range(i + 1, n_vars):
-                mi = self._mutual_information(
-                    population[:, i],
-                    population[:, j],
-                    int(cardinality[i]),
-                    int(cardinality[j]),
-                )
-                mi_matrix[i, j] = mi
-                mi_matrix[j, i] = mi
-
-        # Find maximum spanning tree using Prim's algorithm
-        adjacency = np.zeros((n_vars, n_vars), dtype=int)
-        visited = np.zeros(n_vars, dtype=bool)
-        visited[0] = True
-
-        for _ in range(n_vars - 1):
-            max_mi = -1
-            best_i, best_j = -1, -1
-
-            for i in range(n_vars):
-                if visited[i]:
-                    for j in range(n_vars):
-                        if not visited[j] and mi_matrix[i, j] > max_mi:
-                            max_mi = mi_matrix[i, j]
-                            best_i, best_j = i, j
-
-            if best_i >= 0:
-                adjacency[best_i, best_j] = 1
-                adjacency[best_j, best_i] = 1
-                visited[best_j] = True
-
-        return adjacency
+        card_int = np.asarray(cardinality, dtype=int)
+        mi_matrix = np.asarray(compute_mi_matrix_fast(population, card_int, None), dtype=float) * np.log(2.0)
+        np.fill_diagonal(mi_matrix, 0.0)
+        return _prim_mst(mi_matrix)
 
     def _build_directed_tree(
         self, adjacency: np.ndarray, mi_matrix: Optional[np.ndarray] = None
@@ -245,38 +247,12 @@ class LearnBMDA(LearningMethod):
             adjacency = np.asarray(self.structure, dtype=int)
             mi_matrix = None
         elif self.structure_learning == "tree":
-            # Compute MI matrix once for both structure learning and root choice.
-            mi_matrix = np.zeros((n_vars, n_vars))
-            for i in range(n_vars):
-                for j in range(i + 1, n_vars):
-                    mi = self._mutual_information(
-                        population[:, i],
-                        population[:, j],
-                        int(cardinality_int[i]),
-                        int(cardinality_int[j]),
-                        weights=w,
-                    )
-                    mi_matrix[i, j] = mi
-                    mi_matrix[j, i] = mi
-
-            # Prim's algorithm — same logic as _learn_tree_structure but reuses
-            # the MI matrix we just computed.
-            adjacency = np.zeros((n_vars, n_vars), dtype=int)
-            visited = np.zeros(n_vars, dtype=bool)
-            visited[0] = True
-            for _ in range(n_vars - 1):
-                max_mi = -np.inf
-                best_i, best_j = -1, -1
-                for i in range(n_vars):
-                    if visited[i]:
-                        for j in range(n_vars):
-                            if not visited[j] and mi_matrix[i, j] > max_mi:
-                                max_mi = mi_matrix[i, j]
-                                best_i, best_j = i, j
-                if best_j >= 0:
-                    adjacency[best_i, best_j] = 1
-                    adjacency[best_j, best_i] = 1
-                    visited[best_j] = True
+            # Compute MI matrix once via fast Cython/BLAS kernel (convert bits -> nats).
+            mi_matrix = np.asarray(
+                compute_mi_matrix_fast(population, cardinality_int, w), dtype=float
+            ) * np.log(2.0)
+            np.fill_diagonal(mi_matrix, 0.0)
+            adjacency = _prim_mst(mi_matrix)
         elif self.structure_learning == "complete":
             # Complete graph cannot be decomposed as a tree; warn and degrade
             # to a max-spanning tree from a uniform MI matrix (random tree).
