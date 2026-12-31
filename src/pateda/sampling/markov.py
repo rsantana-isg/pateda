@@ -76,6 +76,14 @@ class SampleMarkovChain(SamplingMethod):
         if not self._is_markov_structure(model):
             raise ValueError("Model does not have valid Markov chain structure")
 
+        if model.metadata.get("sparse"):
+            n_samples = params.get("n_samples", self.n_samples)
+            pop = np.zeros((n_samples, n_vars), dtype=int)
+            for var, table in enumerate(model.parameters):
+                lo = max(0, var - model.metadata["order_k"])
+                pop[:, var] = table.sample(pop[:, lo:var].astype(np.int32), rng)
+            return pop
+
         # Delegate to FDA sampler (Markov chains are a special case of FDA)
         return self._fda_sampler.sample(
             n_vars, model, cardinality, aux_pop, aux_fitness, rng, **params
@@ -161,6 +169,13 @@ class SampleMarkovChainForward(SamplingMethod):
 
         # Initialize population
         new_pop = np.zeros((n_samples, n_vars), dtype=int)
+
+        if model.metadata.get("sparse"):
+            order_k = int(model.metadata.get("order_k", self.k))
+            for var, tbl in enumerate(tables):
+                lo = max(0, var - order_k)
+                new_pop[:, var] = tbl.sample(new_pop[:, lo:var].astype(np.int32), rng)
+            return new_pop
 
         # Sample first k+1 variables from joint distribution
         joint_table = tables[0]  # First table is joint over first k+1 variables

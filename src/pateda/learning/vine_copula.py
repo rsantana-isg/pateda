@@ -16,6 +16,8 @@ References
 - pyvinecopulib documentation: https://vinecopulib.github.io/pyvinecopulib/
 """
 
+import os
+import warnings
 import numpy as np
 from typing import Dict, Any, List, Optional
 
@@ -47,6 +49,63 @@ COPULA_FAMILIES = {
     9: 'bb8',
     10: 'tll',
 }
+
+
+def _use_numpy_backend() -> bool:
+    """True when the pure-NumPy C-vine backend is used (pyvinecopulib missing or
+    ``PATEDA_VINE_BACKEND=numpy``)."""
+    return (not PYVINECOPULIB_AVAILABLE) or os.environ.get("PATEDA_VINE_BACKEND", "").lower() == "numpy"
+
+
+_NUMPY_FAMILIES = ("gaussian", "clayton", "gumbel", "frank", "indep")
+
+
+def _learn_numpy(population: np.ndarray, params: Dict[str, Any], kind: str) -> Dict[str, Any]:
+    """Fit a pure-NumPy C-vine (fallback for all three vine learners).
+
+    ``cvine`` keeps the natural variable order and the requested family (or the
+    4-family set when ``select_families``); ``dvine`` and ``auto`` fall back to a
+    C-vine with greedy root ordering (R-/D-vine structure search needs
+    pyvinecopulib) and select the family of each pair by log-likelihood.
+    """
+    from pateda.learning.numpy_vine import NumpyVinecop
+    population = np.asarray(population, dtype=float)
+    if population.ndim != 2 or population.shape[0] < 2:
+        raise ValueError("vine learning needs a 2-D population with at least 2 rows")
+    if not np.all(np.isfinite(population)):
+        raise ValueError("vine learning: population contains NaN or infinite values")
+    n, n_vars = population.shape
+    bounds = np.vstack([population.min(axis=0), population.max(axis=0)])
+    p = normalize_probabilities(params.get('p'), n)
+    u = weighted_pseudo_obs(population, p if p is not None else np.full(n, 1.0 / n))
+    truncation = params.get('truncation_level', None)
+    if kind == 'dvine':
+        warnings.warn("D-vine structures need pyvinecopulib; using the NumPy "
+                      "C-vine fallback with greedy root ordering.", stacklevel=3)
+    if kind in ('cvine', 'dvine') and not params.get('select_families', False):
+        fam = COPULA_FAMILIES.get(params.get('copula_family', 0), 'gaussian')
+        if fam not in _NUMPY_FAMILIES:
+            raise ValueError(
+                f"Family '{fam}' needs pyvinecopulib; the NumPy backend supports "
+                f"{', '.join(_NUMPY_FAMILIES)}")
+        families = (fam,)
+        order = 'natural' if kind == 'cvine' else 'auto'
+    else:
+        families = ("gaussian", "clayton", "gumbel", "frank", "indep")
+        order = 'natural' if kind == 'cvine' else 'auto'
+    vine = NumpyVinecop.fit(u, families=families, order=order, truncation_level=truncation,
+                            indep_alpha=0.05 if len(families) > 1 else None)
+    if truncation is not None:
+        vine.truncate(truncation)
+    return {
+        'vine_model': vine,
+        'bounds': bounds,
+        'type': f'vine_copula_{kind}',
+        'copula_family': params.get('copula_family', 0),
+        'structure_type': 'cvine' if kind == 'cvine' else 'cvine_numpy',
+        'backend': 'numpy',
+        'n_vars': n_vars,
+    }
 
 
 def _get_copula_family(copula_index: int):
@@ -178,8 +237,8 @@ def learn_vine_copula_cvine(
     >>> print(model['type'])
     vine_copula_cvine
     """
-    if not PYVINECOPULIB_AVAILABLE:
-        raise RuntimeError("pyvinecopulib is required. Install with: pip install pyvinecopulib")
+    if _use_numpy_backend():
+        return _learn_numpy(population, params or {}, "cvine")
 
     if params is None:
         params = {}
@@ -281,8 +340,8 @@ def learn_vine_copula_dvine(
     >>> print(model['type'])
     vine_copula_dvine
     """
-    if not PYVINECOPULIB_AVAILABLE:
-        raise RuntimeError("pyvinecopulib is required. Install with: pip install pyvinecopulib")
+    if _use_numpy_backend():
+        return _learn_numpy(population, params or {}, "dvine")
 
     if params is None:
         params = {}
@@ -384,8 +443,8 @@ def learn_vine_copula_auto(
     >>> print(model['type'])
     vine_copula_auto
     """
-    if not PYVINECOPULIB_AVAILABLE:
-        raise RuntimeError("pyvinecopulib is required. Install with: pip install pyvinecopulib")
+    if _use_numpy_backend():
+        return _learn_numpy(population, params or {}, "auto")
 
     if params is None:
         params = {}

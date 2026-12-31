@@ -2022,6 +2022,9 @@ class MKEDA(_BaseEDA):
         Markov order (default 1).
     alpha : float
         Laplace smoothing pseudo-count (0 = no smoothing).
+    sparse : bool or "auto"
+        Store only observed parent contexts and fall back to the smoothed marginal
+        for unseen contexts (high-cardinality variables).  See ``LearnMarkovChain``.
     """
 
     def __init__(
@@ -2036,9 +2039,10 @@ class MKEDA(_BaseEDA):
         k: int = 1,
         alpha: float = 1.0,
         random_seed: Optional[int] = None,
+        sparse=False,
     ):
         card = _to_cardinality(cardinality, n_vars)
-        learner = LearnMarkovChain(k=k, alpha=alpha)
+        learner = LearnMarkovChain(k=k, alpha=alpha, sparse=sparse)
         sampler = SampleMarkovChain(n_samples=pop_size)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
@@ -2513,6 +2517,10 @@ class MNEDA(_BaseEDA):
         Hard cap on region size (drops weakest-MI members of oversized cliques).
     IT : int
         Gibbs iteration factor (sweeps = ``IT * n * ln n``).
+    exact_if_chordal : bool
+        When the learned region decomposition is chordal (a junction tree), sample
+        exactly by ancestral junction-tree sampling instead of Gibbs (O(N*n)); falls
+        back to Gibbs otherwise.
     use_c_gibbs : bool
         Opt in to the compiled Gibbs kernel (one independent chain per individual; same
         limiting distribution, different random stream; see ``SampleKikuchi``).
@@ -2520,11 +2528,13 @@ class MNEDA(_BaseEDA):
 
     def __init__(self, n_vars, cardinality, fitness_func, pop_size=100, n_gen=50,
                  selection_ratio=0.5, elitism=True, alpha=0.75, max_neighbors=9,
-                 max_clique_size=None, IT=4, random_seed=None, use_c_gibbs=False):
+                 max_clique_size=None, IT=4, random_seed=None, use_c_gibbs=False,
+                 exact_if_chordal=False):
         card = _to_cardinality(cardinality, n_vars)
         learner = LearnKikuchi(alpha=alpha, max_neighbors=max_neighbors,
                                max_clique_size=max_clique_size)
-        sampler = SampleKikuchi(n_samples=pop_size, IT=IT, use_c=use_c_gibbs)
+        sampler = SampleKikuchi(n_samples=pop_size, IT=IT, use_c=use_c_gibbs,
+                                exact_if_chordal=exact_if_chordal)
         components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
         eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
         super().__init__(eda)
@@ -2728,19 +2738,22 @@ class CUMDA(_BaseEDA):
     """
     Constrained UMDA (CUMDA).
 
-    Binary EDA that enforces a fixed number of ones in every solution via
-    Stochastic Universal Sampling.
+    EDA that enforces a fixed number of ones in every solution via Stochastic
+    Universal Sampling.  With multi-valued variables (some ``cardinality > 2``) value 0
+    means "inactive" and the constraint fixes the number of **non-zero entries**; the
+    non-zero value of an active variable is drawn from the learned marginal conditioned
+    on being non-zero.
 
     Parameters
     ----------
     n_vars : int
-        Number of binary variables.
+        Number of variables.
     cardinality : int or array-like
-        Must be 2 (binary).
+        2 (binary, classic CUMDA) or per-variable cardinalities >= 2 (multi-valued).
     fitness_func : callable
         Fitness function (higher is better).
     n_ones : int
-        Exact number of ones required in each solution.
+        Exact number of ones (non-zero entries, if multi-valued) required in each solution.
     pop_size, n_gen, selection_ratio, elitism, random_seed : see UMDA.
     alpha : float
         Laplace smoothing pseudo-count (0 = no smoothing).
@@ -2789,8 +2802,11 @@ class CFDA(_BaseEDA):
     """
     Constrained Factorized Distribution Algorithm (CFDA).
 
-    Binary EDA that enforces a fixed unitation constraint (exactly ``n_ones``
-    ones, sample-and-repair) on top of a factorized model.
+    EDA that enforces a fixed unitation constraint (exactly ``n_ones``
+    ones, sample-and-repair) on top of a factorized model.  With multi-valued
+    variables (some ``cardinality > 2``) the constraint fixes the number of
+    **non-zero entries** (0 = inactive); the repair activates random inactive entries
+    with a uniform non-zero value, or deactivates random active ones.
 
     The factorization is selected with ``structure`` / ``cliques``:
 
@@ -2807,13 +2823,13 @@ class CFDA(_BaseEDA):
     Parameters
     ----------
     n_vars : int
-        Number of binary variables.
+        Number of variables.
     cardinality : int or array-like
-        Must be 2 (binary).
+        2 (binary) or per-variable cardinalities >= 2 (multi-valued).
     fitness_func : callable
         Fitness function (higher is better).
     n_ones : int
-        Exact number of ones required in each solution.
+        Exact number of ones (non-zero entries, if multi-valued) in each solution.
     structure : {"univariate", "tree"}, default "univariate"
     cliques : np.ndarray or None, default None
     pop_size, n_gen, selection_ratio, elitism, random_seed : see UMDA.
@@ -3061,3 +3077,198 @@ MNFDASparse = MNFDA
 MNFDAS = MNFDA
 MNFDASSparse = MNFDA
 MNFDAF = MNFDA
+
+
+# ---------------------------------------------------------------------------
+# RBMEDA (pure NumPy)
+# ---------------------------------------------------------------------------
+
+class RBMEDA(_BaseEDA):
+    """
+    EDA based on a binary Restricted Boltzmann Machine (pure NumPy, PyTorch-free).
+
+    The RBM is trained by contrastive divergence on the selected individuals and
+    new solutions are drawn by block Gibbs sampling.  Weights are warm-started
+    between generations.  Binary problems only.
+
+    Parameters
+    ----------
+    n_hidden : int or None
+        Number of hidden units (default ``max(4, n_vars // 2)``).
+    epochs, lr, k : CD training epochs per generation, learning rate, CD-k steps.
+    n_gibbs : int
+        Gibbs sweeps used when sampling.
+    Other parameters : see UMDA (``cardinality`` is fixed to 2).
+    """
+
+    def __init__(self, n_vars: int, fitness_func: Callable, pop_size: int = 200,
+                 n_gen: int = 50, selection_ratio: float = 0.5, elitism: bool = True,
+                 n_hidden: Optional[int] = None, epochs: int = 20, lr: float = 0.1,
+                 k: int = 1, n_gibbs: int = 25, random_seed: Optional[int] = None):
+        from pateda.learning.rbm import LearnRBM
+        from pateda.sampling.rbm import SampleRBM
+        card = _to_cardinality(2, n_vars)
+        learner = LearnRBM(n_hidden=n_hidden, epochs=epochs, lr=lr, k=k, seed=random_seed)
+        sampler = SampleRBM(n_samples=pop_size, n_gibbs=n_gibbs)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
+# CGA — Compact Genetic Algorithm
+# ---------------------------------------------------------------------------
+
+class CGA:
+    """
+    Compact Genetic Algorithm (Harik, Lobo & Goldberg, 1999).
+
+    Keeps only a probability vector, simulating a population of ``virtual_pop``
+    individuals: each iteration two individuals are sampled, the better one is
+    the winner and every probability where the two differ moves by
+    ``1 / virtual_pop`` towards the winner.  Binary problems, maximisation.
+
+    Parameters
+    ----------
+    n_vars : int
+    fitness_func : callable
+    virtual_pop : int
+        Simulated population size n (the step is 1/n).
+    n_gen : int
+        Maximum number of iterations (each costs 2 evaluations).
+    random_seed : int or None
+
+    The run stops early when every probability has converged to 0 or 1.
+
+    References
+    ----------
+    Harik, G. R., Lobo, F. G., & Goldberg, D. E. (1999). The compact genetic
+    algorithm. IEEE Transactions on Evolutionary Computation, 3(4), 287-297.
+    """
+
+    def __init__(self, n_vars: int, fitness_func: Callable, virtual_pop: int = 100,
+                 n_gen: int = 1000, random_seed: Optional[int] = None):
+        if virtual_pop < 2:
+            raise ValueError("virtual_pop must be >= 2")
+        self.n_vars = n_vars
+        self.fitness_func = fitness_func
+        self.virtual_pop = virtual_pop
+        self.n_gen = n_gen
+        self.rng = np.random.default_rng(random_seed)
+        self.n_evaluations = 0
+        self.prob_vector = np.full(n_vars, 0.5)
+
+    def run(self, verbose: bool = False, cache_models: bool = False, cache_config=None):
+        from pateda.core.eda import Statistics, Cache
+        self.n_evaluations = 0
+        n, step = self.n_vars, 1.0 / self.virtual_pop
+        p = np.full(n, 0.5)
+        stats, cache = Statistics(), Cache()
+        keep_models = bool(cache_models or (cache_config is not None and cache_config.cache_models))
+        for gen in range(self.n_gen):
+            pair = (self.rng.random((2, n)) < p).astype(int)
+            fit = np.array([self.fitness_func(pair[0]), self.fitness_func(pair[1])], dtype=float)
+            self.n_evaluations += 2
+            stats.update(gen, pair, fit.reshape(-1, 1))
+            if keep_models:
+                cache.models.append({"p": p.copy(), "type": "cga"})
+            if fit[0] != fit[1]:
+                win, lose = (0, 1) if fit[0] > fit[1] else (1, 0)
+                diff = pair[win] != pair[lose]
+                p = np.clip(p + np.where(diff, np.where(pair[win] == 1, step, -step), 0.0), 0.0, 1.0)
+            if verbose and gen % 100 == 0:
+                print(f"Iter {gen}: best={stats.best_fitness_overall:.4f}")
+            if np.all((p <= 0.0) | (p >= 1.0)):
+                break
+        self.prob_vector = p
+        return stats, cache
+
+
+# ---------------------------------------------------------------------------
+# DTSLEDA
+# ---------------------------------------------------------------------------
+
+class DTSLEDA(_BaseEDA):
+    """
+    EDA whose Markov structure is learned by decision-tree structure learning (DTSL).
+
+    A decision tree is fitted per variable; its split variables define the
+    variable's Markov blanket.  The resulting graph is turned into a
+    bounded-treewidth running-intersection forest sampled by PLS.  Targets
+    problems whose interactions are invisible to pairwise MI tests (e.g. large
+    Trap-5).  Requires ``bayes_nets >= 0.2.2``.
+
+    Parameters
+    ----------
+    max_clique_size : int
+        Target clique size (default 5).
+    max_parents, max_depth : int or None
+        Bounds of the per-variable decision trees.
+    max_neighborhood : int or None
+        Per-variable cap on DTSL neighbours (default 6).
+    Other parameters : see UMDA / MNFDA.
+
+    Reference
+    ---------
+    Lowd & Davis (2014). Improving Markov network structure learning using
+    decision trees. JMLR 15, 501-532.
+    """
+
+    def __init__(self, n_vars: int, cardinality: Union[int, np.ndarray], fitness_func: Callable,
+                 pop_size: int = 100, n_gen: int = 50, selection_ratio: float = 0.5,
+                 elitism: bool = True, max_clique_size: int = 5,
+                 max_parents: Optional[int] = None, max_depth: Optional[int] = None,
+                 max_neighborhood: Optional[int] = 6, alpha: float = 1.0,
+                 random_seed: Optional[int] = None):
+        from pateda.learning.dtsl import LearnDTSL
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnDTSL(max_clique_size=max_clique_size, max_parents=max_parents,
+                            max_depth=max_depth, max_neighborhood=max_neighborhood,
+                            alpha=alpha, random_state=random_seed)
+        sampler = SampleFDA(n_samples=pop_size)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
+# AffEDAOverlapping
+# ---------------------------------------------------------------------------
+
+class AffEDAOverlapping(_BaseEDA):
+    """
+    Affinity-propagation EDA with OVERLAPPING clusters linked into a junction forest.
+
+    Unlike :class:`AffEDA` (disjoint clusters = marginal product model), overlapping
+    clusters keep the dependencies of boundary variables on overlapping epistatic
+    landscapes (e.g. overlapping Trap-5).  The clusters are joined by a maximum-weight
+    spanning forest with the running-intersection property enforced, so PLS sampling
+    is exact.
+
+    Parameters
+    ----------
+    max_clique_size : int
+        Maximum clique size (bounds the treewidth by ``max_clique_size - 1``).
+    method : str
+        ``"softmax"`` or ``"margin"`` overlapping AP.
+    n_init : int
+        AP restarts with different preferences (best within-cluster MI kept).
+    sparse : bool
+        Run AP per connected component of a corrected sparse dependency graph.
+    Other parameters : see UMDA.
+    """
+
+    def __init__(self, n_vars: int, cardinality: Union[int, np.ndarray], fitness_func: Callable,
+                 pop_size: int = 100, n_gen: int = 50, selection_ratio: float = 0.5,
+                 elitism: bool = True, max_clique_size: int = 5, method: str = "softmax",
+                 n_init: int = 1, sparse: bool = False, alpha: float = 1.0,
+                 random_seed: Optional[int] = None):
+        from pateda.learning.affinity_overlapping import LearnAffinityOverlapping
+        card = _to_cardinality(cardinality, n_vars)
+        learner = LearnAffinityOverlapping(max_clique_size=max_clique_size, method=method,
+                                           n_init=n_init, sparse=sparse, alpha=alpha,
+                                           random_state=random_seed)
+        sampler = SampleFDA(n_samples=pop_size)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)

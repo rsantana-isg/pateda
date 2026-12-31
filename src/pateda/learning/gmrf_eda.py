@@ -97,10 +97,16 @@ def _cluster_variables_affinity_propagation(
     weights: np.ndarray,
     preference: Optional[float] = None,
     damping: float = 0.5,
-    max_iter: int = 200
+    max_iter: int = 200,
+    strong_is_similar: bool = True,
 ) -> List[List[int]]:
     """
     Cluster variables into disjoint groups using affinity propagation.
+
+    With ``strong_is_similar=True`` (default) the similarity is +(|w| + |w^T|), so
+    strongly dependent variables are clustered together.  ``False`` restores the
+    pre-0.6 behaviour (similarity = -(|w| + |w^T|), strong dependencies were treated
+    as *dissimilar*), kept only for reproducing old results.
 
     Parameters
     ----------
@@ -127,7 +133,8 @@ def _cluster_variables_affinity_propagation(
 
     # Convert to negative distances (affinity propagation expects similarities)
     # We negate because AP maximizes similarities
-    similarity = -similarity
+    if not strong_is_similar:
+        similarity = -similarity
 
     # Set diagonal to preference (self-similarity).
     # When the off-diagonal similarities are all zero (no learned dependencies)
@@ -135,7 +142,9 @@ def _cluster_variables_affinity_propagation(
     # global median which will simply be 0 in that case.
     if preference is None:
         nonzero = similarity[similarity != 0]
-        if nonzero.size > 0:
+        if strong_is_similar and nonzero.size == 0:
+            preference = 0.0
+        elif nonzero.size > 0:
             preference = float(np.median(nonzero))
         else:
             preference = 0.0
@@ -183,6 +192,47 @@ def _cluster_variables_affinity_propagation(
     return cliques
 
 
+def _graphical_lasso_weights(population: np.ndarray, cv: int = 3) -> np.ndarray:
+    """Dependency weights from a GraphicalLassoCV precision matrix.
+
+    Returns the absolute partial correlations ``|-P_ij / sqrt(P_ii P_jj)|`` with a
+    zero diagonal; they play the role of the regression weights for clustering.
+    """
+    from sklearn.covariance import GraphicalLassoCV
+    pop = np.asarray(population, dtype=float)
+    n, n_vars = pop.shape
+    w_full = np.zeros((n_vars, n_vars), dtype=float)
+    if n <= 2 or n_vars < 2:
+        return w_full
+    std = np.std(pop, axis=0)
+    active = np.flatnonzero(std > 1e-12)
+    if active.size < 2:
+        return w_full
+    sub = (pop[:, active] - pop[:, active].mean(axis=0)) / std[active]
+    try:
+        model = GraphicalLassoCV(cv=max(2, min(cv, n // 2)))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            model.fit(sub)
+        P = model.precision_
+        d = np.sqrt(np.maximum(np.diag(P), 1e-12))
+        w = np.abs(-P / np.outer(d, d))
+        np.fill_diagonal(w, 0.0)
+        w = np.where(np.isfinite(w), w, 0.0)
+        w_full[np.ix_(active, active)] = w
+    except (FloatingPointError, ValueError, np.linalg.LinAlgError):
+        return np.zeros((n_vars, n_vars), dtype=float)
+    return w_full
+
+
+def _clique_covariance(clique_pop: np.ndarray, estimator: str) -> np.ndarray:
+    """Covariance of a clique sample: 'empirical' or 'ledoit_wolf' shrinkage."""
+    if estimator == 'ledoit_wolf' and clique_pop.shape[0] > 1:
+        from sklearn.covariance import LedoitWolf
+        return LedoitWolf().fit(clique_pop).covariance_
+    return np.atleast_2d(np.cov(clique_pop, rowvar=False))
+
+
 def learn_gmrf_eda(
     population: np.ndarray,
     fitness: np.ndarray,
@@ -215,6 +265,12 @@ def learn_gmrf_eda(
         - 'damping': Affinity propagation damping factor (default: 0.5)
         - 'max_iter': Maximum iterations for AP (default: 200)
         - 'min_clique_size': Minimum variables per clique (default: 1)
+        - 'weights_method': 'regression' (default, regularized regression) or
+          'graphical_lasso_cv' (|partial correlations| from GraphicalLassoCV)
+        - 'cov_estimator': 'empirical' (default) or 'ledoit_wolf' (shrinkage
+          covariance of every clique)
+        - 'strong_is_similar': True (default) clusters strongly dependent
+          variables together; False restores the pre-0.6 inverted similarity
 
     Returns
     -------
@@ -245,21 +301,38 @@ def learn_gmrf_eda(
     damping = params.get('damping', 0.5)
     max_iter = params.get('max_iter', 200)
     min_clique_size = params.get('min_clique_size', 1)
+    weights_method = params.get('weights_method', 'regression')
+    cov_estimator = params.get('cov_estimator', 'empirical')
+    strong_is_similar = bool(params.get('strong_is_similar', True))
+    if weights_method not in ('regression', 'graphical_lasso_cv'):
+        raise ValueError(f"Unknown weights_method: {weights_method}")
+    if cov_estimator not in ('empirical', 'ledoit_wolf'):
+        raise ValueError(f"Unknown cov_estimator: {cov_estimator}")
 
-    # Step 1: Compute regularized dependency weights
-    weights = _compute_regularized_weights(
-        population,
-        regularization=regularization,
-        alpha=alpha,
-        l1_ratio=l1_ratio
-    )
+    # Step 1: Compute dependency weights
+    if weights_method == 'graphical_lasso_cv':
+        weights = _graphical_lasso_weights(population)
+        if preference is None and weights.shape[0] > 1:
+            # sparse similarities: the median (~0) would merge everything into one
+            # cluster; use half the typical strength of a variable's strongest link
+            # (similarities are |w|+|w^T| = 2w, hence 0.5 * 2 * median(max w))
+            pref = float(np.median(weights.max(axis=1)))
+            preference = pref if strong_is_similar else -pref
+    else:
+        weights = _compute_regularized_weights(
+            population,
+            regularization=regularization,
+            alpha=alpha,
+            l1_ratio=l1_ratio
+        )
 
     # Step 2: Cluster variables using affinity propagation
     cliques = _cluster_variables_affinity_propagation(
         weights,
         preference=preference,
         damping=damping,
-        max_iter=max_iter
+        max_iter=max_iter,
+        strong_is_similar=strong_is_similar,
     )
 
     # Filter out small cliques if requested
@@ -282,7 +355,7 @@ def learn_gmrf_eda(
         else:
             # Multivariate case
             mean = np.mean(clique_pop, axis=0)
-            cov = np.cov(clique_pop, rowvar=False)
+            cov = _clique_covariance(clique_pop, cov_estimator)
 
             # Ensure positive definiteness
             cov += np.eye(len(clique)) * 1e-6

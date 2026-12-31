@@ -427,3 +427,150 @@ def build_candidate_graph(
         raise ValueError(f"Unknown rule '{rule}'. Must be 'and' or 'or'.")
 
     return adj
+
+
+# ---------------------------------------------------------------------------
+# Overlapping clusters -> junction forest (running-intersection property)
+# ---------------------------------------------------------------------------
+
+def has_running_intersection(structure: np.ndarray) -> bool:
+    """Check that a FactorizedModel ``structure`` (rows ``[n_overlap, n_new, overlap...,
+    new...]``) is a junction forest: every row's separator is contained in ONE earlier
+    clique, every row introduces at least one new variable, and no variable is
+    introduced twice.  This is the running-intersection property in sequential form."""
+    cliques: List[Set[int]] = []
+    seen: Set[int] = set()
+    for row in np.asarray(structure, dtype=int):
+        n_ov, n_new = int(row[0]), int(row[1])
+        ov = set(int(v) for v in row[2:2 + n_ov])
+        new = set(int(v) for v in row[2 + n_ov:2 + n_ov + n_new])
+        if not new or (new & seen) or not ov <= seen:
+            return False
+        if ov and not any(ov <= c for c in cliques):
+            return False
+        cliques.append(ov | new)
+        seen |= new
+    return True
+
+
+def _trim_cluster(cluster: Set[int], mi: np.ndarray, max_size: int) -> Set[int]:
+    """Drop the members with the weakest total MI to the rest until |cluster| <= max_size."""
+    c = sorted(cluster)
+    while len(c) > max_size:
+        sub = mi[np.ix_(c, c)]
+        c.pop(int(np.argmin(sub.sum(axis=1))))
+    return set(c)
+
+
+def _drop_subsets(clusters: List[Set[int]]) -> List[Set[int]]:
+    uniq = []
+    for c in sorted({frozenset(c) for c in clusters if c}, key=lambda x: (-len(x), sorted(x))):
+        if not any(c <= u for u in uniq):
+            uniq.append(c)
+    return [set(c) for c in uniq]
+
+
+def clusters_to_junction_forest(
+    clusters: List[Union[Set[int], List[int]]],
+    mi_matrix: np.ndarray,
+    max_clique_size: int,
+    n_vars: Optional[int] = None,
+) -> np.ndarray:
+    """Turn (possibly overlapping) variable clusters into a valid junction forest.
+
+    1. every cluster is trimmed to ``max_clique_size`` (weakest-MI members dropped) and
+       subset clusters removed; uncovered variables become singleton clusters;
+    2. clusters are linked by a **maximum-weight spanning forest** of the
+       cluster-intersection graph (weight ``|Ci & Cj|``, ties by MI mass of the
+       intersection);
+    3. the running-intersection property is **enforced**: for each variable the
+       clusters containing it must form a connected subtree, otherwise the variable
+       is removed from the clusters outside its strongest connected component (this
+       keeps the treewidth <= ``max_clique_size - 1``); steps 1-3 repeat to a fixed
+       point;
+    4. the forest is emitted as a ``FactorizedModel`` structure (rows
+       ``[n_overlap, n_new, overlap..., new...]``) valid for ``SampleFDA`` /
+       ``SampleFDAWithMPC``.
+
+    Returns an int array of shape ``(n_cliques, 2 + max_clique_size)`` (zero padded);
+    ``has_running_intersection(structure)`` is True by construction.
+    """
+    import networkx as nx
+    if int(max_clique_size) < 1:
+        raise ValueError(f"max_clique_size must be >= 1, got {max_clique_size}")
+    mi = np.array(mi_matrix, dtype=float, copy=True)
+    np.fill_diagonal(mi, 0.0)
+    n = mi.shape[0] if n_vars is None else int(n_vars)
+    cl = [_trim_cluster(set(int(v) for v in c), mi, max_clique_size) for c in clusters if len(c)]
+    covered = set().union(*cl) if cl else set()
+    cl += [{v} for v in range(n) if v not in covered]
+
+    while True:
+        cl = _drop_subsets(cl)
+        m = len(cl)
+        G = nx.Graph()
+        G.add_nodes_from(range(m))
+        for a in range(m):
+            for b in range(a + 1, m):
+                inter = cl[a] & cl[b]
+                if inter:
+                    idx = sorted(inter)
+                    G.add_edge(a, b, weight=len(inter) + 1e-6 * float(mi[np.ix_(idx, idx)].sum()))
+        forest = nx.maximum_spanning_tree(G, weight="weight")
+        changed = False
+        for v in range(n):
+            holders = [i for i in range(m) if v in cl[i]]
+            if len(holders) <= 1:
+                continue
+            sub = forest.subgraph(holders)
+            comps = list(nx.connected_components(sub))
+            if len(comps) <= 1:
+                continue
+
+            def strength(comp):
+                members = set().union(*[cl[i] for i in comp]) - {v}
+                return (len(comp), float(mi[v, sorted(members)].sum()) if members else 0.0)
+            keep = max(comps, key=strength)
+            for comp in comps:
+                if comp is keep:
+                    continue
+                for i in comp:
+                    cl[i].discard(v)
+            changed = True
+        cl = [c for c in cl if c]
+        if not changed:
+            break
+
+    # emit rows in DFS order of each tree (separator = intersection with the parent)
+    m = len(cl)
+    G = nx.Graph()
+    G.add_nodes_from(range(m))
+    for a in range(m):
+        for b in range(a + 1, m):
+            inter = cl[a] & cl[b]
+            if inter:
+                idx = sorted(inter)
+                G.add_edge(a, b, weight=len(inter) + 1e-6 * float(mi[np.ix_(idx, idx)].sum()))
+    forest = nx.maximum_spanning_tree(G, weight="weight")
+    rows = []
+    sampled: Set[int] = set()
+    for comp in sorted(nx.connected_components(forest), key=lambda c: -max(len(cl[i]) for i in c)):
+        root = max(comp, key=lambda i: (len(cl[i]), -i))
+        parent = {root: None}
+        for u, w in nx.dfs_edges(forest, root):
+            parent[w] = u
+        for u in nx.dfs_preorder_nodes(forest, root):
+            c = cl[u]
+            new = sorted(c - sampled)
+            ov = sorted((c & cl[parent[u]]) & sampled) if parent[u] is not None else []
+            if not new:
+                continue
+            rows.append((ov, new))
+            sampled |= set(new)
+    width = max(2 + len(o) + len(nw) for o, nw in rows) if rows else 2
+    out = np.zeros((len(rows), width), dtype=int)
+    for i, (o, nw) in enumerate(rows):
+        out[i, 0], out[i, 1] = len(o), len(nw)
+        out[i, 2:2 + len(o)] = o
+        out[i, 2 + len(o):2 + len(o) + len(nw)] = nw
+    return out

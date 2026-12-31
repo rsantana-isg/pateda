@@ -109,6 +109,10 @@ def compute_mpc_markov_chain(
     Returns a 1-D int array of length ``n_vars``.
     """
     cardinality = np.asarray(cardinality)
+    if model.metadata.get("sparse"):
+        raise NotImplementedError(
+            "MPC of a sparse Markov chain (LearnMarkovChain(sparse=...)) is not supported; "
+            "use the dense model for the exact MPC.")
     return _exact_factorized_mpc(model.structure, model.parameters, cardinality)
 
 

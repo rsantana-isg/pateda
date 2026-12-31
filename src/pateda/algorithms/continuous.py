@@ -19,6 +19,7 @@ Usage example::
 """
 
 from typing import Callable, Optional, Tuple, Union
+import warnings
 import numpy as np
 
 from pateda.core.eda import EDA, Statistics, Cache
@@ -167,6 +168,48 @@ class GaussianEDA(_BaseEDA):
 
 
 # ---------------------------------------------------------------------------
+# StudentTEDA
+# ---------------------------------------------------------------------------
+
+class StudentTEDA(_BaseEDA):
+    """
+    Multivariate Student-t EDA (heavy-tailed continuous EDA).
+
+    Fits a multivariate t distribution by EM to the selected individuals and
+    samples from it.  Compared with :class:`GaussianEDA` the heavy tails keep
+    some probability of long jumps, which slows premature convergence.
+
+    Parameters
+    ----------
+    dof : float or "auto"
+        Degrees of freedom (default 5); ``"auto"`` selects it by maximum
+        likelihood from a small grid every generation.
+    Other parameters : see GaussianUMDA.
+    """
+
+    def __init__(
+        self,
+        n_vars: int,
+        bounds: Union[Tuple[float, float], np.ndarray],
+        fitness_func: Callable,
+        pop_size: int = 100,
+        n_gen: int = 50,
+        selection_ratio: float = 0.5,
+        elitism: bool = True,
+        dof: Union[float, str] = 5.0,
+        random_seed: Optional[int] = None,
+    ):
+        from pateda.learning.student_t import LearnStudentT
+        from pateda.sampling.student_t import SampleStudentT
+        card = _to_bounds(bounds, n_vars)
+        learner = LearnStudentT(dof=dof)
+        sampler = SampleStudentT(n_samples=pop_size)
+        components = _make_components(learner, sampler, pop_size, selection_ratio, n_gen, elitism)
+        eda = EDA(pop_size, n_vars, fitness_func, card, components, random_seed=random_seed)
+        super().__init__(eda)
+
+
+# ---------------------------------------------------------------------------
 # MixtureGaussianEDA
 # ---------------------------------------------------------------------------
 
@@ -226,6 +269,11 @@ class GMRFEDA:
     elitism, random_seed : see GaussianUMDA.
     regularization : str
         Regularization type: 'lasso' | 'elasticnet' | 'lars' | 'lassolars'.
+    weights_method : str
+        'regression' (default) or 'graphical_lasso_cv' (|partial correlations|
+        from a cross-validated graphical lasso precision matrix).
+    cov_estimator : str
+        'empirical' (default) or 'ledoit_wolf' (shrinkage covariance per clique).
     """
 
     def __init__(
@@ -239,6 +287,8 @@ class GMRFEDA:
         elitism: bool = True,
         regularization: str = 'lasso',
         random_seed: Optional[int] = None,
+        weights_method: str = 'regression',
+        cov_estimator: str = 'empirical',
     ):
         self.n_vars = n_vars
         self.bounds = _to_bounds(bounds, n_vars)
@@ -248,6 +298,8 @@ class GMRFEDA:
         self.selection_ratio = selection_ratio
         self.elitism = elitism
         self.regularization = regularization
+        self.weights_method = weights_method
+        self.cov_estimator = cov_estimator
         self.rng = np.random.default_rng(random_seed)
 
     def _evaluate(self, population: np.ndarray) -> np.ndarray:
@@ -307,7 +359,9 @@ class GMRFEDA:
             # Learning
             model = learn_gmrf_eda(
                 selected, sel_fit,
-                {'regularization': self.regularization}
+                {'regularization': self.regularization,
+                 'weights_method': self.weights_method,
+                 'cov_estimator': self.cov_estimator}
             )
             if keep_models:
                 cache.models.append(model)
@@ -348,13 +402,15 @@ _VINE_COPULA_FAMILIES = (
 
 
 def _require_pyvinecopulib():
-    """Raise an informative ImportError when pyvinecopulib is missing."""
+    """Warn (once) when pyvinecopulib is missing: the pure-NumPy C-vine fallback is used."""
     try:
         import pyvinecopulib  # noqa: F401
     except ImportError:
-        raise ImportError(
-            "Vine copula EDAs require pyvinecopulib. "
-            "Install it with: pip install pyvinecopulib"
+        warnings.warn(
+            "pyvinecopulib is not installed: using the pure-NumPy C-vine fallback "
+            "(families: gaussian, clayton, gumbel, frank, indep; R-/D-vine search and "
+            "the other families need `pip install pyvinecopulib`).",
+            stacklevel=3,
         )
 
 
@@ -656,3 +712,110 @@ class RVineEDA(_BaseVineEDA):
 # User-guide aliases (pateda_user_guide_v4)
 GaussianFull = GaussianEDA
 GaussianNetworkEDA = GMRFEDA
+
+
+# ---------------------------------------------------------------------------
+# CMAES — pure-NumPy baseline
+# ---------------------------------------------------------------------------
+
+class CMAES:
+    """
+    Covariance Matrix Adaptation Evolution Strategy, (mu/mu_w, lambda)-CMA-ES.
+
+    A thin pure-NumPy baseline for fair comparison with the continuous EDAs
+    (same ``run()`` interface and ``(Statistics, Cache)`` result, maximisation).
+    Samples are clipped to ``bounds`` (the clipped value is the one evaluated).
+
+    Parameters
+    ----------
+    n_vars, bounds, fitness_func, pop_size, n_gen, random_seed : see GaussianUMDA
+        ``pop_size`` is the CMA-ES population lambda.
+    sigma0 : float or None
+        Initial step size; default 0.3 * mean(bounds range).
+
+    References
+    ----------
+    Hansen, N. (2016). The CMA Evolution Strategy: A Tutorial. arXiv:1604.00772.
+    """
+
+    def __init__(
+        self,
+        n_vars: int,
+        bounds: Union[Tuple[float, float], np.ndarray],
+        fitness_func: Callable,
+        pop_size: Optional[int] = None,
+        n_gen: int = 50,
+        sigma0: Optional[float] = None,
+        random_seed: Optional[int] = None,
+    ):
+        self.n_vars = n_vars
+        self.bounds = _to_bounds(bounds, n_vars)
+        self.fitness_func = fitness_func
+        self.pop_size = int(pop_size) if pop_size is not None else 4 + int(3 * np.log(max(2, n_vars)))
+        if self.pop_size < 2:
+            raise ValueError(f"CMAES requires pop_size >= 2, got {self.pop_size}")
+        self.n_gen = n_gen
+        rng_width = float(np.mean(self.bounds[1] - self.bounds[0]))
+        self.sigma0 = (0.3 * rng_width if rng_width > 0 else 1e-6) if sigma0 is None else float(sigma0)
+        if not np.isfinite(self.sigma0) or self.sigma0 <= 0:
+            raise ValueError(f"CMAES requires finite sigma0 > 0, got {self.sigma0}")
+        self.rng = np.random.default_rng(random_seed)
+        self.n_evaluations = 0
+
+    def run(self, verbose: bool = False, cache_models: bool = False,
+            cache_config=None) -> Tuple[Statistics, Cache]:
+        self.n_evaluations = 0
+        n, lam = self.n_vars, self.pop_size
+        lo, hi = self.bounds
+        mu = max(1, lam // 2)
+        w = np.log(mu + 0.5) - np.log(np.arange(1, mu + 1))
+        w /= w.sum()
+        mueff = 1.0 / np.sum(w ** 2)
+        cc = (4 + mueff / n) / (n + 4 + 2 * mueff / n)
+        cs = (mueff + 2) / (n + mueff + 5)
+        c1 = 2 / ((n + 1.3) ** 2 + mueff)
+        cmu = min(1 - c1, 2 * (mueff - 2 + 1 / mueff) / ((n + 2) ** 2 + mueff))
+        damps = 1 + 2 * max(0, np.sqrt((mueff - 1) / (n + 1)) - 1) + cs
+        chi_n = np.sqrt(n) * (1 - 1 / (4 * n) + 1 / (21 * n ** 2))
+
+        m = self.rng.uniform(lo, hi)
+        sigma = self.sigma0
+        C = np.eye(n)
+        pc = np.zeros(n)
+        ps = np.zeros(n)
+        B, D = np.eye(n), np.ones(n)
+        stats, cache = Statistics(), Cache()
+        keep_models = bool(cache_models or (cache_config is not None and cache_config.cache_models))
+
+        for gen in range(self.n_gen):
+            z = self.rng.standard_normal((lam, n))
+            y = (z * D) @ B.T
+            sigma = max(float(sigma), 1e-15)
+            x = np.clip(m + sigma * y, lo, hi)
+            y = (x - m) / sigma                     # repair: use the evaluated point
+            fit = np.array([self.fitness_func(xi) for xi in x], dtype=float)
+            self.n_evaluations += lam
+            stats.update(gen, x, fit.reshape(-1, 1))
+            if verbose:
+                print(f"Gen {gen}: best={stats.best_fitness[-1]:.4f} "
+                      f"mean={stats.mean_fitness[-1]:.4f}")
+            if keep_models:
+                cache.models.append({"mean": m.copy(), "sigma": sigma, "C": C.copy(),
+                                     "type": "cmaes"})
+            idx = np.argsort(-fit)[:mu]
+            yw = w @ y[idx]
+            m = np.clip(m + sigma * yw, lo, hi)
+            invsqrtC_yw = B @ ((B.T @ yw) / D)
+            ps = (1 - cs) * ps + np.sqrt(cs * (2 - cs) * mueff) * invsqrtC_yw
+            hsig = (np.linalg.norm(ps) / np.sqrt(1 - (1 - cs) ** (2 * (gen + 1))) / chi_n
+                    < 1.4 + 2 / (n + 1))
+            pc = (1 - cc) * pc + hsig * np.sqrt(cc * (2 - cc) * mueff) * yw
+            yi = y[idx]
+            C = ((1 - c1 - cmu) * C + c1 * (np.outer(pc, pc) + (1 - hsig) * cc * (2 - cc) * C)
+                 + cmu * (yi.T * w) @ yi)
+            sigma *= np.exp((cs / damps) * (np.linalg.norm(ps) / chi_n - 1))
+            sigma = float(np.clip(sigma, 1e-12, 1e6 * self.sigma0))
+            C = (C + C.T) / 2
+            evals, B = np.linalg.eigh(C)
+            D = np.sqrt(np.maximum(evals, 1e-20))
+        return stats, cache

@@ -77,6 +77,85 @@ from pateda.core.models import FactorizedModel
 from pateda.learning.utils.weights import count_weights_from_p
 
 
+class SparseConditionalTable:
+    """Sparse conditional distribution p(x_var | parents) with marginal back-off.
+
+    Only the parent contexts observed in the selected population are stored (as a
+    sorted array of observed values and their cumulative weights).  For a context
+    with total weight ``n_ctx`` the conditional is the Bayesian mixture
+
+        p(v | ctx) = (count_ctx(v) + alpha * r * P(v)) / (n_ctx + alpha * r),
+
+    i.e. the total Laplace prior mass ``alpha * r`` of the dense table, spread
+    according to the smoothed univariate marginal ``P`` instead of uniformly (with
+    a uniform ``P`` this is exactly the dense estimate).  An unobserved context
+    falls back to ``P``.  Memory is O(#observed contexts * #distinct values) instead of
+    O(prod(parent cardinalities) * r).
+    """
+
+    __slots__ = ("var", "parent_vars", "var_card", "alpha", "marginal_cdf", "contexts")
+
+    def __init__(self, var, parent_vars, var_card, alpha, marginal_cdf, contexts):
+        self.var, self.parent_vars, self.var_card = var, list(parent_vars), int(var_card)
+        self.alpha = float(alpha)
+        self.marginal_cdf = marginal_cdf          # cumulative smoothed marginal P (float64)
+        self.contexts = contexts                  # bytes(parent values) -> (values, cdf, total)
+
+    @property
+    def n_contexts(self) -> int:
+        return len(self.contexts)
+
+    def nbytes(self) -> int:
+        n = self.marginal_cdf.nbytes
+        for vals, cdf, _ in self.contexts.values():
+            n += vals.nbytes + cdf.nbytes
+        return n
+
+    def sample(self, parent_rows: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        """Sample one value per row of ``parent_rows`` (shape (m, n_parents), int32)."""
+        # keys are the raw bytes of int32 rows: any other dtype/layout would silently
+        # miss every context and fall back to the marginal
+        parent_rows = np.ascontiguousarray(parent_rows, dtype=np.int32)
+        if parent_rows.ndim != 2:
+            raise ValueError("parent_rows must be 2-D (m, n_parents)")
+        m = parent_rows.shape[0]
+        out = np.empty(m, dtype=int)
+        u = rng.random(m)
+        u2 = rng.random(m)
+        fallback = np.ones(m, dtype=bool)
+        keys = [row.tobytes() for row in parent_rows] if parent_rows.shape[1] else [b""] * m
+        for i, key in enumerate(keys):
+            ctx = self.contexts.get(key)
+            if ctx is None:
+                continue
+            vals, cdf, total = ctx
+            denom = total + self.alpha * self.var_card
+            if denom > 0.0 and total > 0.0 and u[i] < total / denom:   # empirical branch
+                out[i] = vals[min(int(np.searchsorted(cdf, u2[i] * cdf[-1], side="right")),
+                                  len(vals) - 1)]
+                fallback[i] = False
+        if fallback.any():
+            idx = np.searchsorted(self.marginal_cdf, u2[fallback] * self.marginal_cdf[-1],
+                                  side="right")
+            out[fallback] = np.minimum(idx, self.var_card - 1)
+        return out
+
+    def prob(self, ctx_values: np.ndarray, value: int) -> float:
+        """p(value | ctx) (for tests / diagnostics)."""
+        pm = np.diff(np.concatenate([[0.0], self.marginal_cdf])) / self.marginal_cdf[-1]
+        ctx = self.contexts.get(np.asarray(ctx_values, dtype=np.int32).tobytes())
+        if ctx is None:
+            return float(pm[value])
+        vals, cdf, total = ctx
+        counts = np.diff(np.concatenate([[0.0], cdf]))
+        c = float(counts[vals == value].sum()) if np.any(vals == value) else 0.0
+        a = self.alpha * self.var_card
+        denom = total + a
+        if denom <= 0.0:
+            return float(pm[value])
+        return (c + a * float(pm[value])) / denom
+
+
 class LearnMarkovChain(LearningMethod):
     """
     Learn a k-order Markov Chain model (MK-EDA)
@@ -89,18 +168,74 @@ class LearnMarkovChain(LearningMethod):
     previous variable. For k>1, dependencies extend to k previous variables.
     """
 
-    def __init__(self, k: int = 1, alpha: float = 1.0):
+    def __init__(self, k: int = 1, alpha: float = 1.0, sparse=False):
         """
         Initialize k-order Markov Chain learning
 
         Args:
             k: Order of the Markov chain (number of previous variables each depends on)
             alpha: Smoothing parameter for probability estimation (Laplace smoothing)
+            sparse: False (dense tables, default), True (sparse tables with marginal
+                back-off, for high-cardinality variables) or "auto" (sparse when some
+                table ``prod(parent cardinalities) * r_i`` exceeds 4096 cells).
+                In sparse mode the first k variables use lower-order conditionals
+                (no joint table over the first k+1 variables is built).
         """
         if k < 1:
             raise ValueError("k must be at least 1 for Markov chains")
+        if sparse not in (True, False, "auto"):
+            raise ValueError("sparse must be True, False or 'auto'")
         self.k = k
         self.alpha = alpha
+        self.sparse = sparse
+
+    def _use_sparse(self, n_vars: int, cardinality: np.ndarray) -> bool:
+        if self.sparse == "auto":
+            card = np.asarray(cardinality, dtype=float)
+            cells = [float(np.prod(card[max(0, v - self.k):v + 1])) for v in range(n_vars)]
+            return max(cells) > 4096
+        return bool(self.sparse)
+
+    def _learn_sparse(self, generation, n_vars, cardinality, population, weights, alpha):
+        """Sparse k-order chain: one :class:`SparseConditionalTable` per variable."""
+        pop = np.asarray(population)
+        n = pop.shape[0]
+        card_arr = np.asarray(cardinality, dtype=int)
+        if pop.ndim != 2 or pop.shape[1] != n_vars or card_arr.shape[0] != n_vars:
+            raise ValueError("population / cardinality shape does not match n_vars")
+        if n and (pop.min() < 0 or np.any(pop.max(axis=0) >= card_arr)):
+            raise ValueError("population contains values outside [0, cardinality)")
+        w = np.ones(n) if weights is None else np.asarray(weights, dtype=float)
+        if w.shape != (n,):
+            raise ValueError("weights must have one entry per individual")
+        tables, cliques = [], []
+        for var in range(n_vars):
+            lo = max(0, var - self.k)
+            parents = list(range(lo, var))
+            r = int(cardinality[var])
+            marg = np.bincount(pop[:, var].astype(int), weights=w, minlength=r) + alpha
+            msum = float(marg.sum())
+            marg = marg / msum if msum > 0.0 else np.full(r, 1.0 / r)
+            ctxs = {}
+            if parents:
+                groups = {}
+                keys = np.ascontiguousarray(pop[:, lo:var].astype(np.int32))
+                for i in range(n):
+                    groups.setdefault(keys[i].tobytes(), []).append(i)
+                for key, rows in groups.items():
+                    vals, inv = np.unique(pop[rows, var].astype(int), return_inverse=True)
+                    cnt = np.bincount(inv, weights=w[rows], minlength=len(vals))
+                    ctxs[key] = (vals.astype(np.int32), np.cumsum(cnt), float(cnt.sum()))
+            tables.append(SparseConditionalTable(var, parents, r, alpha, np.cumsum(marg), ctxs))
+            cliques.append([len(parents), 1] + parents + [var])
+        width = max(len(c) for c in cliques)
+        arr = np.zeros((n_vars, width), dtype=int)
+        for i, c in enumerate(cliques):
+            arr[i, :len(c)] = c
+        return FactorizedModel(
+            structure=arr, parameters=tables,
+            metadata={"generation": generation, "model_type": "Markov Chain",
+                      "order_k": self.k, "alpha": alpha, "sparse": True})
 
     def _learn_joint_initial(
         self,
@@ -252,6 +387,9 @@ class LearnMarkovChain(LearningMethod):
 
         # Customized selection: count-scale weights (N * p) or None for uniform.
         weights = count_weights_from_p(params.get("p"), n_samples)
+
+        if self._use_sparse(n_vars, cardinality):
+            return self._learn_sparse(generation, n_vars, cardinality, population, weights, alpha)
 
         # Cliques structure for k-order Markov chain
         # Format: [n_overlap, n_new, overlap_indices..., new_indices...]

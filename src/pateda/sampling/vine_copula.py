@@ -26,6 +26,10 @@ except ImportError:
     PYVINECOPULIB_AVAILABLE = False
 
 
+def _is_numpy_vine(model) -> bool:
+    return model.get('backend') == 'numpy'
+
+
 def sample_vine_copula(
     model: Dict[str, Any],
     n_samples: int,
@@ -78,7 +82,7 @@ def sample_vine_copula(
     if rng is None:
         rng = np.random.default_rng()
 
-    if not PYVINECOPULIB_AVAILABLE:
+    if not PYVINECOPULIB_AVAILABLE and not _is_numpy_vine(model):
         raise RuntimeError("pyvinecopulib is required. Install with: pip install pyvinecopulib")
 
     if params is None:
@@ -186,7 +190,7 @@ def sample_vine_copula_biased(
     if rng is None:
         rng = np.random.default_rng()
 
-    if not PYVINECOPULIB_AVAILABLE:
+    if not PYVINECOPULIB_AVAILABLE and not _is_numpy_vine(model):
         raise RuntimeError("pyvinecopulib is required. Install with: pip install pyvinecopulib")
 
     if params is None:
@@ -285,7 +289,7 @@ def sample_vine_copula_conditional(
     if rng is None:
         rng = np.random.default_rng()
 
-    if not PYVINECOPULIB_AVAILABLE:
+    if not PYVINECOPULIB_AVAILABLE and not _is_numpy_vine(model):
         raise RuntimeError("pyvinecopulib is required. Install with: pip install pyvinecopulib")
 
     if params is None:

@@ -144,12 +144,14 @@ class SampleKikuchi(SamplingMethod):
     """
 
     def __init__(self, n_samples: int, n_iterations: Optional[int] = None,
-                 IT: int = 4, random_order: bool = True, use_c: bool = False):
+                 IT: int = 4, random_order: bool = True, use_c: bool = False,
+                 exact_if_chordal: bool = False):
         self.n_samples = int(n_samples)
         self.n_iterations = n_iterations
         self.IT = int(IT)
         self.random_order = bool(random_order)
         self.use_c = bool(use_c)
+        self.exact_if_chordal = bool(exact_if_chordal)
 
     @staticmethod
     def _vectorized_choice(probs, rng):
@@ -172,6 +174,11 @@ class SampleKikuchi(SamplingMethod):
             n_iters = max(1, int(self.IT * n_vars * np.log(max(2, n_vars))))
         else:
             n_iters = int(self.n_iterations)
+
+        if self.exact_if_chordal and params.get("init_pop") is None:
+            plan = _chordal_plan(model, cardinality)
+            if plan is not None:
+                return _sample_chordal(plan, model, m, n_vars, cardinality, rng)
 
         init_pop = params.get("init_pop")
         if init_pop is not None:
@@ -216,3 +223,166 @@ class SampleKikuchi(SamplingMethod):
                 probs /= probs.sum(axis=1, keepdims=True)
                 pop[:, i] = self._vectorized_choice(probs, rng)
         return pop
+
+
+# --------------------------------------------------------------------------- #
+# Exact sampling when the region decomposition is chordal (junction tree)
+# --------------------------------------------------------------------------- #
+def _chordal_plan(model: MarkovNetworkModel, cardinality: np.ndarray):
+    """Calibrated junction-tree sampling plan, or None when not chordal.
+
+    Caches only structural index maps (keyed on regions + cardinalities); table
+    values and counting numbers are re-read on every ``sample()`` call.
+    """
+    meta = model.metadata
+    regions = [tuple(int(v) for v in np.asarray(r)) for r in model.structure]
+    card_arr = np.asarray(cardinality, dtype=int)
+    fingerprint = (tuple(regions), tuple(int(c) for c in card_arr))
+    cached = meta.get("_chordal_plan")
+    if cached is not None and cached[0] == fingerprint:
+        return cached[1]
+    from pateda.learning.mnkikuchi import is_chordal_decomposition
+    import networkx as nx
+    n_vars = len(card_arr)
+    plan = None
+    if regions and is_chordal_decomposition(regions, n_vars):
+        sets = [frozenset(r) for r in regions]
+        keep = [i for i, r in enumerate(sets) if not any(r < t for t in sets)]
+        # Assign every region (maximal or sub-region) to one containing maximal clique
+        assigned: dict = {u: [] for u in keep}
+        for r_idx, r_set in enumerate(sets):
+            for u in keep:
+                if r_set <= sets[u]:
+                    assigned[u].append(r_idx)
+                    break
+        # Clique tree = maximum-weight spanning forest of the intersection graph
+        G = nx.Graph()
+        G.add_nodes_from(keep)
+        for a in range(len(keep)):
+            for b in range(a + 1, len(keep)):
+                w = len(sets[keep[a]] & sets[keep[b]])
+                if w > 0:
+                    G.add_edge(keep[a], keep[b], weight=w)
+        forest = nx.maximum_spanning_tree(G)
+        # Precompute per-clique config grids and region->clique index mappings
+        clique_info = {}
+        for u in keep:
+            r = regions[u]
+            card_r = card_arr[np.asarray(r, dtype=int)]
+            n_cfg = int(np.prod(card_r))
+            acc_u = find_acc_card(len(r), card_r)
+            pos_u = {v: i for i, v in enumerate(r)}
+            # Decode all configurations of clique u (shape (n_cfg, |r|))
+            cfg_u = np.zeros((n_cfg, len(r)), dtype=np.int64)
+            for j in range(len(r)):
+                cfg_u[:, j] = (np.arange(n_cfg) // acc_u[j]) % card_r[j]
+            reg_maps = []
+            for r_idx in assigned[u]:
+                sub_r = regions[r_idx]
+                sub_acc = find_acc_card(len(sub_r), card_arr[np.asarray(sub_r, dtype=int)])
+                sub_cols = [pos_u[v] for v in sub_r]
+                idx_map = cfg_u[:, sub_cols] @ sub_acc
+                reg_maps.append((r_idx, idx_map))
+            clique_info[u] = (r, card_r, acc_u, pos_u, cfg_u, n_cfg, reg_maps)
+
+        plan = []
+        done_vars: set = set()
+        for comp in nx.connected_components(forest):
+            root = min(comp)
+            parent_of = {root: None}
+            bfs_order = list(nx.dfs_preorder_nodes(forest, root))
+            for u in bfs_order:
+                for nb in forest.neighbors(u):
+                    if nb not in parent_of:
+                        parent_of[nb] = u
+            for u in bfs_order:
+                r, card_r, acc_u, pos_u, cfg_u, n_cfg, reg_maps = clique_info[u]
+                par = parent_of[u]
+                sep = tuple(v for v in r if v in done_vars)
+                new = tuple(v for v in r if v not in done_vars)
+                # Separator index maps for upward message passing (child u -> parent par)
+                if par is not None and sep:
+                    sep_cards = card_arr[np.asarray(sep, dtype=int)]
+                    sep_acc_msg = find_acc_card(len(sep), sep_cards)
+                    n_sep_cfg = int(np.prod(sep_cards))
+                    u_sep_idx = cfg_u[:, [pos_u[v] for v in sep]] @ sep_acc_msg
+                    _, _, _, pos_p, cfg_p, _, _ = clique_info[par]
+                    p_sep_idx = cfg_p[:, [pos_p[v] for v in sep]] @ sep_acc_msg
+                else:
+                    n_sep_cfg = 0
+                    u_sep_idx = None
+                    p_sep_idx = None
+                # Sampling index maps (for downward ancestral sampling of new given sep)
+                if new:
+                    new_cards = [int(card_arr[v]) for v in new]
+                    cfg_new = np.zeros((int(np.prod(new_cards)), len(new)), dtype=np.int64)
+                    for j in range(len(new)):
+                        rep = int(np.prod(new_cards[:j])) if j else 1
+                        cfg_new[:, j] = (np.arange(cfg_new.shape[0]) // rep) % new_cards[j]
+                    offsets = cfg_new @ np.array([acc_u[pos_u[v]] for v in new], dtype=np.int64)
+                else:
+                    cfg_new = None
+                    offsets = None
+                plan.append((
+                    u, par, n_cfg, reg_maps, n_sep_cfg, u_sep_idx, p_sep_idx,
+                    np.array(sep, dtype=int), np.array(new, dtype=int),
+                    np.array([acc_u[pos_u[v]] for v in sep], dtype=np.int64),
+                    offsets, cfg_new,
+                ))
+                done_vars |= set(new)
+    meta["_chordal_plan"] = (fingerprint, plan)
+    return plan
+
+
+def _sample_chordal(plan, model: MarkovNetworkModel, m: int, n_vars: int,
+                    cardinality: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Exact ancestral sampling from the calibrated Kikuchi junction tree (O(m * n))."""
+    counts = model.metadata.get("counting_numbers")
+    # 1. Build unnormalized clique potentials psi_u(x_{C_u}) = prod_{R -> u} (p_R + _TINY)^{c_R}
+    psi: dict = {}
+    for u, _par, n_cfg, reg_maps, *_ in plan:
+        log_p = np.zeros(n_cfg, dtype=float)
+        for r_idx, idx_map in reg_maps:
+            c_r = float(counts[r_idx]) if counts is not None else 1.0
+            if c_r == 0.0:
+                continue
+            tab = np.asarray(model.parameters[r_idx], dtype=float).ravel(order="F")
+            if not np.all(np.isfinite(tab)) or np.any(tab < 0):
+                raise ValueError("Kikuchi region table contains negative or non-finite values")
+            log_p += c_r * np.log(tab[idx_map] + _TINY)
+        log_p -= log_p.max()
+        psi[u] = np.exp(log_p)
+
+    # 2. Upward sum-product pass (leaves -> roots) so root/parent potentials carry exact Kikuchi marginals
+    for u, par, _n_cfg, _reg_maps, n_sep_cfg, u_sep_idx, p_sep_idx, *_ in reversed(plan):
+        if par is not None and n_sep_cfg > 0:
+            msg = np.bincount(u_sep_idx, weights=psi[u], minlength=n_sep_cfg)
+            msum = float(msg.sum())
+            if msum > 0.0:
+                msg /= msum
+            else:
+                msg = np.full(n_sep_cfg, 1.0 / n_sep_cfg)
+            psi[par] = psi[par] * msg[p_sep_idx]
+            psum = float(psi[par].sum())
+            if psum > 0.0:
+                psi[par] /= psum
+
+    # 3. Downward ancestral sampling (roots -> leaves)
+    pop = np.zeros((m, n_vars), dtype=int)
+    for u, _par, _n_cfg, _reg_maps, _n_sep, _u_sep, _p_sep, sep, new, sep_acc, offsets, cfg_new in plan:
+        if len(new) == 0:
+            continue
+        table = psi[u]
+        base = (pop[:, sep] @ sep_acc) if len(sep) else np.zeros(m, dtype=np.int64)
+        probs = table[base[:, None] + offsets[None, :]]
+        tot = probs.sum(axis=1, keepdims=True)
+        bad = (tot[:, 0] <= 0)
+        if bad.any():
+            probs[bad] = 1.0
+            tot = probs.sum(axis=1, keepdims=True)
+        cdf = np.cumsum(probs / tot, axis=1)
+        top = cdf[:, -1]
+        r = np.minimum(rng.random(m) * top, np.nextafter(top, 0.0))
+        pick = (r[:, None] < cdf).argmax(axis=1)
+        pop[:, new] = cfg_new[pick]
+    return pop

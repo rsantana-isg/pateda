@@ -80,6 +80,7 @@ from bayes_nets.structure_learning import GreedyHillClimbLearner
 from pateda.core.components import LearningMethod
 from pateda.core.models import BayesianNetworkModel
 from pateda.learning.utils.weights import normalize_probabilities
+from pateda.learning.utils import bn_guards
 
 
 class _WeightedBICScoringMethod(BICScoringMethod):
@@ -138,6 +139,9 @@ class LearnLFDA(LearningMethod):
         bic_weight: float = 1.0,
         alpha: float = 1.0,
         limit_joint_table_size: bool = True,
+        score: str = "bic",
+        mi_top_k: Optional[int] = None,
+        max_treewidth: Optional[int] = None,
     ):
         """
         Initialize LFDA learning
@@ -152,13 +156,24 @@ class LearnLFDA(LearningMethod):
                 log-likelihood and the final CPDs
             limit_joint_table_size: If True, only allow parent sets whose
                 conditional-table size (variable + parents) is <= n_samples
+            score: ``"bic"`` (default; log-likelihood minus ``bic_weight * (log N / 2)``
+                times the number of CPD parameters) or ``"bic_bits"`` (the exact LFDA
+                bit-form ``-M * H(B, D) - bic_weight * PA * log2(M)`` with ``PA`` the
+                number of arcs, which separates LFDA from EBNA_BIC).
+            mi_top_k: Restrict candidate parents to each variable's top-K MI neighbours.
+            max_treewidth: Guarantee the moral graph of the learned DAG has treewidth <= k.
         """
+        if score not in ("bic", "bic_bits"):
+            raise ValueError("score must be 'bic' or 'bic_bits'")
         if bic_weight < 0:
             raise ValueError(f"bic_weight must be non-negative, got {bic_weight}")
         self.max_parents = max_parents
         self.bic_weight = bic_weight
         self.alpha = alpha
         self.limit_joint_table_size = limit_joint_table_size
+        self.score = score
+        self.mi_top_k = None if mi_top_k is None else int(mi_top_k)
+        self.max_treewidth = None if max_treewidth is None else int(max_treewidth)
 
     def learn(
         self,
@@ -192,7 +207,9 @@ class LearnLFDA(LearningMethod):
 
         # Sample weights are embedded in the scorer, so they are not passed
         # again to learn(); the hill-climber would otherwise re-wrap them.
-        scoring = _WeightedBICScoringMethod(
+        scoring_cls = (bn_guards.LFDABICScoringMethod if self.score == "bic_bits"
+                       else _WeightedBICScoringMethod)
+        scoring = scoring_cls(
             weight=self.bic_weight,
             alpha=self.alpha,
             sample_weights=sample_weights,
@@ -202,11 +219,19 @@ class LearnLFDA(LearningMethod):
             max_parents=self.max_parents,
             limit_table_size=self.limit_joint_table_size,
         )
-        adjacency = learner.learn(data, n_vars, cardinality)
+        learn_kw = {}
+        if self.mi_top_k is not None:
+            learn_kw["interaction_matrix"] = bn_guards.candidate_mask(
+                data, cardinality, params.get("p"), self.mi_top_k)
+        adjacency = learner.learn(data, n_vars, cardinality, **learn_kw)
 
         bn = BayesianNetwork(n_vars=n_vars, cardinality=cardinality)
         bn.set_structure(adjacency)
         bn.learn_parameters(data, alpha=self.alpha, sample_weights=sample_weights)
+        tw = None
+        if self.max_treewidth is not None:
+            tw = bn_guards.guard_treewidth(bn, data, cardinality, params.get("p"),
+                                           self.max_treewidth, self.alpha, sample_weights)
 
         # Adapt to the pateda BayesianNetworkModel contract.
         model = BayesianNetworkModel(
@@ -218,6 +243,10 @@ class LearnLFDA(LearningMethod):
                 "max_parents": self.max_parents,
                 "bic_weight": self.bic_weight,
                 "alpha": self.alpha,
+                "score": self.score,
+                "mi_top_k": self.mi_top_k,
+                "max_treewidth": self.max_treewidth,
+                "treewidth_bound": tw,
             },
         )
 

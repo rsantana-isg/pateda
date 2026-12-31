@@ -102,6 +102,66 @@ def build_region_decomposition(
     return region_list, counts
 
 
+def _maximum_cardinality_search(adj: List[set]) -> List[int]:
+    """Visit order of maximum cardinality search (Tarjan & Yannakakis, 1984)."""
+    n = len(adj)
+    weight = [0] * n
+    visited = [False] * n
+    order: List[int] = []
+    for _ in range(n):
+        v = max((u for u in range(n) if not visited[u]), key=lambda u: weight[u])
+        visited[v] = True
+        order.append(v)
+        for u in adj[v]:
+            if not visited[u]:
+                weight[u] += 1
+    return order
+
+
+def is_chordal_graph(adj: List[set]) -> bool:
+    """Chordality test: the reverse of a maximum-cardinality-search order must be a
+    perfect elimination ordering (each vertex's earlier neighbours form a clique)."""
+    order = _maximum_cardinality_search(adj)
+    pos = {v: i for i, v in enumerate(order)}
+    for v in order:
+        earlier = [u for u in adj[v] if pos[u] < pos[v]]
+        if len(earlier) > 1:
+            f = max(earlier, key=lambda u: pos[u])          # follower: latest-visited
+            if any(u != f and u not in adj[f] for u in earlier):
+                return False
+    return True
+
+
+def is_chordal_decomposition(regions, n_vars: Optional[int] = None) -> bool:
+    """True when ``regions`` form a junction-tree (decomposable) decomposition.
+
+    The primal graph (variables joined when they share a region) must be chordal
+    AND its maximal cliques must coincide with the maximal regions; otherwise the
+    clique marginals needed by an exact junction-tree sampler are not available
+    (e.g. three pairwise regions on a triangle).
+    """
+    regs = [frozenset(int(v) for v in r) for r in regions if len(r) > 0]
+    if not regs:
+        return True
+    n = (max(max(r) for r in regs) + 1) if n_vars is None else int(n_vars)
+    covered = set().union(*regs)
+    if covered != set(range(n)):
+        return False
+    adj: List[set] = [set() for _ in range(n)]
+    for r in regs:
+        for a in r:
+            adj[a] |= (r - {a})
+    if not is_chordal_graph(adj):
+        return False
+    maximal = {r for r in regs if not any(r < s for s in regs)}
+    G = nx.Graph()
+    G.add_nodes_from(range(n))
+    for a in range(n):
+        for b in adj[a]:
+            G.add_edge(a, b)
+    return {frozenset(c) for c in nx.find_cliques(G)} == maximal
+
+
 def counting_numbers_valid(regions, counts, n_vars) -> bool:
     """Check the validity condition (Eq. 2): every variable's counting numbers
     sum to 1."""

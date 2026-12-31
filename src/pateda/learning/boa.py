@@ -71,6 +71,7 @@ from bayes_nets import BayesianNetwork
 from pateda.core.components import LearningMethod
 from pateda.core.models import BayesianNetworkModel
 from pateda.learning.utils.weights import normalize_probabilities
+from pateda.learning.utils import bn_guards
 
 
 class LearnBOA(LearningMethod):
@@ -95,6 +96,8 @@ class LearnBOA(LearningMethod):
         use_decision_graphs: bool = False,
         ordering: Optional[np.ndarray] = None,
         limit_joint_table_size: bool = True,
+        mi_top_k: Optional[int] = None,
+        max_treewidth: Optional[int] = None,
     ):
         """
         Initialize BOA learning
@@ -114,6 +117,10 @@ class LearnBOA(LearningMethod):
         self.use_decision_graphs = use_decision_graphs
         self.ordering = ordering
         self.limit_joint_table_size = limit_joint_table_size
+        # mi_top_k: candidate parents restricted to each variable's top-K MI neighbours;
+        # max_treewidth: moral graph of the learned DAG has treewidth <= k (see bn_guards).
+        self.mi_top_k = None if mi_top_k is None else int(mi_top_k)
+        self.max_treewidth = None if max_treewidth is None else int(max_treewidth)
 
     def learn(
         self,
@@ -156,6 +163,10 @@ class LearnBOA(LearningMethod):
             ordering = np.arange(n_vars)
 
         bn = BayesianNetwork(n_vars=n_vars, cardinality=cardinality)
+        fit_kw = {}
+        if self.mi_top_k is not None:
+            fit_kw["interaction_matrix"] = bn_guards.candidate_mask(
+                data, cardinality, params.get("p"), self.mi_top_k)
         bn.fit(
             data,
             method=method,
@@ -164,7 +175,12 @@ class LearnBOA(LearningMethod):
             ordering=ordering,
             limit_table_size=self.limit_joint_table_size,
             sample_weights=sample_weights,
+            **fit_kw,
         )
+        tw = None
+        if self.max_treewidth is not None:
+            tw = bn_guards.guard_treewidth(bn, data, cardinality, params.get("p"),
+                                           self.max_treewidth, self.metric_alpha, sample_weights)
 
         # Adapt to the pateda BayesianNetworkModel contract.
         adjacency = bn.to_adjacency_matrix()
@@ -180,6 +196,9 @@ class LearnBOA(LearningMethod):
                 "score_metric": self.score_metric,
                 "metric_alpha": self.metric_alpha,
                 "ordering": ordering,
+                "mi_top_k": self.mi_top_k,
+                "max_treewidth": self.max_treewidth,
+                "treewidth_bound": tw,
             },
         )
 

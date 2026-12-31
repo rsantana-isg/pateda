@@ -72,6 +72,7 @@ from bayes_nets import BayesianNetwork
 from pateda.core.components import LearningMethod
 from pateda.core.models import BayesianNetworkModel
 from pateda.learning.utils.weights import normalize_probabilities
+from pateda.learning.utils import bn_guards
 
 
 def _acyclic_orientation(adjacency: np.ndarray) -> np.ndarray:
@@ -135,6 +136,8 @@ class LearnEBNA(LearningMethod):
         model_type: str = "EBNA",
         warm_start: bool = False,
         penalty: Optional[Any] = None,
+        mi_top_k: Optional[int] = None,
+        max_treewidth: Optional[int] = None,
     ):
         """
         Initialize EBNA learning
@@ -178,6 +181,11 @@ class LearnEBNA(LearningMethod):
         self.model_type = model_type
         self.warm_start = bool(warm_start)
         self.penalty = penalty
+        # Optional scaling guards (see pateda.learning.utils.bn_guards):
+        #   mi_top_k      - restrict candidate parents to each variable's top-K MI neighbours
+        #   max_treewidth - guarantee the moral graph of every learned DAG has treewidth <= k
+        self.mi_top_k = None if mi_top_k is None else int(mi_top_k)
+        self.max_treewidth = None if max_treewidth is None else int(max_treewidth)
         # Cache of the previous generation's DAG for the warm-started search.
         self._prev_structure: Optional[np.ndarray] = None
 
@@ -224,6 +232,9 @@ class LearnEBNA(LearningMethod):
                 limit_table_size=self.limit_joint_table_size,
                 sample_weights=sample_weights,
             )
+            if self.mi_top_k is not None:
+                common["interaction_matrix"] = bn_guards.candidate_mask(
+                    data, cardinality, params.get("p"), self.mi_top_k)
             if self.warm_start and self._prev_structure is not None:
                 # EBNA departure from LFDA: add/delete/reverse local search
                 # warm-started from the previous generation's DAG.
@@ -243,6 +254,11 @@ class LearnEBNA(LearningMethod):
             bn.set_structure(_acyclic_orientation(bn.to_adjacency_matrix()))
             bn.learn_parameters(data, alpha=self.alpha, sample_weights=sample_weights)
 
+        tw = None
+        if self.max_treewidth is not None:
+            tw = bn_guards.guard_treewidth(bn, data, cardinality, params.get("p"),
+                                           self.max_treewidth, self.alpha, sample_weights)
+
         # Cache the DAG so the next generation can warm-start its local search.
         if self.warm_start:
             self._prev_structure = bn.to_adjacency_matrix().copy()
@@ -259,6 +275,9 @@ class LearnEBNA(LearningMethod):
                 "model_type": self.model_type,
                 "max_parents": self.max_parents,
                 "score_metric": self.score_metric,
+                "mi_top_k": self.mi_top_k,
+                "max_treewidth": self.max_treewidth,
+                "treewidth_bound": tw,
             },
         )
 

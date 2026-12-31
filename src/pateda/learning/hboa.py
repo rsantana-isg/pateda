@@ -258,6 +258,7 @@ class LearnHBOA(LearningMethod):
         alpha: float = 1.0,
         max_tree_depth: Optional[int] = None,
         limit_joint_table_size: bool = False,
+        incremental_dg: bool = False,
     ):
         """
         Initialize hBOA learning
@@ -277,6 +278,12 @@ class LearnHBOA(LearningMethod):
                 tabular conditional-table size (variable + parents) is
                 <= n_samples.  Defaults to False for hBOA, since bounding the
                 tabular table size defeats the purpose of local structure.
+            incremental_dg: If True, only the first generation runs the full
+                decision-tree/graph structure search; every later generation
+                warm-starts a ``stable_hc`` add/delete/reverse search from the
+                previous generation's DAG and re-fits the decision-graph CPDs on the
+                new data (a cheaper incremental update).  NOT the same as
+                ``LearnEBNA.warm_start`` and deliberately a different name.
         """
         if local_structure not in ("dt", "decision_tree", "dg", "decision_graph"):
             raise ValueError(
@@ -288,6 +295,8 @@ class LearnHBOA(LearningMethod):
         self.alpha = alpha
         self.max_tree_depth = max_tree_depth
         self.limit_joint_table_size = limit_joint_table_size
+        self.incremental_dg = bool(incremental_dg)
+        self._prev_dag: Optional[np.ndarray] = None
 
     def learn(
         self,
@@ -329,15 +338,45 @@ class LearnHBOA(LearningMethod):
         # so the compact context-specific structure is exploited at sampling
         # time by SampleLocalStructureBN -- the faithful hBOA of Pelikan (2005),
         # rather than flattening the CPDs to dense tables.
-        bn.fit(
-            data,
-            method=method,
-            local_structure=method,
-            max_parents=self.max_parents,
-            alpha=self.alpha,
-            limit_table_size=self.limit_joint_table_size,
-            sample_weights=sample_weights,
-        )
+        if generation == 0 or (self._prev_dag is not None and self._prev_dag.shape != (n_vars, n_vars)):
+            self._prev_dag = None
+        if self.incremental_dg and self._prev_dag is not None:
+            from bayes_nets import (
+                DecisionGraphBayesianScorer,
+                DecisionTreeMDLScorer,
+                StableHillClimbLearner,
+            )
+            scorer = (
+                DecisionTreeMDLScorer(alpha=self.alpha, sample_weights=sample_weights)
+                if method == "dt"
+                else DecisionGraphBayesianScorer(alpha=self.alpha, sample_weights=sample_weights)
+            )
+            learner = StableHillClimbLearner(
+                scoring=scorer,
+                max_parents=self.max_parents,
+                limit_table_size=self.limit_joint_table_size,
+            )
+            adj = learner.learn(
+                data, n_vars, cardinality,
+                sample_weights=sample_weights,
+                initial_structure=self._prev_dag,
+            )
+            bn.set_structure(adj)
+            bn.learn_local_structure(
+                data, structure=method, alpha=self.alpha, sample_weights=sample_weights
+            )
+        else:
+            bn.fit(
+                data,
+                method=method,
+                local_structure=method,
+                max_parents=self.max_parents,
+                alpha=self.alpha,
+                limit_table_size=self.limit_joint_table_size,
+                sample_weights=sample_weights,
+            )
+        if self.incremental_dg:
+            self._prev_dag = np.asarray(bn.to_adjacency_matrix(), dtype=int).copy()
 
         # Adapt to the pateda BayesianNetworkModel contract.
         adjacency = bn.to_adjacency_matrix()

@@ -62,10 +62,11 @@ class LearnSARTRE(LearnEBNA):
     """
 
     def __init__(self, max_parents: int = 4, alpha: float = 1.0,
-                 limit_joint_table_size: bool = True):
+                 limit_joint_table_size: bool = True,
+                 mi_top_k: Optional[int] = None, max_treewidth: Optional[int] = None):
         super().__init__(max_parents=max_parents, score_metric="sartre",
                          alpha=alpha, limit_joint_table_size=limit_joint_table_size,
-                         model_type="SARTRE")
+                         model_type="SARTRE", mi_top_k=mi_top_k, max_treewidth=max_treewidth)
 
 
 class LearnBINOTEARS(LearnEBNA):
@@ -81,10 +82,11 @@ class LearnBINOTEARS(LearnEBNA):
     """
 
     def __init__(self, max_parents: int = 4, alpha: float = 1.0,
-                 limit_joint_table_size: bool = True):
+                 limit_joint_table_size: bool = True,
+                 mi_top_k: Optional[int] = None, max_treewidth: Optional[int] = None):
         super().__init__(max_parents=max_parents, score_metric="binotears",
                          alpha=alpha, limit_joint_table_size=limit_joint_table_size,
-                         model_type="BINOTEARS")
+                         model_type="BINOTEARS", mi_top_k=mi_top_k, max_treewidth=max_treewidth)
 
 
 # ---------------------------------------------------------------------------
